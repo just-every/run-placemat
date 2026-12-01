@@ -234,7 +234,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "58893bdd7e1264b2996063c465bdb121121b86d9405f7e71a38fddd5e09a0bcc",
+      "sha256": "92cf2d398f79ea9d846b8a0aeaf83837eceabe5cc73efba8fcc6124cfe2adc98",
       "executable": false
     },
     "agent-surface.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "cfd2881ac147aeae302c80fd59570ba2636040a9cc6315982f90f4682c517a29",
+      "sha256": "12b6671b3a9ee0230120333a7debd61ab33ff8b5d3825fa471f9f54e1cbeb2bb",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -358,7 +358,7 @@
       "executable": false
     },
     "docs/tables-and-services.md": {
-      "sha256": "782f30c8a25fd344ce55d7a615c252f554a56aca45aec2f73f1cd02751e07b3c",
+      "sha256": "6af87af1cc599683cb006f5c8d72e31a1b6845d819c3108b01bb71f39fd91d64",
       "executable": false
     },
     "edition.json": {
@@ -370,7 +370,7 @@
       "executable": false
     },
     "examples/kettle-and-crumb/README.md": {
-      "sha256": "8a5a52b61a8c3f09ffc958dffd4855776e18f8154a46aa51fe16d2bcbbb2c9c9",
+      "sha256": "b03d4813ef9b5b94e34e97f0aea5b2b67502e24204c1846d22a1f727952c88bc",
       "executable": false
     },
     "examples/kettle-and-crumb/scenario.json": {
@@ -5718,7 +5718,7 @@
       "executable": false
     },
     "tests/schedules-ui.mjs": {
-      "sha256": "4025310ce017d34853ea3f2fbf96b7add281f96ea9938ed373d956b25a2f74d2",
+      "sha256": "705fa873de97cbcf205c5376b66a6abe329d0611e0f5bda0fee265074fa43d6e",
       "executable": false
     },
     "tests/search-ui.mjs": {

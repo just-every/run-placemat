@@ -35,6 +35,8 @@ rer dev
 
 Keep archives outside the project's public and server folders. `rer reset` is not a way to erase guests or move data: it removes the local owner, data and settings.
 
+If stopping the app reports an error, run `rer dev --stop` again to confirm it is stopped before taking the archive. Use `rer preview --stop` if you were running a production preview.
+
 ## Rehearse an adapted seed upgrade
 
 Keep these items before updating:

@@ -21,3 +21,5 @@ The template appears in the owner's `schedules.csv` under `onlineLeadMinutes`. T
 ## Carry the adaptation forward
 
 Keep the business source commit and the structured archive together as separate backups. For an upgrade, merge the candidate into a separate branch and rehearse [restore and comparison](docs/backup-and-restore.md#rehearse-an-adapted-seed-upgrade) in an empty checkout. Save the same files that define the business, including any forward migrations. A category that uses guest tags and a schedule lead time both use existing JSON records and require no new SQL migration.
+
+After staging adapted source files, regenerate the edition lock with `node scripts/edition-authoring/cli.mjs lock`. Run `node scripts/edition-authoring/cli.mjs check`, then include `sources.lock.json` in the business commit.

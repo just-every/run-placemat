@@ -12,7 +12,7 @@ git apply examples/kettle-and-crumb/branding.patch
 rer dev
 ```
 
-Open the private owner link and finish setup. Open `/book` signed out to see **Kettle & Crumb**, the brick accent `#713421` and **Book a wholesale tasting**. The overlay uses the existing source branding and theme settings. It also edits the two guest booking templates because their headings and persistent instructions are source copy. Commit the applied files to keep the brand across updates.
+Open the private owner link and finish setup. Open `/book` signed out to see **Kettle & Crumb**, the brick accent `#713421` and **Book a wholesale tasting**. The overlay uses the existing source branding and theme settings. It also edits the two guest booking templates because their headings and persistent instructions are source copy. [Regenerate the edition lock](../../ADAPTING.md#carry-the-adaptation-forward) and commit the applied files to keep the brand across updates.
 
 ## Configure the tasting calendar
 

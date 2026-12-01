@@ -31,6 +31,12 @@ Expand **Exact plan** to read what will be published, then press **Approve plan*
 
 Publication fixes the service's hours, turn duration and cover limit. Editing a draft after preparing it makes the old plan stale; prepare a new one. To offer another sitting, create another service.
 
+## Repeat a shift
+
+Open **Recurring shifts & seasons** to enter the weekly days, local hours and season dates once. Use **Online lead time (minutes, optional)** to set how much notice guests need for this shift. Leave it blank to inherit the venue default, or enter `0` to allow bookings without advance notice.
+
+Use **Preview generated services** to inspect the exact start times, covers and online lead time before approving a batch. The lead time applies to every new service in the batch, including holiday exceptions. Services you have already generated retain their saved booking rules.
+
 ## Dining experiences
 
 Use **Experience catalog** in this section to publish tasting menus and events against existing services. [Dining experiences](experiences.md) explains publication, shared inventory, ticket quantities, guest booking and retained terms.

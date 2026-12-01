@@ -48,7 +48,7 @@ try {
    await preview.locator('[name=fromDate]').fill('2027-11-06');await preview.locator('[name=toDate]').fill('2027-11-08');await preview.locator('[name=reason]').fill('Review the clock-change weekend')
    await submit('schedule.preview','Preview generated services')
    await page.getByText('Generated services ready for review.',{exact:false}).waitFor()
-   const plan=page.locator('#approvals-content').getByRole('article').filter({hasText:'2027-11-07'})
+   const plan=page.locator('#approvals-content article article').filter({hasText:'2027-11-07'})
    await plan.getByText('4 physical seats · 30 service covers').waitFor()
    await plan.getByText('Online lead time: 2880 minutes').waitFor()
    const proposal=(await h.api('/api/state')).state.proposals.find(p=>p.kind==='schedule.publish')
