@@ -1,0 +1,175 @@
+diff --git a/public/fonts/fonts.css b/public/fonts/fonts.css
+index c3305a3b9da1de337f3ad89e4b2dbaaf91c549ff..8182e12ea64153ce21aee7c50bb06bee14592aa4 100644
+--- a/public/fonts/fonts.css
++++ b/public/fonts/fonts.css
+@@ -17,7 +17,7 @@ button, input, select, textarea { font-family: inherit; }
+ :root {
+   --pm-paper: #FBF8F2;
+   --pm-surface: #FFFFFF;
+-  --pm-ink: #0B2A20;
++  --pm-ink: #344477;
+   --pm-muted: #56605B;
+   --pm-soft: #7A827E;
+   --pm-rule: #E8E4DB;
+diff --git a/public/placemat-requests.js b/public/placemat-requests.js
+index 97eec75ad23465431ba11727d813d59c148a85e7..e48636d48fbaa4677f805c3a5a8c847586e74a18 100644
+--- a/public/placemat-requests.js
++++ b/public/placemat-requests.js
+@@ -1,3 +1,15 @@
+-export function requestFields(field,values={},inventory=false){return `<details><summary>Occasion and special requests</summary><p class="help">These are requests, not guarantees. Required area and table access are selected separately and must fit the booking. Dietary or allergy notes do not certify that food is safe.</p><div class="form-grid">${field('Occasion','occasion','text',values.occasion||'')}${field('Requested dining area (not guaranteed)','requestedArea','text',values.requestedArea||'')}${field('Seating preference (requested)','seatingPreference','text',values.seatingPreference||'')}${field('Dietary notes (guest supplied)','dietaryNotes','text',values.dietaryNotes||'','maxlength="1000"')}${field('Allergy notes (guest supplied)','allergyNotes','text',values.allergyNotes||'','maxlength="1000"')}<label><input type="checkbox" name="stroller"${values.stroller?' checked':''}> Stroller requested</label><label><input type="checkbox" name="highchair"${values.highchair?' checked':''}> Highchair requested</label><label><input type="checkbox" name="wheelchair"${values.wheelchair?' checked':''}> Wheelchair accommodation requested; select required table access separately</label></div></details><label class="wide"><input type="checkbox" name="requestsAcknowledged" required> ${inventory?'I understand this reserves the initial counter seats or unassigned pool covers; the host may transfer us to physical seats or a table. Required access stays guaranteed;':'I understand selected required area and access are guaranteed by the reservation;'} occasion, patio preference, equipment and dietary requests need venue agreement and are not guaranteed.</label>`}
++const consultationTypes = ['Workplace dismissal', 'Workplace accommodation', 'Employer advice']
++
++export function requestFields(_field, values = {}) {
++  const options = consultationTypes.map(type =>
++    `<option${values.occasion === type ? ' selected' : ''}>${type}</option>`).join('')
++  return `<label>Consultation type<select name="occasion"><option value="">Choose a type (optional)</option>${options}</select></label>
++    <p class="wide help">Please share case details only when the firm contacts you.</p>
++    <label class="wide"><input type="checkbox" name="requestsAcknowledged" required>
++      I understand this is an intake appointment. Booking does not establish a lawyer-client relationship.</label>`
++}
+ export function readRequests(form){const d=new FormData(form);return {requests:Object.fromEntries(['occasion','requestedArea','seatingPreference','dietaryNotes','allergyNotes'].map(k=>[k,String(d.get(k)||'')]).concat(['stroller','highchair','wheelchair'].map(k=>[k,d.has(k)]))),requestsAcknowledged:d.has('requestsAcknowledged')}}
+-export function requestSummary(requests,esc){if(!requests)return '';const items=[requests.occasion&&`Occasion requested: ${requests.occasion}`,requests.requestedArea&&`Area requested, not guaranteed: ${requests.requestedArea}`,requests.seatingPreference&&`Seating preference requested: ${requests.seatingPreference}`,requests.dietaryNotes&&`Guest dietary notes: ${requests.dietaryNotes}`,requests.allergyNotes&&`Guest allergy notes: ${requests.allergyNotes}`,...['stroller','highchair','wheelchair'].filter(k=>requests[k]).map(k=>`${k} requested, not guaranteed`)];return items.length?`<ul class="booking-requests">${items.filter(Boolean).map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p class="help">Food safety is not certified by these notes.</p>`:''}
++
++export function requestSummary(requests, esc) {
++  return requests?.occasion ? `<p>Consultation type: ${esc(requests.occasion)}</p>` : ''
++}
+diff --git a/public/placemat-search.js b/public/placemat-search.js
+index 29f4ecfb41a6b06bbf4015ea5d3f4f8681fad0b0..a66802149cbbe2155363fe34e11bf82dab988dbc 100644
+--- a/public/placemat-search.js
++++ b/public/placemat-search.js
+@@ -9,10 +9,10 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+   const pageSize = 40;
+   let venue, response, query, selected, page = 0, working = false;
+   let areas = [], accessTags = [], experiences = [], menus = new Map();
+-  let contact = {name: '', email: '', phone: ''}, requests, experienceCart, closureEmailConsent=false, feedbackEmailConsent=false;
++  let contact = {name: '', email: '', phone: ''}, requests, experienceCart, closureEmailConsent=false;
+   const find = selector => root.querySelector(selector);
+   const action = (label, value, disabled = false) => `<button type="button" class="secondary" data-public-action="${value}"${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
+-  const fullTime = value => new Intl.DateTimeFormat('en-US', {
++  const fullTime = value => new Intl.DateTimeFormat('en-CA', {
+     timeZone: venue.timezone, dateStyle: 'full', timeStyle: 'short',
+   }).format(new Date(value));
+   function today() {
+@@ -26,7 +26,6 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+     if (!form) return;
+     const values = new FormData(form);
+     closureEmailConsent=values.has('closureEmailConsent');
+-    feedbackEmailConsent=values.has('feedbackEmailConsent');
+     experienceCart=selected?.experienceId?readCart(form):undefined;
+     requests={...readRequests(form),preorders:readPreorders(form,menus.get(selected?.serviceId))};
+     contact = Object.fromEntries(['name', 'email', 'phone'].map(name => [name, String(values.get(name) || '')]));
+@@ -63,9 +62,9 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+     // Keep unavailable submitted constraints visible so guests can change them explicitly.
+     const availableAreas = [...new Set([...areas, ...(query.area ? [query.area] : [])])];
+     const tags = [...new Set([...accessTags, ...query.requiredAccessTags])];
+-    const experienceOptions=[['','Ordinary reservation'],...experiences.map(entry=>[entry.id,`${entry.name}${entry.bookingAvailable?'':' · online checkout unavailable'}`])];
++    const experienceOptions=[['','Standard consultation'],...experiences.map(entry=>[entry.id,`${entry.name}${entry.bookingAvailable?'':' · online checkout unavailable'}`])];
+     if(query.experienceId&&!experiences.some(entry=>entry.id===query.experienceId))experienceOptions.push([query.experienceId,'Previously selected experience · unavailable']);
+-    root.innerHTML = `<form data-public-command="search"><fieldset><div class="form-grid">${field('Arrival date', 'date', 'date', query.date, 'required')}${field('Party size', 'partySize', 'number', query.partySize, 'required min="1" max="500"')}${select('Required area', 'area', [['', 'Any available area'], ...availableAreas.map(area => [area, area])], query.area)}${select('Dining experience','experienceId',experienceOptions,query.experienceId)}<div data-experience-class-filter></div><fieldset class="wide"><legend>Required table access</legend>${tags.length ? tags.map(tag => `<label><input type="checkbox" name="requiredAccessTags" value="${esc(tag)}"${query.requiredAccessTags.includes(tag) ? ' checked' : ''}>${esc(tag)}</label>`).join('') : '<p class="help">No table access features are listed. Contact the venue if you need an access feature.</p>'}<p class="help">Choose every feature your party needs. Results must meet all selected requirements.</p></fieldset><div class="wide"><button type="submit">Find available times</button></div></div></fieldset></form><div data-public-experiences></div><div id="public-search-results" aria-live="polite"></div><div id="public-booking-form"></div>`;
++    root.innerHTML = `<form data-public-command="search"><fieldset><div class="form-grid">${field('Appointment date', 'date', 'date', query.date, 'required')}${field('Attendees', 'partySize', 'number', query.partySize, 'required min="1" max="500"')}${select('Required area', 'area', [['', 'Any available area'], ...availableAreas.map(area => [area, area])], query.area)}${select('Booking option','experienceId',experienceOptions,query.experienceId)}<div data-experience-class-filter></div><fieldset class="wide"><legend>Required table access</legend>${tags.length ? tags.map(tag => `<label><input type="checkbox" name="requiredAccessTags" value="${esc(tag)}"${query.requiredAccessTags.includes(tag) ? ' checked' : ''}>${esc(tag)}</label>`).join('') : '<p class="help">No table access features are listed. Contact the venue if you need an access feature.</p>'}<p class="help">Choose every feature your party needs. Results must meet all selected requirements.</p></fieldset><div class="wide"><button type="submit">Find available times</button></div></div></fieldset></form><div data-public-experiences></div><div id="public-search-results" aria-live="polite"></div><div id="public-booking-form"></div>`;
+     // An empty area means no constraint; this selector must permit that value.
+     find('[name="area"]').required = false;
+     find('[name="experienceId"]').required = false;
+@@ -77,7 +76,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+     return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+   }
+   function policyText(p) {
+-    const day = new Intl.DateTimeFormat('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'}).format(new Date(`${p.date}T12:00:00Z`));
++    const day = new Intl.DateTimeFormat('en-CA', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'}).format(new Date(`${p.date}T12:00:00Z`));
+     return `${p.serviceName} (${day}): online parties of ${p.minParty}–${p.maxParty}; parties over ${p.inquiryAbove} send a group inquiry; bookings open ${p.horizonDays} days ahead; ${p.sameDayCutoff?'same-day bookings until '+clock(p.sameDayCutoff):'no same-day cutoff'}; ${p.leadMinutes ? `book at least ${p.leadMinutes} minutes ahead` : 'no minimum notice'}; arrivals every ${p.slotMinutes} minutes.`;
+   }
+   function policies() {
+@@ -97,14 +96,14 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+       return;
+     }
+     const offset = page * pageSize, visible = rows.slice(offset, offset + pageSize);
+-    target.innerHTML = `<article class="card"><h2>Available arrival times</h2><p>${esc(constraints())}</p><p class="help">${esc(response.message || 'Choose an arrival time. Nearby date alternatives are labelled below.')} All times in ${esc(venue.timezone)}.</p><label>Choose an available time<select name="public-result"><option value="">Choose a time</option>${visible.map((slot, index) => `<option value="${offset + index}"${selected === slot ? ' selected' : ''}>${esc(slotLabel(slot))}</option>`).join('')}</select></label>${rows.length > pageSize ? `<p class="help">Times ${offset + 1}–${offset + visible.length} of ${rows.length}, in arrival order.</p><div class="actions">${action('Earlier times', 'previous', page === 0)}${action('Later times', 'next', offset + pageSize >= rows.length)}</div>` : ''}</article>${policies()}`;
++    target.innerHTML = `<article class="card"><h2>Available appointment times</h2><p>${esc(constraints())}</p><p class="help">${esc(response.message || 'Choose an arrival time. Nearby date alternatives are labelled below.')} All times in ${esc(venue.timezone)}.</p><label>Choose an available time<select name="public-result"><option value="">Choose a time</option>${visible.map((slot, index) => `<option value="${offset + index}"${selected === slot ? ' selected' : ''}>${esc(slotLabel(slot))}</option>`).join('')}</select></label>${rows.length > pageSize ? `<p class="help">Times ${offset + 1}–${offset + visible.length} of ${rows.length}, in arrival order.</p><div class="actions">${action('Earlier times', 'previous', page === 0)}${action('Later times', 'next', offset + pageSize >= rows.length)}</div>` : ''}</article>${policies()}`;
+   }
+   function renderBooking() {
+     const target = find('#public-booking-form');
+     if (!selected) { target.innerHTML = ''; return; }
+     const experience=selected.experienceId?experiences.find(entry=>entry.id===selected.experienceId):undefined;
+     if(selected.experienceId&&(!experience||!experience.bookingAvailable||experience.kind!=='free')){target.innerHTML='<p role="alert">This experience is not available for online booking. Search again or contact the venue. No booking has been made.</p>';return;}
+-    target.innerHTML = `<article class="card"><h2>Your selected visit</h2><p>${esc(slotLabel(selected))}</p><p>${esc(constraints())}</p><p class="help">Availability is checked again when you confirm.</p><form data-public-command="book"><fieldset><div class="form-grid">${field('Your name', 'name', 'text', contact.name, 'required maxlength="200" autocomplete="name"')}${field('Email', 'email', 'email', contact.email, 'required autocomplete="email"')}${field('Phone (optional)', 'phone', 'tel', contact.phone, 'autocomplete="tel"')}<label class="wide"><input type="checkbox" name="closureEmailConsent"${closureEmailConsent?' checked':''}>Email me about a closure or proposed relocation for this reservation.</label><label class="wide"><input type="checkbox" name="feedbackEmailConsent"${feedbackEmailConsent?' checked':''}>Email me a survey after this visit, an optional public review invitation, and replies about my feedback. I can withdraw this permission in the survey.</label>${counterSeats()}${requestFields(field,requests?.requests,response?.inventoryOptions?.some(i=>i.name===query.area))}${preorderFields(menus.get(selected.serviceId),{esc,field})}${experience?cartFields(experience,query.partySize,experienceCart,esc,selected.serviceId)+experienceDisclosure(experience):''}<div class="wide"><button type="submit">Confirm booking</button><button type="button" class="secondary" data-public-action="hold">Hold and review</button></div></div></fieldset></form></article>`;
++    target.innerHTML = `<article class="card"><h2>Your selected consultation</h2><p>${esc(slotLabel(selected))}</p><p>${esc(constraints())}</p><p class="help">Availability is checked again when you confirm.</p><form data-public-command="book"><fieldset><div class="form-grid">${field('Your name', 'name', 'text', contact.name, 'required maxlength="200" autocomplete="name"')}${field('Email', 'email', 'email', contact.email, 'required autocomplete="email"')}${field('Phone (optional)', 'phone', 'tel', contact.phone, 'autocomplete="tel"')}<label class="wide"><input type="checkbox" name="closureEmailConsent"${closureEmailConsent?' checked':''}>Email me if this appointment needs to change.</label>${counterSeats()}${requestFields(field,requests?.requests,response?.inventoryOptions?.some(i=>i.name===query.area))}${preorderFields(menus.get(selected.serviceId),{esc,field})}${experience?cartFields(experience,query.partySize,experienceCart,esc,selected.serviceId)+experienceDisclosure(experience):''}<div class="wide"><button type="submit">Confirm consultation</button><button type="button" class="secondary" data-public-action="hold">Hold and review</button></div></div></fieldset></form></article>`;
+   }
+   function counterSeats(){
+     const inventory=response?.inventoryOptions?.find(i=>i.name===query.area&&i.kind==='counter');
+@@ -140,7 +139,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+     if(selected.experienceId&&!find('[name="acknowledgedExperienceTerms"]')?.checked)throw new Error('Read and agree to the experience terms before confirming.');
+     const form=find('[data-public-command=book]');
+     const embedOrigin = document.body.dataset.embedOrigin;
+-    const payload = {...contact,...requests, closureEmailConsent:find('[name="closureEmailConsent"]')?.checked===true, feedbackEmailConsent:find('[name="feedbackEmailConsent"]')?.checked===true, ...(embedOrigin ? {embedOrigin} : {}), ...analytics.bookingFields(), partySize: query.partySize, area: query.area,
++    const payload = {...contact,...requests, closureEmailConsent:find('[name="closureEmailConsent"]')?.checked===true, ...(embedOrigin ? {embedOrigin} : {}), ...analytics.bookingFields(), partySize: query.partySize, area: query.area,
+       ...(find('[name="counterSeats"]')?.value?{tableIds:find('[name="counterSeats"]').value.split(',')} : {}),
+       requiredAccessTags: [...query.requiredAccessTags], serviceId: selected.serviceId, startAt: selected.startAt,
+       ...(selected.experienceId?{experienceId:selected.experienceId,ticketClassId:selected.ticketClassId,experienceVersion:selected.experienceVersion,acknowledgedExperienceTerms:true,experienceCart:readCart(form)}:{})};
+@@ -163,8 +162,8 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+   }
+   function confirmed(result){
+     const partySize=result.partySize;query={...(query||{}),partySize,area:result.area||'',requiredAccessTags:result.requiredAccessTags||[],experienceId:result.experienceId||'',ticketClassId:result.ticketClassId||''};
+-    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p></article>`;
+-    notice('Your booking is confirmed.', 'success');
++    root.innerHTML = `<article class="booking-confirmation"><h2>Consultation confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} consultation is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected consultation')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${action('Make another booking', 'another')}</article>`;
++    notice('Your consultation is confirmed.', 'success');
+   }
+   async function run(work, message) {
+     if (working) return;
+@@ -192,7 +191,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
+     document.querySelector('#venue-line').textContent = `${venue.name} · All times in ${venue.timezone}`;
+     menus = new Map(bootstrap.services.map(s=>[s.id,s.preorderItems||[]]));
+     analytics.offer(bootstrap.analytics, venue);
+-    contact = {name: '', email: '', phone: ''};requests=undefined;closureEmailConsent=false;feedbackEmailConsent=false;
++    contact = {name: '', email: '', phone: ''};requests=undefined;closureEmailConsent=false;
+     query??={date:today(),partySize:2,area:'',requiredAccessTags:[],experienceId:'',ticketClassId:''};
+     if(await checkout.recover())return true;
+     await search({date: today(), partySize: 2, area: '', requiredAccessTags: [],experienceId:'',ticketClassId:''});
+diff --git a/public/rer-theme.css b/public/rer-theme.css
+index 66c74ac08781170f9ac9a477f440b169c989ecbd..a077ee19146442290918e2e97e25fb652bcd2288 100644
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -52,7 +52,7 @@
+   --rer-border: #8E948F;
+   --rer-focus: #16583D;
+   --rer-link: #16583D;
+-  --rer-accent: #16583D;
++  --rer-accent: #344477;
+   --rer-accent-text: #FFFFFF;
+   --rer-radius: 14px;
+   --rer-logo: url('/brand/mark.svg');
+diff --git a/src/branding.json b/src/branding.json
+index c5b8c9e8ab5e09b1ab710630cbb3828c707b3a75..2ee0afaeaf01621571c9c23915ba7bce3ded58ab 100644
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Placemat",
+-  "primaryColor": "#16583D"
++  "name": "Juniper Legal",
++  "primaryColor": "#344477"
+ }
+diff --git a/src/placemat/views.ts b/src/placemat/views.ts
+index 852af3ed0d825918009df1b8fa6bb72aa8908993..56b29cb2927fde3246a6ab6e5288677c589fddae 100644
+--- a/src/placemat/views.ts
++++ b/src/placemat/views.ts
+@@ -36,16 +36,16 @@ export async function productPage(request: Request, _env: unknown, actor?: Actor
+   const section = (id: string, title: string, copy: string) => `<section id="${id}" class="panel"><div class="section-heading"><h2>${title}</h2><p>${copy}</p></div><div id="${id}-content"><p>Loading…</p></div></section>`
+   const body = widget
+     ? allowed
+-      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript></main>`
++      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book an employment-law consultation</h1><p id="venue-line">Choose a time for a 30-minute intake call with our Toronto firm.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a consultation.</p></noscript></main>`
+       : `<main class="booking-shell widget-shell">${frame.brand}<h1>Booking is not available here</h1><p>This website is not on the venue’s list of sites allowed to show its booking widget. No booking can be made in this frame.</p></main>`
+     : publicPage
+-    ? `<main class="booking-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a></p><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
++    ? `<main class="booking-shell">${frame.brand}<h1>Book an employment-law consultation</h1><p id="venue-line">Choose a time for a 30-minute intake call with our Toronto firm.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check live availability and book a consultation.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
+     : `<header class="app-header">${frame.brand}<div class="who"><span>${escape(actor?.name ?? 'Staff')}</span><span class="badge">${escape(actor?.role ?? '')}</span></div><a class="guest-link" href="/book">Guest booking page ↗</a></header>`
+       + `<div class="app-layout"><nav class="app-nav" aria-label="Operations">${nav.map(([id, label, paths]) => `<a href="#${id}">${icon(paths)}<span>${escape(label)}</span></a>`).join('')}${actor && ['owner','admin','host'].includes(actor.role) ? `<a href="/preshift">${icon('<path d="M4 3h12v15H4zM7 7h6M7 11h6M7 15h4"/>')}<span>Pre-shift sheet</span></a>` : ''}</nav>`
+       + `<main class="app-main"><div class="page-heading"><div><p class="eyebrow">Restaurant operations</p><h1 id="venue-name">Placemat</h1><p id="venue-zone">Loading venue…</p></div><button type="button" class="secondary" data-action="refresh">Refresh</button></div><div id="notice" role="status" aria-live="polite">Loading your venue…</div>`
+       + `${section('floor', 'Floor & bookings', 'See the room at a selected time. Seated and booked parties reserve their tables through the listed turn and reset.')}<section id="bookings" class="panel" aria-label="Bookings" hidden><div id="bookings-list"></div></section>${section('services', 'Services & tables', 'Set the room, service hours and capacity. Prepare a publication for a person to approve.')}${section('waitlist', 'Waitlist', 'Keep the queue together and seat a party when capacity becomes available.')}${section('inquiries', 'Group inquiries', 'Review guest requests and exact offers; conversion requires explicit guest acceptance.')}${section('guests', 'Guest history', 'Keep useful notes beside a guest’s previous visits.')}${section('approvals', 'Approvals & reminders', 'Review the exact plan before applying it. Approved reminders are exported for your own sender.')}${section('move-in', 'Move in', 'Preview a CSV import, review its plan, then apply it explicitly.')}${section('reports', 'Reservation reports', 'Filter covers and open the reservations behind each total.')}${section('settings', 'Venue & access', 'Manage the venue, delegated preparation and portable data.')}<noscript><p>Enable JavaScript to use live restaurant operations.</p></noscript></main></div>`
+   const frameHeaders = widget ? bookFrameHeaders(embedOrigins) : { 'frame-ancestors': "'none'", 'x-frame-options': 'DENY' }
+-  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${publicPage ? 'Book a table' : 'Operations'} · ${escape(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css">${widget && !allowed ? '' : '<script type="module" src="/placemat.js"></script>'}${publicPage ? '' : staffPreloads}</head><body data-page="${publicPage ? 'public' : 'staff'}"${allowed ? ` data-embed-origin="${escape(host)}"` : ''}${editor ? ' data-editor' : ''}>${body}</body></html>`, { headers: {
++  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${publicPage ? 'Book an employment-law consultation' : 'Operations'} · ${escape(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css">${widget && !allowed ? '' : '<script type="module" src="/placemat.js"></script>'}${publicPage ? '' : staffPreloads}</head><body data-page="${publicPage ? 'public' : 'staff'}"${allowed ? ` data-embed-origin="${escape(host)}"` : ''}${editor ? ' data-editor' : ''}>${body}</body></html>`, { headers: {
+     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
+     'content-security-policy': `default-src 'self'; img-src 'self' data:; script-src 'self'; ${frame.policy}; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors ${widget ? frameHeaders['frame-ancestors'] : "'none'"}; form-action 'self'`,
+     ...(frameHeaders['x-frame-options'] ? { 'x-frame-options': frameHeaders['x-frame-options'] } : {}),

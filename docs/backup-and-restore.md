@@ -1,35 +1,39 @@
-Your venue's data lives in your own installation. Keep a backup, and restore it onto a new installation when you move. Backups and restores are for the owner.
+# Backup and restore
 
-## Download a backup
+Use **Business CSV exports** to take records to another system for analysis. Use **Backup & restore** or the native RER commands to move the supported installation data. Keep the archive and the exact source revision together in private storage. A customized source tree, access configuration and records are separate parts of a move. [Business CSV exports](data-portability.md)
 
-Open **Settings**, expand **Backup & restore** and press **Download venue backup**. The file holds the venue, tables, services, bookings, waitlist, guests and their history, approvals and reminders. It does not hold sign-in identities, agent keys or local settings.
+## Browser backup and restore
 
-Keep backups private: they contain your guests' contact details.
+1. As owner, open **Settings → Backup & restore → Download venue backup** on the source. Leave the source available until you have verified the restore.
+2. Start a fresh checkout of the corresponding source revision. Sign in as the new owner and complete **Finish setup**. Leave the venue and services empty.
+3. Open **Settings → Backup & restore** and choose the downloaded JSON file under **Backup archive**. Type `RESTORE` and press **Restore backup**.
+4. Compare a known booking reference, service policy and guest record with the source. Compare the owner CSV downloads for your portable records.
 
-## Restore a backup
+If restoring a backup older than a known erasure, also choose a later backup from the same source under **Trusted later backup for erasure journal**.
 
-A backup restores only into an empty installation, so it can never overwrite a venue in use.
+## Native local backup and restore
 
-1. Start a fresh Placemat and finish its setup.
-2. Open **Settings**, expand **Backup & restore** and choose the **Backup archive**.
-3. Type `RESTORE` and press **Restore backup**.
-
-Placemat checks the file's integrity and that it fits together before restoring anything, and refuses a damaged file. Booking analytics keys (the GA4 API secret and Meta access token) are never part of a backup either: the analytics settings come back, but nothing is sent and guests are not asked until you enter the keys again in **Settings → Booking analytics**. People and agent keys are not part of a backup: invite your staff again in the new installation.
-
-## Erased guests and older backups
-
-When you erase a guest, Placemat refuses to restore an older backup it knows still holds that guest. When restoring an older backup somewhere new, also choose a later backup in **Trusted later backup for erasure journal**, so the new installation learns of erasures made since.
-
-## From the command line
-
-For a complete move of a local installation, stop it first, then export and import with `rer`:
+Run this from the source checkout. Stop the registered server first to pause writes. If it was started in a foreground terminal, stop it there with Ctrl-C and wait for it to exit before trying the stop again.
 
 ```sh
 rer dev --stop
 rer export --output exports/venue.rer
-# in a fresh checkout with no venue data:
-rer import --input /absolute/path/venue.rer --yes
+git rev-parse HEAD
+```
+
+In a separate, empty checkout at that source revision, use an absolute path to the archive. Import establishes the product data before setup establishes this installation's local owner and login settings.
+
+```sh
+rer install
+rer import --input /absolute/path/to/venue.rer --yes
+rer setup --owner-email owner@example.test
 rer dev
 ```
 
-Keep archives outside the project's public and server folders. `rer reset` is not a way to erase guests or move data: it removes the local owner, data and settings.
+Open the private owner link on this computer and complete **Finish setup**. Compare the records before transferring work. Keep archives outside public and server folders. Native `.rer` files travel through the CLI. The browser restore accepts the JSON download made in Settings.
+
+## What follows the data
+
+The archive records its schema and exclusions. It contains product data such as venue configuration, tables, services, bookings, waitlist, guest history, approvals and reminders. Auth identities, invitations, local configuration, agent keys and provider credentials stay with the original installation. Invite staff again and grant the required capabilities in the destination. Reconnect provider integrations and reapprove any scheduled sends. Historical actor IDs remain as recorded. Analytics settings come back and delivery stays disabled until credentials are entered again. [Record-level exclusions](data-portability.md)
+
+Restore checks integrity, relationships and destination emptiness before writing product records. Erasure fences prevent known older records from being restored. To supply the later archive to native import, add `--journal /absolute/path/to/later.rer`. Keep old files under the same private retention controls as other copies of guest data.

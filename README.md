@@ -53,21 +53,13 @@ The owner can invite people under **Settings → People & invitations**. **Owner
 
 An owner creates a preparation key under **Settings → Agent preparation keys**, copies it once into private agent storage, and can revoke it there. A bearer key can read `/api/state` and POST `/api/commands` with `proposal.prepare`. It cannot approve, change the floor directly, erase, import or back up. Plans are `service.publish`, `table.assign` and `reminders`. A native owner/admin approves from the UI; changed plans or clashes require another proposal. [AGENTS-API.md](docs/AGENTS-API.md) documents the requests.
 
-## Backup, restore and erasure
+## Maintain an adapted checkout
 
-**Settings → Backup & restore** downloads a Base portability JSON archive. On an empty product installation, choose it, type `RESTORE` and submit. Restores check integrity, schema, relationships, emptiness and erasure fences. If restoring an older backup elsewhere, also choose a trusted later backup in the optional journal field. Auth identities, agent secrets, rate-limit state, local settings and mail outboxes are excluded. Set up a fresh owner separately.
+[Upgrade an adapted checkout](docs/upgrading-an-adaptation.md) walks through merging a release, handling conflicts, running migrations and rehearsing with business data. [Juniper Legal](examples/juniper-legal/README.md) is an example adaptation for a Toronto employment-law firm.
 
-For a complete native local transfer, stop the server first:
+## Take your data with you
 
-```sh
-rer dev --stop
-rer export --output exports/venue.rer
-# In a fresh checkout with no product data:
-rer import --input /absolute/path/venue.rer --yes
-rer dev
-```
-
-Both interfaces use the same product policy. Keep archives private and outside public/server folders. Erasure anonymizes a guest's live history, notes and import custody, withdraws affected original CSVs, and records contact hashes that block reimport. Known older backups are refused. When restoring an offline backup elsewhere, supply a trusted later archive via `rer import --journal /path/to/later.rer`; an isolated old backup cannot know later erasures. Erasure cannot delete files already downloaded outside the installation. Do not use `rer reset` as an erasure or migration workflow: it removes local owner/data/settings after confirmation.
+Owners can use **Settings → Business CSV exports** to download all portable records in a single CSV or choose a kind. Use **Settings → Backup & restore** for a structured archive you can restore into an empty installation. The [backup and restore guide](docs/backup-and-restore.md) covers the browser and native CLI workflows, exclusions and erasure journals. [Business CSV field definitions](docs/data-portability.md)
 
 ## Deploy to your Cloudflare account
 

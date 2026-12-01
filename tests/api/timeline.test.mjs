@@ -70,6 +70,8 @@ test('FLOOR-007: phone suffix/name/email/booking/table search, combined service/
   for(const search of ['(415) 555-0191','+1 415 555 0191','elena garcia','ELENA@EXAMPLE.TEST'])assert.deepEqual(ids(await rows({search})),ids([f.elena,f.later]),search)
   assert.deepEqual(ids(await rows({search:f.elena.id})),[f.elena.id])
   assert.deepEqual(ids(await rows({search:'pAtIo 14'})),[f.jules.id])
+  assert.deepEqual(ids(await rows({search:'aNNiversary'})),[f.elena.id])
+  assert.deepEqual(ids(await rows({search:'shellfish'})),[])
   assert.deepEqual(ids(await rows({search:'not a guest'})),[])
   assert.deepEqual(ids(await rows({source:'online'})),ids([f.elena,f.jules,f.later]))
   assert.deepEqual(ids(await rows({source:'walk-in'})),[f.morgan.id])
@@ -93,7 +95,7 @@ test('FLOOR-007: phone suffix/name/email/booking/table search, combined service/
   await h.request('/api/agent-keys/'+key.id,{method:'DELETE'})
   await h.api(base,undefined,{as:'',headers:{authorization:'Bearer '+key.key},status:401})
   await h.command('guest.erase',{guestId:f.guest.id,confirm:'ERASE'})
-  for(const search of ['0191','elena garcia','elena@example.test'])assert.deepEqual(await rows({search}),[],'FLOOR-007 erased identity never matches '+search)
+  for(const search of ['0191','elena garcia','elena@example.test','anniversary'])assert.deepEqual(await rows({search}),[],'FLOOR-007 erased details never match '+search)
   const erased=(await rows({search:f.elena.id}))[0]
   assert.equal(erased.guestName,'Erased guest');assert.equal(erased.vipLevel,'none');assert.equal(erased.requests.allergyNotes,'');assert.equal(erased.requests.wheelchair,false);assert.deepEqual(erased.requiredAccessTags,[])
  }finally{await h.close()}

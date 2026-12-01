@@ -12,7 +12,7 @@ export async function searchFixture(h){
  }
  const first=await publish('Friday lunch',17),second=await publish('Friday dinner',21)
  const book=async(service,i,extra={})=>(await h.api('/api/public/book',publicGuest(service,i,extra),{as:'',status:201})).result
- const elena=await book(first,0,{name:'Eléna García',email:'elena@example.test',phone:'+1 (415) 555-0191',requiredAccessTags:['step-free'],requestsAcknowledged:true,requests:{allergyNotes:'Shellfish <guest supplied>',wheelchair:true}})
+ const elena=await book(first,0,{name:'Eléna García',email:'elena@example.test',phone:'+1 (415) 555-0191',requiredAccessTags:['step-free'],requestsAcknowledged:true,requests:{occasion:'Anniversary',allergyNotes:'Shellfish <guest supplied>',wheelchair:true}})
  const guest=(await h.api('/api/guests?search=elena@example.test')).guests[0]
  await h.command('guest.profile',{guestId:guest.id,vipLevel:'vip',notes:'Private planning note never included in timeline search'})
  const jules=await book(first,1,{name:'Jules Rivers',phone:'+1 (212) 555-0192'})

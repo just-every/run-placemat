@@ -10,6 +10,12 @@
           "summary": "Run Placemat on your computer, finish setup and set your venue's timezone."
         },
         {
+          "slug": "upgrading-an-adaptation",
+          "file": "upgrading-an-adaptation.md",
+          "title": "Upgrade an adapted checkout",
+          "summary": "Merge a new Placemat release and rehearse the update with your business data."
+        },
+        {
           "slug": "deploy",
           "file": "deploy.md",
           "title": "Deploy to Cloudflare",

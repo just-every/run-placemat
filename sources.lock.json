@@ -278,7 +278,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "859403be7574bc369fe4e3291f0179fe124651f0d5a0b241a745748d05620dc8",
+      "sha256": "616d03dec5caca688f9340d864d92a4d289a0176cd39bd85d614266f9b9f5458",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -318,7 +318,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "03ff1d69ffd27aa6119ad324a1515cca080596602a4901279837a78ca801fe7c",
+      "sha256": "776b149f5a6ff417f74bcd0766e61bbbc3b3c45295619249d87a58b6a5aa888d",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -334,7 +334,7 @@
       "executable": false
     },
     "docs/people-and-access.md": {
-      "sha256": "55398215804bda316891b31ca497027ce675283763601bd6fe19d6f83ddf1ef0",
+      "sha256": "e2b2270332b54483df32e91879ead632f33d8b0d7ebaa1d772c565b7860da941",
       "executable": false
     },
     "docs/reminders.md": {
@@ -346,7 +346,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "1a28a4b67b2e901305a928a653f07e25e4dec3bc3c52e7246faeafe212ff5c29",
+      "sha256": "e78254051106e802c89c71a1a5c4619e5d6900a337c4c813adf6ac4f93914622",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -357,8 +357,24 @@
       "sha256": "782f30c8a25fd344ce55d7a615c252f554a56aca45aec2f73f1cd02751e07b3c",
       "executable": false
     },
+    "docs/upgrading-an-adaptation.md": {
+      "sha256": "723bba8438d7b7bda41a10ce71afb36d96a6eed9e3d549937def116e74978b28",
+      "executable": false
+    },
     "edition.json": {
       "sha256": "c2e3e19e5dc89386db3061c1b3b7ef6f2a6d93264c6ca48f534e56acf32fdf3a",
+      "executable": false
+    },
+    "examples/juniper-legal/consultations.patch": {
+      "sha256": "174f9b766a93e930e3ae6547c62e3aff287e3784dffdef1b518e402c335ae4ff",
+      "executable": false
+    },
+    "examples/juniper-legal/README.md": {
+      "sha256": "4f5064337989533a33600cf3c0e1cfaa69fff37644b2695474822309b200e033",
+      "executable": false
+    },
+    "examples/juniper-legal/verify.mjs": {
+      "sha256": "0d3dabb5594f298796edbca6e59de19d9c6d37f42f6cebe4298df30f5e188128",
       "executable": false
     },
     "fixtures/tablein-guests.csv": {
@@ -978,7 +994,7 @@
       "executable": false
     },
     "public/placemat-timeline.js": {
-      "sha256": "c7ac071382bcf2ee1a1ac2de64c9881809bbd7b732b0109bbdddb104839262f0",
+      "sha256": "e50f971067fccf49facc1c9f5ff3c17f74bb54327ce5248337599a8a8a4ca03a",
       "executable": false
     },
     "public/placemat-turns.js": {
@@ -1090,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "1edbd68d279673293e30eb65a16a46a09bd137c28d415ecafdec52ccbe4d88ff",
+      "sha256": "f51ec93f3b74beec19d05afe1df8cfb6ad802d21043b2d89ea0793309147df9d",
       "executable": false
     },
     "RELEASE.json": {
@@ -5034,7 +5050,7 @@
       "executable": false
     },
     "src/placemat/timeline.ts": {
-      "sha256": "dd040a4b167e208a6ee2e1a97a4bb02c24afa10f5cee046f92fe550d41c89843",
+      "sha256": "f4a71adc527c44c09a9795a96911356ede7e8361b52a87907febb58b4ca1b126",
       "executable": false
     },
     "src/placemat/turn-fit.ts": {
@@ -5542,11 +5558,11 @@
       "executable": false
     },
     "tests/api/timeline-fixture.mjs": {
-      "sha256": "171ec845810fac520b53a72c787711b998bf78021fa87cd7f16408cb3fd373be",
+      "sha256": "e513d6695a8c184705e591c3e02c574d79098d0709adcbce19d322e01d30ea7e",
       "executable": false
     },
     "tests/api/timeline.test.mjs": {
-      "sha256": "ffa913707f54a6e955c6483722a4565b67fe0b85cdfbd984b98deed74a5c33c0",
+      "sha256": "e31d63e578470bcfaa6482c0c370cfb996bd2dbfbdf923367a51da42dfb962b8",
       "executable": false
     },
     "tests/api/turns.test.mjs": {

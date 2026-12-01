@@ -98,7 +98,7 @@ export function timeline(state:State,guests:Guest[],params:TimelineParams,now=ne
  const needle=search.toLocaleLowerCase(),matchingGuests=new Set(searchGuests(guests,search).map(guest=>guest.id))
  const matches=(row:typeof allRows[number])=>{
   if(serviceId&&row.serviceId!==serviceId||source&&row.source!==source||status&&row.status!==status||area&&!row.areas.includes(area)||serverId&&row.serverId!==serverId)return false
-  return !needle||matchingGuests.has(row.guestId)||[row.id,row.serviceName,...row.tableNames].some(value=>value.toLocaleLowerCase().includes(needle))
+  return !needle||matchingGuests.has(row.guestId)||[row.id,row.serviceName,row.requests?.occasion??'',...row.tableNames].some(value=>value.toLocaleLowerCase().includes(needle))
  }
  const scoped=allRows.filter(matches),rows=scoped.filter(row=>row.serviceDate===date).sort((a,b)=>a.startAt.localeCompare(b.startAt)||a.id.localeCompare(b.id))
  const seated=rows.filter(row=>row.status==='seated'&&(!row.actualSeatAt||Date.parse(row.actualSeatAt)<=nowMs))
