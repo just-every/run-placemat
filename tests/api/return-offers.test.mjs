@@ -110,3 +110,55 @@ async function assertPortability(h,offer,other){
   await refused.api('/api/restore',{archive,journal:later,confirm:'RESTORE'},{status:400})
  }finally{await copy.close();await refused.close()}
 }
+
+test('CRM-006 reviewed guest splits preserve redeemed offer history without reviving redemption',async()=>{
+ const h=await installation(),restored=await installation()
+ try{
+  const f=await feedbackFixture(h,{count:1}),original=f.bookings[0]
+  await h.api('/api/public/feedback/submit',{token:f.tokens[0],rating:1,comment:'Please follow up'},{as:''})
+  const startAt=new Date(Date.parse(original.startAt)+60*60_000).toISOString()
+  const {id:bookingId}=(await h.api('/api/public/book',publicGuest(f.service,0,{startAt}),{as:'',status:201})).result
+  await h.command('booking.status',{bookingId,status:'seated'})
+  const guest=(await h.api('/api/guests?search=guest0')).guests[0]
+  const csv='guest_id,name,email,phone,notes,visit_date,party_size,visit_status\noffer-duplicate,'+[guest.name,guest.email,'','','','',''].join(',')+'\n'
+  const {fingerprint}=(await h.api('/api/import/dry-run',{csv})).result
+  await h.api('/api/import/apply',{csv,confirm:fingerprint})
+  const {id:guestId}=(await h.api('/api/guests?search=guest0')).guests.find(g=>g.id!==guest.id)
+  const {review}=await h.api('/api/guests/merge-preview?guestId='+guestId+'&duplicateId='+guest.id)
+  const {id:mergeId}=await h.command('guest.merge',{guestId,duplicateId:guest.id,review,confirm:'MERGE'})
+  const offer=await h.command(issue,{guestId,perk:'Complimentary appetizer',expiresOn:localDate(startAt),recoveryId:f.visits[0].id})
+  const open=await h.command(issue,{guestId,perk:'Complimentary dessert',expiresOn:localDate(startAt),recoveryId:f.visits[0].id})
+  await h.command(redeem,{guestId,offerId:offer.id,bookingId})
+
+  const undo=await h.api('/api/guests/unmerge-preview?mergeId='+mergeId)
+  await h.command('guest.unmerge',{mergeId,review:undo.review,confirm:'UNMERGE'})
+  assert.equal((await h.api('/api/state')).state.bookings.find(b=>b.id===bookingId).guestId,guest.id)
+  assert.deepEqual((await history(h,guest.id)).offers,[])
+  assert.deepEqual((await history(h,guestId)).recoveryCases,[])
+  const subject=(await h.api('/api/privacy/access',{guestId})).returnOffers.find(r=>r.id===offer.id)
+  assert.equal(subject.booking_id,null)
+  assert.equal(subject.recovery_id,null)
+  assert.ok(subject.redeemed_at)
+  await h.command(redeem,{guestId,offerId:open.id,bookingId},{status:404})
+  await restored.api('/api/restore',{archive:await h.api('/api/backup'),confirm:'RESTORE'})
+  assert.deepEqual(await readCsv(restored),await readCsv(h))
+  assert.equal((await history(restored,guestId)).offers.find(o=>o.id===offer.id).redemption.bookingId,bookingId)
+  await restored.command(redeem,{guestId,offerId:offer.id,bookingId},{status:409})
+  await h.command('guest.erase',{guestId:guest.id,confirm:'ERASE'})
+  assert.deepEqual(await readCsv(h),[])
+ }finally{await restored.close();await h.close()}
+})
+
+test('CRM-006 undoing an import cannot remove a later manager-issued offer',async()=>{
+ const h=await installation()
+ try{
+  const csv='guest_id,name,email,phone,notes,visit_date,party_size,visit_status\noffer-import,Robin Smith,robin@example.test,,,,,\n'
+  const {fingerprint}=(await h.api('/api/import/dry-run',{csv})).result
+  const {job}=(await h.api('/api/import/apply',{csv,confirm:fingerprint})).result
+  const {id:guestId}=(await h.api('/api/guests?search=robin')).guests[0]
+  const timezone=(await h.api('/api/state')).state.venue.timezone
+  const offer=await h.command(issue,{guestId,perk:'Complimentary appetizer',expiresOn:localDate(Date.now(),timezone)})
+  await h.api('/api/import/undo',{jobId:job.id,confirm:'UNDO',fingerprint},{status:409})
+  assert.equal((await history(h,guestId)).offers[0].id,offer.id)
+ }finally{await h.close()}
+})

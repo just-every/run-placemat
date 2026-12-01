@@ -28,7 +28,7 @@ function status(offer:Offer,now:string){
 
 function eligible(offer:Offer,booking:Booking,recoveryBooking?:Booking){
  return booking.guestId===offer.guest_id&&['seated','completed'].includes(booking.status)
-  &&booking.startAt>=offer.issued_at&&(!recoveryBooking||booking.startAt>recoveryBooking.startAt)
+  &&booking.startAt>offer.issued_at&&(!recoveryBooking||booking.startAt>recoveryBooking.startAt)
   &&localServiceDate(booking.startAt,offer.timezone)<=offer.expires_on
 }
 
@@ -47,13 +47,16 @@ export async function returnOfferHistory(db:D1Database,actor:Actor,guestIds:stri
   db.prepare('SELECT id,guest_id,booking_id,visit_date,case_state FROM pm_feedback_visits WHERE case_state IS NOT NULL AND guest_id IN (SELECT value FROM json_each(?)) ORDER BY visit_date DESC,id').bind(ids).all<Recovery>(),
   load(db),
  ])
- const now=new Date().toISOString()
- return Object.fromEntries(guestIds.map(guestId=>{
-  const recoveryCases=cases.results.filter(c=>c.guest_id===guestId)
-  const bookings=state.bookings.filter(b=>b.guestId===guestId)
+ const now=new Date().toISOString(),history=new Map(guestIds.map(guestId=>[guestId,{
+  offers:[] as Offer[],cases:[] as Recovery[],bookings:[] as Booking[],
+ }]))
+ for(const offer of offers.results)history.get(offer.guest_id)?.offers.push(offer)
+ for(const recovery of cases.results)history.get(recovery.guest_id)?.cases.push(recovery)
+ for(const booking of state.bookings)history.get(booking.guestId)?.bookings.push(booking)
+ return Object.fromEntries([...history].map(([guestId,{offers,cases:recoveryCases,bookings}])=>{
   return [guestId,{
    recoveryCases:recoveryCases.map(c=>({id:c.id,visitDate:c.visit_date,status:c.case_state})),
-   offers:offers.results.filter(o=>o.guest_id===guestId).map(o=>{
+   offers:offers.map(o=>{
     const entry=view(o,now),recovery=recoveryCases.find(c=>c.id===o.recovery_id)
     const recoveryBooking=bookings.find(b=>b.id===recovery?.booking_id)
     const bookingsForOffer=entry.status==='available'&&(!o.recovery_id||recoveryBooking)
@@ -79,7 +82,7 @@ export async function prepareReturnOffer(db:D1Database,state:State,actor:Actor,c
   const expiry=Date.parse(expiresOn+'T00:00:00Z')
   if(!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)||!Number.isFinite(expiry)||new Date(expiry).toISOString().slice(0,10)!==expiresOn)fail(400,'Enter a valid expiry date.')
   if(expiresOn<localServiceDate(now,timezone))fail(400,'Expiry date must be today or later in the venue’s timezone.')
-  const recoveryId=p.recoveryId===undefined||p.recoveryId===''?null:text(p.recoveryId,'Recovery case',100)
+  const recoveryId=p.recoveryId==null||p.recoveryId===''?null:text(p.recoveryId,'Recovery case',100)
   if(recoveryId){
    const recovery=await db.prepare('SELECT id FROM pm_feedback_visits WHERE id=? AND guest_id=? AND case_state IS NOT NULL').bind(recoveryId,guestId).first()
    if(!recovery)fail(404,'Recovery case not found for this guest.')
@@ -87,8 +90,12 @@ export async function prepareReturnOffer(db:D1Database,state:State,actor:Actor,c
   }
   const offer:Offer={id:id(),guest_id:guestId,perk,expires_on:expiresOn,timezone,recovery_id:recoveryId,
    issued_at:now,issued_by:actor.id,booking_id:null,visit_at:null,redeemed_at:null,redeemed_by:null}
-  statements.push(db.prepare('INSERT INTO pm_return_offers(id,guest_id,perk,expires_on,timezone,recovery_id,issued_at,issued_by) VALUES(?,?,?,?,?,?,?,?)')
-   .bind(offer.id,guestId,perk,expiresOn,timezone,recoveryId,now,actor.id))
+  statements.push(
+   // A new native offer makes undoing the guest's source import unsafe.
+   db.prepare('UPDATE pm_guests SET version=version+1 WHERE id=?').bind(guestId),
+   db.prepare('INSERT INTO pm_return_offers(id,guest_id,perk,expires_on,timezone,recovery_id,issued_at,issued_by) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(offer.id,guestId,perk,expiresOn,timezone,recoveryId,now,actor.id),
+  )
   return {result:view(offer,now),statements}
  }
  const offer=await db.prepare('SELECT * FROM pm_return_offers WHERE id=? AND guest_id=?').bind(text(p.offerId,'Return offer',100),guestId).first<Offer>()

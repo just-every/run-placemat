@@ -91,14 +91,15 @@ export default {
   const ids=new Set(guests.map(row=>row.id))
   await validateDiners(read,rows,guests)
   await validateFeedback(read,rows,guests)
-  await validateReturnOffers(read,rows,guests)
   await validateReviews(read,rows,guests)
   await validateBookingMail(read,rows,guests)
   const bookingContacts=await read('pm_booking_contacts')
   for(const row of guests){const g=JSON.parse(row.data);if(g.id!==row.id||typeof g.name!=='string'||typeof g.email!=='string'||typeof g.notes!=='string')throw Error('Invalid guest')}
-  if(!rows.length){if(reports.length||(await read('pm_guest_merges')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
+  const merges=await read('pm_guest_merges')
+  if(!rows.length){if(reports.length||merges.length||(await read('pm_return_offers')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
   const s=JSON.parse(rows[0].data)
-  validateGuestMerges(guests,await read('pm_guest_merges'),s)
+  validateGuestMerges(guests,merges,s)
+  await validateReturnOffers(read,s,guests,merges)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
   validateOnboarding(s)
   validateMessageTemplates(s)

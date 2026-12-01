@@ -3,12 +3,11 @@ const text=(value,max=100)=>typeof value==='string'&&value.length<=max&&value.tr
 const instant=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&instant(value+'T00:00:00.000Z')
 
-export async function validateReturnOffers(read,state,guests){
+export async function validateReturnOffers(read,state,guests,merges){
  const offers=await read('pm_return_offers')
  if(!offers.length)return
- if(!state.length)invalid()
  const people=new Map(guests.map(row=>[row.id,JSON.parse(row.data)]))
- const bookings=new Map(JSON.parse(state[0].data).bookings.map(b=>[b.id,b]))
+ const bookings=new Map(state.bookings.map(b=>[b.id,b]))
  const cases=new Map((await read('pm_feedback_visits')).map(c=>[c.id,c]))
  function recipient(id){
   const seen=new Set()
@@ -21,22 +20,33 @@ export async function validateReturnOffers(read,state,guests){
   if(!guest||guest.erased)invalid()
   return guest.id
  }
+ const journals=merges.map(row=>JSON.parse(row.data)).filter(j=>j.snapshots)
+ // A reviewed split can move a booking after the offer was issued or used.
+ // The dated journal preserves who held the booking at the recorded action.
+ function belongsAt(bookingId,guestId,at){
+  const booking=bookings.get(bookingId)
+  if(!booking)return false
+  if(recipient(booking.guestId)===recipient(guestId))return true
+  return journals.some(j=>j.snapshots.records.some(record=>record.kind==='bookings'&&record.id===bookingId
+   &&[record.before.guestId,record.after.guestId].includes(booking.guestId)
+   &&(record.before.guestId===guestId&&at<=j.createdAt
+    ||record.after.guestId===guestId&&at>=j.createdAt&&(!j.unmergedAt||at<=j.unmergedAt))))
+ }
  for(const o of offers){
   if(!text(o.id)||!text(o.perk,500)||!text(o.issued_by)||!instant(o.issued_at)||!date(o.expires_on)||!text(o.timezone))invalid()
   let local
   try{local=new Intl.DateTimeFormat('en-CA',{timeZone:o.timezone,year:'numeric',month:'2-digit',day:'2-digit'})}catch{invalid()}
   const localDate=at=>local.format(new Date(at))
-  const guestId=recipient(o.guest_id)
+  recipient(o.guest_id)
   if(localDate(o.issued_at)>o.expires_on)invalid()
   const recovery=o.recovery_id===null?null:cases.get(o.recovery_id)
-  if(o.recovery_id!==null&&(!recovery||!['open','closed'].includes(recovery.case_state)||recipient(recovery.guest_id)!==guestId))invalid()
+  if(o.recovery_id!==null&&(!recovery||!['open','closed'].includes(recovery.case_state)||!belongsAt(recovery.booking_id,o.guest_id,o.issued_at)))invalid()
   if(o.booking_id===null){
    if(o.visit_at!==null||o.redeemed_at!==null||o.redeemed_by!==null)invalid()
    continue
   }
-  const booking=bookings.get(o.booking_id)
-  if(!booking||recipient(booking.guestId)!==guestId||!instant(o.visit_at)||!instant(o.redeemed_at)||!text(o.redeemed_by)
-   ||o.visit_at<o.issued_at||o.redeemed_at<o.issued_at||(recovery&&(o.booking_id===recovery.booking_id||o.visit_at<=bookings.get(recovery.booking_id).startAt))
+  if(!instant(o.visit_at)||!instant(o.redeemed_at)||!text(o.redeemed_by)||!belongsAt(o.booking_id,o.guest_id,o.redeemed_at)
+   ||o.visit_at<=o.issued_at||o.redeemed_at<o.issued_at||(recovery&&(o.booking_id===recovery.booking_id||o.visit_at<=bookings.get(recovery.booking_id).startAt))
    ||localDate(o.visit_at)>o.expires_on||localDate(o.redeemed_at)>o.expires_on)invalid()
  }
 }

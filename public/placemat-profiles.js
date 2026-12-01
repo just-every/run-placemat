@@ -55,7 +55,7 @@ export function returnOffers(guestId,history,{esc,time,form,field,select,zone}) 
     :'<p class="help">No eligible attended return reservations.</p>');
   const status={available:'Available',expired:'Expired',redeemed:'Redeemed'}[offer.status];
   return `<article class="card"><h4>${esc(offer.perk)}</h4><p>${status} · Expires ${esc(offer.expiresOn)} (${esc(offer.timezone)})</p><p>Issued ${esc(time(offer.issuedAt))}</p>
-   ${offer.recoveryId?`<p>Recovery case ${esc(recovery?.[1]??offer.recoveryId)}</p>`:''}${redeem||''}</article>`;
+   ${offer.recoveryId?`<p>Recovery case ${esc(recovery?.[1]??'on another profile')}</p>`:''}${redeem||''}</article>`;
  }).join('');
  return `<section aria-label="Return offers"><h4>Return offers</h4>${issued}
   <details><summary>Issue a return offer</summary>${form('return-offer.issue',guestField
