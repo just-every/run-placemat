@@ -4,7 +4,7 @@ import {installation} from './harness.mjs'
 import {checkMatchesFixture} from './check-matches-fixture.mjs'
 
 test('POS-006: moved parties suggest both visits, and reversing a split moves only its attributed spend',async()=>{
- const {h,alex,sam,checks}=await checkMatchesFixture()
+ const {h,alex,sam,checks,afterShift}=await checkMatchesFixture()
  let other
  try{
   const queue=(opts={})=>h.api('/api/check-matches',undefined,opts)
@@ -63,5 +63,7 @@ test('POS-006: moved parties suggest both visits, and reversing a split moves on
   assert.equal(erased.checks[0].splits[1].match,null)
   assert.equal(erased.checks[0].splits[1].amountCents,3750)
   assert.ok(!JSON.stringify(erased).includes(reverse.reason))
+  await h.command('check.record',{checks:[{...checks[0],reference:'After this shift',checkedAt:afterShift}]})
+  assert.deepEqual((await queue()).checks.find(check=>check.reference==='After this shift').suggestions,[])
  }finally{if(other)await other.close();await h.close()}
 })

@@ -84,13 +84,16 @@ export function checkVisitHistory(state:State){
   history.push(event)
   observations.set(event.bookingId,history)
  }
+ const serviceEnds=new Map(state.services.map(service=>[service.id,service.endAt]))
  return state.bookings.filter(b=>!['cancelled','no-show'].includes(b.status)).map(b=>{
   const actual=observedTimes(b,observations.get(b.id)??[]),startAt=actual.actualSeatAt??actual.actualArrivalAt??b.startAt
-  const endAt=actual.actualDepartureAt??(b.status==='seated'?null:b.expectedEndAt??b.endAt)
+  const expectedEnd=b.expectedEndAt??b.endAt,serviceEnd=serviceEnds.get(b.serviceId)??expectedEnd
+  // A missing departure can extend a visit through the shift, but not into a later shift.
+  const endAt=actual.actualDepartureAt??(b.status==='seated'?[expectedEnd,serviceEnd,startAt].sort().at(-1)!:expectedEnd)
   const changes=moves.get(b.id)??[]
   return {bookingId:b.id,guestId:b.guestId,serviceId:b.serviceId,source:b.source,startAt,endAt,seated:!!actual.actualSeatAt,
    tableEvidence(tableId:string,at:string){
-    if(at<startAt||endAt&&at>endAt)return null
+    if(at<startAt||at>endAt)return null
     const later=changes.findIndex(change=>change.at>at)
     const tableIds=later===-1?changes.at(-1)?.after??b.tableIds:changes[later].before
     if(tableIds.includes(tableId))return 'at-check-time'

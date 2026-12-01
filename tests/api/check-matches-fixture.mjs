@@ -13,11 +13,11 @@ export async function checkMatchesFixture(){
   await h.command('booking.move',{bookingId:alex.id,tableIds:[floor[1].id],version:(await h.api('/api/state')).version,reason:'Party moved to the window'})
   now=Date.parse(at(30))
   const sam=await walkIn(1,30)
-  now=Date.parse(at(45))
+  now=Date.parse(at(270))
   const checks=[
    {reference:'T1-104',tableId:floor[0].id,checkedAt:at(40),amountsCents:[6250,3750]},
    {reference:'T1-098',tableId:floor[0].id,checkedAt:at(10),amountsCents:[2000]},
   ]
-  return {h,alex,sam,checks,now}
+  return {h,alex,sam,checks,now,afterShift:at(250)}
  }catch(error){await h.close();throw error}
 }

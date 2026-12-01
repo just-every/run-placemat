@@ -141,6 +141,7 @@ details.guest summary .muted{grid-column:1;font-size:16px}
 .visits li{display:flex;align-items:center;gap:12px;padding:9px 0;font:400 17px/1.4 var(--pm-display)}
 .guest-notes{padding-left:28px;border-left:1px solid var(--pm-rule)}
 .guest-notes .form-grid{grid-template-columns:1fr}
+#check-review{overflow-wrap:anywhere}
 .guest-notes button[type=submit]{width:100%}
 .guest-notes form:is([data-command="guest.merge"],[data-command="guest.unmerge"]) .form-grid{grid-template-columns:minmax(0,1fr)}
 .guest-notes form:is([data-command="guest.merge"],[data-command="guest.unmerge"]) button{min-width:0;white-space:normal;padding:10px 18px}
