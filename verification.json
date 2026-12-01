@@ -69,7 +69,8 @@
         "node tests/allocation-ui.mjs",
         "node tests/agent-attribution-ui.mjs",
         "node tests/agent-approval-outcomes.mjs",
-        "node tests/guest-segments-ui.mjs"
+        "node tests/guest-segments-ui.mjs",
+        "node tests/opentable-ui.mjs"
       ]
     },
     {

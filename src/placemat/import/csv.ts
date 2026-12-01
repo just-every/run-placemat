@@ -7,13 +7,13 @@ export const TABLEIN_HEADER=['guest_id','name','email','phone','notes','visit_da
 export type CsvRow = { cells: string[]; line: number }
 
 /** Bounded RFC 4180 parser: quoted commas/newlines and doubled quotes are accepted. */
-export function parseCsv(csv:string):CsvRow[] {
+export function parseCsv(csv:string,maxColumns=128):CsvRow[] {
  if(new TextEncoder().encode(csv).length>CSV_LIMIT) throw new Problem(413,'CSV exceeds 64 KiB.')
  if(csv.includes('\0')) throw new Problem(400,'CSV contains a NUL character.')
  const text=csv.charCodeAt(0)===0xfeff?csv.slice(1):csv, rows:CsvRow[]=[]
  let row:string[]=[],field='',quoted=false,closed=false
  let physicalLine=1,rowStart=1
- const cell=()=>{row.push(field);field='';closed=false;if(row.length>128)throw new Problem(400,'CSV has too many columns.')}
+ const cell=()=>{row.push(field);field='';closed=false;if(row.length>maxColumns)throw new Problem(400,'CSV has too many columns.')}
  const line=()=>{cell();if(row.some(value=>value!==''))rows.push({cells:row,line:rowStart});row=[];if(rows.length>ROW_LIMIT+1)throw new Problem(413,'CSV exceeds 100 data rows.')}
  for(let i=0;i<text.length;i++){
   const c=text[i]

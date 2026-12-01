@@ -8,7 +8,7 @@ export const staffSourceOptions = [
 
 const names = new Map([
   ['online', 'Website'], ['phone', 'Phone'], ['google', 'Google'], ['instagram', 'Instagram'], ['facebook', 'Facebook'],
-  ['concierge', 'Hotel concierge'], ['offline', 'Offline inquiry'], ['walk-in', 'Walk-in'], ['waitlist', 'Waitlist'],
+  ['concierge', 'Hotel concierge'], ['offline', 'Offline inquiry'], ['opentable', 'OpenTable'], ['walk-in', 'Walk-in'], ['waitlist', 'Waitlist'],
 ]);
 
 export const bookingSource = booking => booking.attribution?.door === 'social-link'

@@ -3,6 +3,7 @@ import { Problem,type Actor } from '../model'
 import { requestContext } from './context'
 import { guestImportFormats } from './formats'
 import { reviewCsv } from './plan'
+import { openTableMoveIn } from './opentable-migration'
 import { undoConflict } from './conflict'
 import { CSV_LIMIT } from './csv'
 import { applyD1ImportBatches,createD1ImportJob,readD1ImportJob,undoD1Import,rollbackD1Import,sha256,type D1ImportContext } from './kit'
@@ -64,6 +65,7 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
    throw new Problem(404,'Move-in endpoint not found.')
   }
   const input=await body(request)
+  if(path==='/api/import/opentable/dry-run'||path==='/api/import/opentable/apply')return response(await openTableMoveIn(env.DB,input,actor,base,path.endsWith('/apply')))
   if(path==='/api/import/dry-run'||path==='/api/import/apply'){
    const csv=required(input.csv,'csv',BODY_LIMIT),review=await reviewCsv(csv,base),{plan,context}=review
    if(path.endsWith('/dry-run'))return response({fingerprint:plan.fingerprint,counts:plan.counts,sourceRows:review.sourceRows,sourceSummary:review.sourceSummary,diagnostics:plan.diagnostics,preview:review.preview,canApply:review.canApply})

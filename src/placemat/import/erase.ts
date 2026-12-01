@@ -1,7 +1,7 @@
 import {guestStateErasure} from '../guest-state-erasure'
 import { canonicalJson,eraseD1ImportTarget,upgradeD1ImportErasureIndex, type D1Database,type D1Sql } from './kit'
 import { contextWithAuthority,requireOwner } from './context'
-import { guestIdentityHashes, importedGuestId } from './identity'
+import { guestIdentityHashes, importedGuestId, openTableGuestKey } from './identity'
 import { OPENTABLE, TABLEIN } from './formats'
 import { openTableColumns, openTableContacts, openTableIdentity } from './opentable'
 import { RESY, resyColumns, resyIdentity } from './resy'
@@ -44,7 +44,8 @@ async function eraseGuestGroup(db:D1Database,guestIds:string[],actor:Actor,extra
  const smsContacts=(await db.prepare('SELECT DISTINCT phone FROM pm_guest_sms_permissions WHERE guest_id IN (SELECT value FROM json_each(?))')
   .bind(JSON.stringify(guestIds)).all<{phone:string}>()).results
  const people=native.map(row=>JSON.parse(row.data) as Guest)
- const hashes=[...new Set([...people,...smsContacts].flatMap(guestIdentityHashes))],at=new Date().toISOString()
+ const sourceIds=people.flatMap(guest=>guest.openTable?[openTableGuestKey(guest.openTable.sourceId)]:[])
+ const hashes=[...new Set([...people,...smsContacts].flatMap(guestIdentityHashes).concat(sourceIds))],at=new Date().toISOString()
  const context=contextWithAuthority(db,actor.id,()=>({sql:"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active' AND version=?)",params:[actor.id,owner.version]}))
  context.originalErasurePolicy='withdraw-affected-artifacts'
  const guards:D1Sql[]=native.map(row=>({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_guests WHERE id=? AND version=? AND data=?) THEN 1 ELSE 0 END',params:[row.id,row.version,row.data]}))

@@ -1,3 +1,4 @@
+import {openTableForm,openTablePreview,openTableMappings} from './placemat-opentable.js'
 import {templateSettings,reminderPreview} from './placemat-message-templates.js'
 import {renderExperiences} from './placemat-experiences.js'
 import {mountReportSchedules} from './placemat-report-schedules.js'
@@ -58,6 +59,7 @@ let onboardingRules;
 let openingBookingIds, bookOpenedAt;
 const isNewBooking = booking => openingBookingIds && !openingBookingIds.has(booking.id);
 const newBookingMarker = booking => isNewBooking(booking) ? '<span class="badge" data-new-booking>New</span>' : '';
+let openTableInput,openTablePlan;
 let data, state, actor, serviceId = '', floorTime = '', guestQuery = '', importPlan, importCsv = '';
 const isPublic = document.body.dataset.page === 'public';
 const publicSearch = isPublic ? createPublicSearch({api,esc,field,select,notice,analytics:createAnalyticsConsent({api,esc})}) : null;
@@ -164,7 +166,7 @@ function renderBookings() {
     ? `<p class="help"><strong>Covers by source</strong> · ${sources.map(([name,total]) => `${esc(name)} ${total}`).join(' · ')}</p>`
     : '';
   const s = service();
-  $('#bookings-list').innerHTML = (canIntake()?phoneIntake({...s,timezone:zone()},data.guests,{esc,form,field,select,localTime}):'')+`<div class="split-heading"><h2>Bookings</h2><span class="badge">${covers} / ${s.coverLimit} covers</span></div>${sourceSummary}<p class="help" data-new-booking-count role="status" aria-live="polite">${rows.filter(isNewBooking).length} new since this view opened · ${esc(time(bookOpenedAt))}. Markers remain until you reopen the page.</p>${rows.length ? `<div class="table-scroll"><table class="bookings-table"><thead><tr><th>Guest</th><th>Arrival / end</th><th>Party / tables</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map(b => `<tr><td><strong>${esc(guest(b.guestId)?.name || 'Erased guest')}</strong> ${newBookingMarker(b)}<br><span class="muted">${esc(sourceLabel(b))}</span>${data.bookingContacts?.[b.id]?`<p class="help">Reservation contact: ${esc(data.bookingContacts[b.id].name)} · ${esc(data.bookingContacts[b.id].email)}${data.bookingContacts[b.id].phone?' · '+esc(data.bookingContacts[b.id].phone):''}</p>`:''}${profileSummary(guest(b.guestId),{esc,who,time})}${requestSummary(b.requests,esc)}${preorderSummary(b.preorders,esc)}</td><td>${esc(time(b.startAt))}<br><span class="muted">until ${esc(time(b.endAt))}${b.setupStartAt&&b.setupStartAt<b.startAt?`<br>Setup from ${esc(time(b.setupStartAt))}`:''}${b.cleanupEndAt>b.endAt?`<br>Reset until ${esc(time(b.cleanupEndAt))}`:''}</span></td><td>${b.partySize} guests<br>${esc(tableNames(b.tableIds))}<br><span class="muted">${esc(servingLabel(b))}</span></td><td>${badge((data.serviceStages?.[b.id]?.serviceStatus||b.status).replaceAll('-',' '))}${warningLabel(b,{esc})}</td><td><div class="actions">${canOperateFloor()?button('Update service','service-status',b.id):''}${canEdit() ? `<a href="/api/calendar/${encodeURIComponent(b.id)}">Calendar</a>` : ''}${canOperateFloor() || actor?.agent ? button(canOperateFloor()?'Change assignment':'Prepare reassignment','reassign',b.id):button('Assignment history','reassign',b.id)}${b.assignmentLocked?' <span class="badge">Locked</span>':''}</div></td></tr>`).join('')}</tbody></table></div>` : empty('No bookings for this service yet. Share the guest booking page or add a walk-in.')}<div id="bookings-pacing"></div><div id="reassignment">${assignmentId&&state.bookings.find(b=>b.id===assignmentId)?renderAssignment(assignmentId):''}</div><div id="service-status-editor">${serviceStatusId&&canOperateFloor()&&state.bookings.find(b=>b.id===serviceStatusId)?statusEditor(state.bookings.find(b=>b.id===serviceStatusId),state,data.serviceStages?.[serviceStatusId],{esc,form,select,field,who,time}):''}</div>${canSeat() && s.status === 'published' && !s.closedAt ? `<details><summary>Add a walk-in</summary>${form('booking.walkin', serviceField() + personFields() + startField() + tableField() + field('Required table access tags (comma separated)','requiredAccessTags') + field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"'), 'Seat walk-in')}</details>` : ''}`;
+  $('#bookings-list').innerHTML = (canIntake()?phoneIntake({...s,timezone:zone()},data.guests,{esc,form,field,select,localTime}):'')+`<div class="split-heading"><h2>Bookings</h2><span class="badge">${covers} / ${s.coverLimit} covers</span></div>${sourceSummary}<p class="help" data-new-booking-count role="status" aria-live="polite">${rows.filter(isNewBooking).length} new since this view opened · ${esc(time(bookOpenedAt))}. Markers remain until you reopen the page.</p>${rows.length ? `<div class="table-scroll"><table class="bookings-table"><thead><tr><th>Guest</th><th>Arrival / end</th><th>Party / tables</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map(b => `<tr><td><strong>${esc(guest(b.guestId)?.name || 'Erased guest')}</strong> ${newBookingMarker(b)}<br><span class="muted">${esc(sourceLabel(b))}</span>${b.openTable?.notes?`<p class="help">OpenTable note · ${esc(b.openTable.notes)}</p>`:''}${data.bookingContacts?.[b.id]?`<p class="help">Reservation contact: ${esc(data.bookingContacts[b.id].name)} · ${esc(data.bookingContacts[b.id].email)}${data.bookingContacts[b.id].phone?' · '+esc(data.bookingContacts[b.id].phone):''}</p>`:''}${profileSummary(guest(b.guestId),{esc,who,time})}${requestSummary(b.requests,esc)}${preorderSummary(b.preorders,esc)}</td><td>${esc(time(b.startAt))}<br><span class="muted">until ${esc(time(b.endAt))}${b.setupStartAt&&b.setupStartAt<b.startAt?`<br>Setup from ${esc(time(b.setupStartAt))}`:''}${b.cleanupEndAt>b.endAt?`<br>Reset until ${esc(time(b.cleanupEndAt))}`:''}</span></td><td>${b.partySize} guests<br>${esc(tableNames(b.tableIds))}<br><span class="muted">${esc(servingLabel(b))}</span></td><td>${badge((data.serviceStages?.[b.id]?.serviceStatus||b.status).replaceAll('-',' '))}${warningLabel(b,{esc})}</td><td><div class="actions">${canOperateFloor()?button('Update service','service-status',b.id):''}${canEdit() ? `<a href="/api/calendar/${encodeURIComponent(b.id)}">Calendar</a>` : ''}${canOperateFloor() || actor?.agent ? button(canOperateFloor()?'Change assignment':'Prepare reassignment','reassign',b.id):button('Assignment history','reassign',b.id)}${b.assignmentLocked?' <span class="badge">Locked</span>':''}</div></td></tr>`).join('')}</tbody></table></div>` : empty('No bookings for this service yet. Share the guest booking page or add a walk-in.')}<div id="bookings-pacing"></div><div id="reassignment">${assignmentId&&state.bookings.find(b=>b.id===assignmentId)?renderAssignment(assignmentId):''}</div><div id="service-status-editor">${serviceStatusId&&canOperateFloor()&&state.bookings.find(b=>b.id===serviceStatusId)?statusEditor(state.bookings.find(b=>b.id===serviceStatusId),state,data.serviceStages?.[serviceStatusId],{esc,form,select,field,who,time}):''}</div>${canSeat() && s.status === 'published' && !s.closedAt ? `<details><summary>Add a walk-in</summary>${form('booking.walkin', serviceField() + personFields() + startField() + tableField() + field('Required table access tags (comma separated)','requiredAccessTags') + field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"'), 'Seat walk-in')}</details>` : ''}`;
 }
 function renderAssignment(id) {return assignmentEditor(state.bookings.find(b=>b.id===id),state,data.version,{esc,guest,time,form,field,select,tableField,who,tableNames,canOperate:canOperateFloor(),canPrepare:canPrepare()});}
 function serviceTime(value){const offset=new Intl.DateTimeFormat('en-US',{timeZone:zone(),timeZoneName:'shortOffset'}).formatToParts(new Date(value)).find(p=>p.type==='timeZoneName')?.value;return `${time(value)} (${offset})`;}
@@ -214,7 +216,7 @@ async function renderGuestResults(expanded=expandedGuests()) {
   if(query!==guestQuery)return;
   $('#guest-results').innerHTML = rows.map(g => {
     const visits = [...(g.history || []), ...state.bookings.filter(b => b.guestId === g.id).map(b => ({date:b.startAt, partySize:b.partySize, status:b.status}))].sort((a,b) => b.date.localeCompare(a.date));
-    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}${returnOffers(g.id,returnOfferHistory?.[g.id],{esc,time,who,form,field,select,zone:zone()})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
+    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${g.openTable?`<p class="help">OpenTable email status · ${esc(g.openTable.consentStatus??'Unknown')} (export status only)${g.openTable.visitCount===undefined?'':` · ${esc(g.openTable.visitCount)} reported visits`}</p>`:''}${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}${returnOffers(g.id,returnOfferHistory?.[g.id],{esc,time,who,form,field,select,zone:zone()})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
   }).join('') || empty(guestQuery ? 'No guests match your search.' : 'Guests appear here after a booking, walk-in, waitlist entry or import.');
 }
 async function loadGuestReview(button) {
@@ -276,8 +278,19 @@ function renderMoveIn() {
   const owner = isOwner();
   if (root.dataset.owner === String(owner)) return;
   root.dataset.owner = String(owner);
-  root.innerHTML = owner ? `<p class="help">Upload a Resy CSV from Guests → Guestbook, an OpenTable CSV from Reporting → Guest Export, or a Tablein-shaped guest CSV. Each file can contain up to 100 data rows and 64 KiB. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details id="import-journal-section"><summary>Import journal & undo</summary><p class="help">Undo removes imported guest profiles that have no later edits or linked records.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
+  root.innerHTML = owner ? `${openTableForm({esc,timezone:zone()})}<p class="help">Upload a Resy CSV from Guests → Guestbook, an OpenTable CSV from Reporting → Guest Export, or a Tablein-shaped guest CSV. Each file can contain up to 100 data rows and 64 KiB. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details id="import-journal-section"><summary>Import journal & undo</summary><p class="help">Undo removes imported guest profiles that have no later edits or linked records.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
   clearImportPlan();
+  openTableInput=undefined;openTablePlan=undefined;
+}
+function renderOpenTablePlan(){
+  $('#opentable-plan').innerHTML=openTablePlan?openTablePreview(openTablePlan,{esc,select,button}):'';
+}
+async function previewOpenTable(input){
+  openTablePlan=undefined;renderOpenTablePlan();
+  openTableInput=input;
+  openTablePlan=(await api('/api/import/opentable/dry-run',input)).result;
+  renderOpenTablePlan();
+  notice(openTablePlan.canApply?'OpenTable preview ready for approval.':'Review the OpenTable CSV row report.',openTablePlan.canApply?'success':'error');
 }
 function clearImportPlan() {
   importPlan = undefined;
@@ -388,6 +401,11 @@ async function submitForm(el) {
   if (command === 'embed.origins') payload.origins = parseOrigins(payload.origins);
   if (command === 'analytics.settings') { await execute(command, analyticsPayload(el)); await loadStaff(); notice('Saved successfully.', 'success'); return; }
   if (command === 'analytics.remove-key') { await execute(command, payload); await loadStaff(); notice('Saved key removed.', 'success'); return; }
+  if(command==='opentable.preview'){
+    const [guestbook,reservations]=await Promise.all([payload.guestbook.text(),payload.reservations.text()]);
+    return previewOpenTable({guestbook,reservations});
+  }
+  if(command==='opentable.map')return previewOpenTable({...openTableInput,...openTableMappings(el)});
   if (command === 'import.preview') {
     clearImportPlan();
     if (payload.csvFile.size > 64 * 1024) throw new Error('CSV exceeds 64 KiB.');
@@ -467,6 +485,14 @@ document.addEventListener('change', event => {
   selectReturningGuest(event);
   const el = event.target;
   if (el.name === 'csvFile' && el.form?.dataset.command === 'import.preview') clearImportPlan();
+  if(el.closest('form[data-command="opentable.preview"]')){
+    openTableInput=undefined;openTablePlan=undefined;renderOpenTablePlan();
+  }
+  if(el.closest('form[data-command="opentable.map"]')){
+    const approval=$('#opentable-confirm'),apply=$('[data-action="opentable-apply"]');
+    if(approval){approval.checked=false;approval.disabled=true;}
+    if(apply)apply.disabled=true;
+  }
   if (el.name === 'floor-service') { serviceStatusId='';assignmentId='';floorSection='';floorServer='';serviceId = el.value; floorTime = floorStart(service()); renderFloor(); renderWaitlist(); renderApprovals(); }
   if (el.name === 'floor-section') { floorSection=el.value; renderRoom(); }
   if (el.name === 'floor-server') { floorServer=el.value; renderRoom(); }
@@ -545,6 +571,14 @@ document.addEventListener('click', event => {
     if(action==='stop-pacing-trial'){await execute('pacing.trial.stop',{trialId:id});await loadStaff();notice('Pacing trial stopped. Normal arrival limits apply to new bookings.','success');}
     if (['approve','decline'].includes(action)) { await execute(`proposal.${action}`,{proposalId:id}); await loadStaff(); notice(action === 'approve' ? 'Plan approved and applied.' : 'Plan declined.', 'success'); }
     if (action === 'revoke-key') { await api(`/api/agent-keys/${encodeURIComponent(id)}`,{},'DELETE'); await loadStaff(); notice('Key revoked.', 'success'); }
+    if(action==='opentable-apply'){
+      if(!openTablePlan?.canApply||!$('#opentable-confirm')?.checked)throw new Error('Confirm that you reviewed the OpenTable import plan.');
+      const result=(await api('/api/import/opentable/apply',{...openTableInput,confirm:openTablePlan.fingerprint})).result;
+      openTablePlan=undefined;openTableInput=undefined;
+      await loadStaff();
+      renderOpenTablePlan();
+      notice(result.replayed?'These OpenTable records were already reconciled.':'OpenTable import applied. Review your reservations on the floor.','success');
+    }
     if (action === 'import-apply') {
       if (!$('#import-confirm')?.checked) throw new Error('Confirm that you reviewed the import plan before applying it.');
       const result = (await api('/api/import/apply',{csv:importCsv,confirm:importPlan.fingerprint})).result;

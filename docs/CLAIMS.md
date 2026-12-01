@@ -109,7 +109,7 @@ Inventory: 57 done, 55 partial, 36 missing; 148 total.
 | REPORT-006 | done | `tests/api/group.test.mjs`; `tests/group-ui.mjs` |
 | REPORT-007 | done | `src/placemat/service-close-report.ts`; `src/placemat/recovery.ts`; `src/placemat/pdf.ts`; `public/placemat-close-report.js`; `tests/api/service-close-report.test.mjs`; `tests/service-close-report-ui.mjs` |
 | COST-001 | partial | `tests/api/costs.test.mjs`; `tests/costs-ui.mjs` |
-| MIG-002 | partial | `src/placemat/import/opentable.ts`; `tests/api/opentable-import.test.mjs`; `tests/move-in-ui.mjs` |
+| MIG-002 | partial | `src/placemat/import/opentable.ts`; `tests/api/opentable-import.test.mjs`; `tests/move-in-ui.mjs`; `tests/api/opentable.test.mjs`; `tests/opentable-ui.mjs` |
 | MIG-003 | partial | `src/placemat/import/resy.ts`; `tests/api/resy-import.test.mjs`; `docs/moving-in.md` |
 | MIG-004 | missing |  |
 | MIG-005 | missing |  |
