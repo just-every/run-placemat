@@ -196,7 +196,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  }
  case 'booking.outage':case 'booking.walkin':case 'waitlist.seat':{
   if(command==='booking.outage'){
-   outageOwner(actor)
+   outageOwner(actor,p.expectedOwnerId)
    const prior=s.audit.find(e=>e.id===p.actionId&&e.action==='booking.outage')
    if(prior){if(prior.actor!==actor.id)fail(409,'This pending action was already reconciled by another owner.');return {id:prior.subject,replayed:true}}
    p=await approveOutage(s,actor,p,version,pacingSecret,now)

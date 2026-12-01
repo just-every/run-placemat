@@ -8,7 +8,18 @@ import {browserServer} from './browser-server.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
 if(shots)await mkdir(shots,{recursive:true})
 for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDTH)]:[1440,390])){
-  const h=await installation(),transport=await browserServer(h),contexts=[]
+  let venueUnavailable=false,loseOutageResponse=false,lostOutageResponses=0
+  const h=await installation(),contexts=[]
+  const transport=await browserServer(h,{network:async({path,body,forward})=>{
+   if(venueUnavailable&&['/app/outage','/api/outage/context'].includes(path))return new Response('Service unavailable',{status:503})
+   const response=await forward()
+   if(loseOutageResponse&&path==='/api/commands'&&JSON.parse(body?.toString()||'{}').command==='booking.outage'&&response.ok){
+    lostOutageResponses++
+    await response.arrayBuffer()
+    return null
+   }
+   return response
+  }})
   const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic','--ignore-certificate-errors-spki-list='+transport.certificateSpki]})
   try{
    await h.command('venue.update',{name:'Cedar & Salt',timezone:'America/New_York'})
@@ -108,10 +119,13 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
     await outage.getByLabel('Outage passphrase',{exact:true}).fill(passphrase)
     await outage.getByRole('button',{name:'Unlock saved outage sheet',exact:true}).click()
    }
-   await outage.getByLabel('Outage service',{exact:true}).selectOption(service.id)
-   await outage.getByLabel('New outage passphrase',{exact:true}).fill('synthetic-placemat-204')
-   await outage.locator('[name=consent]').check();await outage.getByRole('button',{name:'Prepare encrypted sheet',exact:true}).click()
-   await outage.getByText('Encrypted anonymous snapshot saved. No inventory changed.',{exact:true}).waitFor()
+   const prepare=async()=>{
+    await outage.getByLabel('Outage service',{exact:true}).selectOption(service.id)
+    await outage.getByLabel('New outage passphrase',{exact:true}).fill('synthetic-placemat-204')
+    await outage.locator('[name=consent]').check();await outage.getByRole('button',{name:'Prepare encrypted sheet',exact:true}).click()
+    await outage.getByText('Encrypted anonymous snapshot saved. No inventory changed.',{exact:true}).waitFor()
+   }
+   await prepare()
    assert.match(await outage.locator('[data-outage-timestamp]').innerText(),/Saved.*expires.*America\/New_York/)
    assert.ok(!(await outage.innerText()).includes('Priya Shah'));assert.ok(!(await outage.innerText()).includes('Marco Rivera'))
    const encrypted=await page.evaluate(()=>localStorage.getItem('placemat.outage.v1'));for(const value of ['Priya','Marco','Outage A','Friday dinner','synthetic-placemat-204'])assert.ok(!encrypted.includes(value))
@@ -119,7 +133,8 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    await captureOutage('snapshot')
    await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/placemat-outage-worker.js'))
    const shellCache=await page.evaluate(async()=>{
-    const cache=await caches.open('placemat-outage-shell-v1')
+    const name=(await caches.keys()).find(name=>name.startsWith('placemat-outage-shell-'))
+    const cache=await caches.open(name)
     return {paths:(await cache.keys()).map(request=>new URL(request.url).pathname),shell:await (await cache.match('/app/outage')).text()}
    })
    assert.ok(shellCache.paths.every(path=>!path.startsWith('/api/')&&path!=='/app'&&path!=='/book'))
@@ -139,7 +154,7 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    const localParts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(service.startAt)).map(p=>[p.type,p.value]))
    await pendingForm.getByLabel('Pending arrival (venue local)',{exact:true}).fill(`${localParts.year}-${localParts.month}-${localParts.day}T${localParts.hour}:${localParts.minute}`)
    const offset=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'longOffset'}).formatToParts(new Date(service.startAt)).find(p=>p.type==='timeZoneName').value.replace('GMT','')
-   await pendingForm.getByLabel('UTC offset for arrival',{exact:true}).fill(offset)
+   assert.equal(await pendingForm.getByLabel('UTC offset for arrival',{exact:true}).inputValue(),offset)
    await pendingForm.getByLabel('Proposed table',{exact:true}).selectOption(outageTables[0].id)
    await pendingForm.getByRole('button',{name:'Save pending walk-in on this device',exact:true}).click()
    await outage.getByText('Pending walk-in saved on this device only. No table or booking is confirmed.',{exact:true}).waitFor()
@@ -162,11 +177,19 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    await outage.getByRole('alert').filter({hasText:'Reconnect to the internet'}).waitFor()
    assert.equal(await outage.locator('[data-pending-id]').count(),1)
    const otherSeat=await h.command('booking.walkin',{serviceId:service.id,startAt:service.startAt,partySize:4,name:'synthetic-placemat-205',tableIds:[outageTables[0].id]})
+   venueUnavailable=true
    await page.context().setOffline(false)
-   await outage.getByText(/^Online\./).waitFor()
-   assert.equal((await h.api('/api/state')).state.bookings.length,beforePending+1,'Reconnection alone never submits a draft')
+   const unavailableReload=await page.reload()
+   assert.equal(unavailableReload.status(),200)
+   assert.ok(await page.evaluate(()=>navigator.onLine),'The browser still has a network connection during the venue outage')
+   await outage.getByText(/^Offline\./).waitFor()
+   await unlock()
+   assert.equal(await outage.locator('[data-pending-id]').getAttribute('data-pending-id'),actionId)
+   venueUnavailable=false
    await outage.getByRole('button',{name:'Review current floor',exact:true}).click()
    const reconnect=outage.getByRole('region',{name:'Outage reconciliation'})
+   await outage.getByText(/^Online\./).waitFor()
+   assert.equal((await h.api('/api/state')).state.bookings.length,beforePending+1,'Reconnection alone never submits a draft')
    await reconnect.getByText('Original table refused:',{exact:false}).waitFor();assert.equal((await h.api('/api/state')).state.bookings.length,beforePending+1)
    await captureOutage('conflict-review')
    const alternative=await reconnect.locator('[name=choice] option').evaluateAll(options=>options.find(o=>o.textContent.includes('Outage B'))?.value);assert.notEqual(alternative,undefined)
@@ -179,12 +202,11 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    const freshAlternative=await reconnect.locator('[name=choice] option').evaluateAll(options=>options.find(o=>o.textContent.includes('Outage B'))?.value)
    await reconnect.getByLabel('Reviewed replacement',{exact:true}).selectOption(freshAlternative);await reconnect.locator('[name=confirm]').check()
    // The Worker commits, but its response is lost on the network. The draft remains until explicit recovery.
-   await page.route('**/api/commands',async route=>{
-    const req=route.request();if(req.postDataJSON()?.command!=='booking.outage'){await route.fallback();return;}
-    await h.api('/api/commands',req.postDataJSON());await route.abort('connectionreset');
-   })
+   loseOutageResponse=true
    await reconnect.getByRole('button',{name:'Seat reviewed walk-in',exact:true}).click();await outage.getByRole('alert').filter({hasText:/fetch|network|request/i}).waitFor();assert.equal(await outage.locator('[data-pending-id]').count(),1)
-   await page.unroute('**/api/commands');await outage.getByRole('button',{name:'Review current floor',exact:true}).click();await outage.getByText('was already reconciled. No additional seating was created.',{exact:false}).waitFor()
+   assert.ok(lostOutageResponses>0,'The normal browser request committed before the response was lost')
+   loseOutageResponse=false
+   await outage.getByRole('button',{name:'Review current floor',exact:true}).click();await outage.getByText('was already reconciled. No additional seating was created.',{exact:false}).waitFor()
    const reconciled=(await h.api('/api/state')).state
    assert.equal(reconciled.bookings.length,beforePending+2);assert.deepEqual(reconciled.bookings.find(b=>b.id===otherSeat.id).tableIds,[outageTables[0].id]);assert.ok(reconciled.bookings.some(b=>b.status==='seated'&&b.tableIds.includes(outageTables[1].id)))
    assert.equal(await outage.locator('[data-pending-id]').count(),0);await captureOutage('reconciled')
@@ -196,14 +218,15 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    const expires=await page.evaluate(()=>JSON.parse(localStorage.getItem('placemat.outage.v1')).expiresAt)
    await page.clock.setSystemTime(new Date(Date.parse(expires)+1));await page.clock.fastForward(15000)
    assert.equal(await page.evaluate(()=>localStorage.getItem('placemat.outage.v1')),null,'A running page deletes the expired ciphertext');assert.equal(await outage.locator('[data-outage-timestamp]').count(),0)
-   await page.clock.setSystemTime(new Date());await outage.getByLabel('Outage service',{exact:true}).selectOption(service.id)
-   await outage.getByLabel('New outage passphrase',{exact:true}).fill('synthetic-placemat-204');await outage.locator('[name=consent]').check();await outage.getByRole('button',{name:'Prepare encrypted sheet',exact:true}).click();await outage.locator('[data-outage-timestamp]').waitFor()
+   await page.clock.setSystemTime(new Date());await prepare()
    page.once('dialog',dialog=>dialog.accept());await outage.getByRole('button',{name:'Delete saved outage sheet',exact:true}).click()
    assert.equal(await page.evaluate(()=>localStorage.getItem('placemat.outage.v1')),null)
+   await prepare()
    await page.context().clearCookies()
    await page.reload()
    await page.getByRole('heading',{name:/sign in/i}).waitFor()
    assert.equal(await outage.count(),0,'The cached shell must not bypass a live sign-in')
+   assert.ok(await page.evaluate(()=>localStorage.getItem('placemat.outage.v1')),'The sign-in check ran with a saved sheet')
    await contexts[1].clearCookies();await second.locator('#floor-sync[data-state=error]').waitFor({timeout:15000});assert.match(await second.locator('#floor-sync').innerText(),/Sign in again/)
    assert.deepEqual(errors,[]);console.log(`FLOOR-002 / FLOOR-008 rooms, live guest booking markers, stale edits, offline outage reload and exactly-once reviewed reconnect passed at ${width}`)
   }finally{

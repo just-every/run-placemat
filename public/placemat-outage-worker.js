@@ -1,5 +1,6 @@
 // Only the identity-free outage document and its static assets go in Cache Storage.
-const cacheName = 'placemat-outage-shell-v1';
+// Bump when the cached shell or its required assets change.
+const cacheName = 'placemat-outage-shell-v2';
 const shell = '/app/outage';
 const assets = [
   '/placemat-outage.js',
@@ -41,9 +42,16 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate' && url.pathname === shell) {
-    // A real server response, including an authorization denial, takes precedence.
-    event.respondWith(fetch(request).catch(async () => (await caches.open(cacheName)).match(shell)));
+    event.respondWith(openOutagePage(request));
   } else if (assets.includes(url.pathname) && !url.search) {
     event.respondWith((async () => (await (await caches.open(cacheName)).match(request)) || fetch(request))());
   }
 });
+
+async function openOutagePage(request) {
+  // A Wi-Fi connection may survive a venue outage. Bound the wait for the server
+  // and preserve its sign-in redirects or authorization denials when it responds.
+  const response = await fetch(request, { signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+  if (response && response.status < 500) return response;
+  return (await caches.match(shell, { cacheName })) || response || Response.error();
+}
