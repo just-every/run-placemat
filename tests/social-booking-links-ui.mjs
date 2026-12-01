@@ -64,7 +64,7 @@ try{
  assert.equal((await h.api('/api/state')).state.bookings.length,1)
 
  await owner.getByRole('button',{name:'Refresh',exact:true}).click()
- const bookRow=owner.locator('#bookings-list tr').filter({hasText:'Ari Rivera'})
+ const bookRow=owner.locator('.bookings-table > tbody > tr').filter({hasText:'Ari Rivera'})
  await expect(bookRow).toContainText('Instagram · Summer evenings')
  await linkCard.getByRole('button',{name:'Revoke link'}).click()
  await expect(linkCard).toContainText('Revoked')
