@@ -623,7 +623,7 @@ Every capability claim on the built homepage (`src/site/landing/`, desk pages 01
 | 46 | 7:15 PM · No-show · "Nguyen, 4 · quoted 35 · waited 34m" | `WAIT-003` | partial |
 | 47 | 7:48 PM · Kitchen pace · "Placemat reads tickets from Toast, Square or Clover" (mains ticket time from Toast) | `POS-001`, `POS-002`, `POS-003`, `POS-007` | missing |
 | 48 | 7:48 PM · Kitchen pace · "…and spaces the next seatings": agent suggestion applied by the host | `AGENT-003`, `AGENT-004` | partial |
-| 49 | 10:40 PM · Close · "Record POS checks and match each split to a guest profile" (average check $186, tonight $238, usually orders) | `GUEST-005`, `POS-006` | partial — managers record and match splits and see attributed profile spend. |
+| 49 | 10:40 PM · Close · "Record checks from your POS and match each split to a guest profile" (average check $186, tonight $238, usually orders) | `GUEST-005`, `POS-006` | partial — managers record and match splits and see attributed profile spend. |
 | 50 | 10:40 PM · Close · Guest profile: Regular · 15 visits, anniversary, shellfish allergy, window table | `GUEST-001`, `GUEST-002`, `GUEST-003` | partial |
 | 51 | 10:40 PM · Close · "Texts: opted in" | `MSG-008` | missing |
 | 52 | 10:40 PM · Close · Post-visit text ("How was tonight?" · "Perfect, thank you!") | `CRM-005` | missing |
