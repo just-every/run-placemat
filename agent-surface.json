@@ -474,6 +474,14 @@
           "$fixture": "draftTarget",
           "pointer": "/id"
         }
+      },
+      "resource": {
+        "uriTemplate": "placemat://plan/{id}",
+        "state": {
+          "id": { "$from": "prepare-publication", "pointer": "/data/id" },
+          "kind": "service.publish",
+          "status": "pending"
+        }
       }
     },
     {
@@ -516,6 +524,14 @@
         "id": {
           "$fixture": "serviceTarget",
           "pointer": "/id"
+        }
+      },
+      "resource": {
+        "uriTemplate": "placemat://plan/{id}",
+        "state": {
+          "id": { "$from": "prepare-reminders", "pointer": "/data/id" },
+          "kind": "reminders",
+          "status": "pending"
         }
       }
     }

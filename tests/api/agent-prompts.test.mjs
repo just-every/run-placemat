@@ -102,7 +102,10 @@ test('Public agent documentation matches discovered jobs, tool classes and exist
   const markdown=await readFile('docs/agents.md','utf8')
   assert.deepEqual([...html.matchAll(/data-agent-tool="([^"]+)"/g)].map(match=>match[1]).sort(),tools.map(tool=>tool.name).sort())
   assert.deepEqual([...html.matchAll(/data-agent-job="([^"]+)"/g)].map(match=>match[1]).sort(),jobs.map(job=>job.name).sort())
-  assert.deepEqual((await mcp(methods.templates)).result.resourceTemplates,[])
+  const templates=(await mcp(methods.templates)).result.resourceTemplates.map(row=>row.uriTemplate).sort()
+  assert.deepEqual(templates,[...surface.resources].sort())
+  assert.deepEqual([...html.matchAll(/data-agent-resource="([^"]+)"/g)].map(match=>match[1]).sort(),templates)
+  for(const template of templates) assert.ok(markdown.includes(template))
   for(const job of jobs) {
    assert.ok(html.includes(job.description));assert.ok(markdown.includes(job.name))
   }

@@ -5,8 +5,8 @@ availability and guest history, inspects timeline, sections, pacing and activity
 computes allocation alternatives, and prepares exact native proposals. The live
 registry, schemas, scopes and classes are at `/docs/agents` and `/mcp`.
 
-This installation declares tools, policy, pause, audit, idempotency and prompts. Events,
-resources and subscriptions are undeclared and return typed refusals.
+This installation declares tools, policy, pause, audit, idempotency, prompts and
+resources. Events and subscriptions are undeclared and return typed refusals.
 The restaurant's wider contract describes future jobs; it does not grant them.
 In particular this coordinator does not book, seat, publish, approve a plan, send
 messages, charge, refund, manage credentials or grant authority. A person uses
@@ -61,8 +61,9 @@ read tools below.
 The argument-free `placemat.service.publication.prepare` prompt starts with
 `placemat.workspace.snapshot`, selects a requested draft, reads
 `placemat.workspace.revision`, and calls `placemat.plans.prepare` with the current
-revision and a fresh idempotency key. It confirms a pending proposal and a draft
-service. Publication and approval remain separate native person decisions.
+revision and a fresh idempotency key. It follows the returned resource link when
+policy permits and confirms a pending proposal and a draft service. Publication
+and approval remain separate native person decisions.
 
 Both jobs are static declarations. They include no installation records,
 credentials, fixture values or caller text. Retrieval uses the shipped Base
@@ -70,6 +71,26 @@ adapter's standard policy guard, Pause and current credential admission. Unknown
 names and malformed or nonempty arguments return invalid params without native
 changes. Results have private cache scope and zero cache lifetime. Tool calls
 still require their own current scope, policy and native authority.
+
+## Record resources
+
+Call `resources/templates/list` to discover the templates. Replace `{id}` with
+the record ID and pass the URI to `resources/read`. All three resources require
+`operations:read` and use the sponsor's current venue permissions and company
+policy. Local preparation keys keep their limited agent view.
+
+| Record | URI template | Policy class |
+| --- | --- | --- |
+| Service | `placemat://service/{id}` | standard |
+| Reservation | `placemat://reservation/{id}` | sensitive |
+| Prepared plan | `placemat://plan/{id}` | sensitive |
+
+`placemat.plans.prepare` returns a `resource_link` to the saved proposal. Reading
+that URI returns its current state. A missing record and one outside the sponsor's
+venue permissions both return `resource_unavailable`. Free-form text, including
+guest-entered reservation requests, carries `com.runeditrun/untrusted` in `_meta`.
+
+## Coordinator tools
 
 | Tool | Scope | Possible classes | Class fixture steps in `agent-surface.json` |
 | --- | --- | --- | --- |

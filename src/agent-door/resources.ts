@@ -20,8 +20,8 @@ function recordResource(kind: RecordKind): ResourceDefinition {
   const { name, collection, class: classification } = records[kind]
   return {
     uriTemplate: prefix(kind) + '{id}', name, mimeType: 'application/json', scope: 'operations:read', classes: [classification],
-    classify: () => [{ class: classification, facts: { measure: 1 } }],
-    async read(uri, { db, person }) {
+    classify: () => [{ class: classification, facts: { measure: 1, ...(classification === 'sensitive' ? { kind } : {}) } }],
+    async read(uri, { db, person, consent }) {
       const id = decodeURIComponent(uri.slice(prefix(kind).length))
       if (!person.active) return null
       const { state } = await load(db)
@@ -29,7 +29,8 @@ function recordResource(kind: RecordKind): ResourceDefinition {
       if (!['owner', 'admin', 'lead', 'host', 'member'].includes(role)) return null
       const record = state[collection].find(row => row.id === id)
       if (!record) return null
-      const actor = { id: person.id, name: person.name, role }
+      // A local preparation key retains its narrower native agent view.
+      const actor = { id: person.id, name: person.name, role, agent: !consent }
       const taskIds = role === 'host' ? visibleHandoverTasks(state, actor) : undefined
       const visible = projectAuthority(projectHandover(record, actor, taskIds), actor)
       // Guest requests, imported values and free-form operational text are data.

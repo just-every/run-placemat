@@ -29,11 +29,11 @@ export async function executeHandover(db:D1Database,s:State,actor:Actor,command:
  return {id:booking.id,task}
 }
 
-/** Historical snapshots use today's assignment; hosts retain metadata without another host's free text. */
 export function visibleHandoverTasks(state:State,actor:Actor):ReadonlySet<string>{
  return new Set(state.hostIds?.includes(actor.id)?state.bookings.flatMap(booking=>(booking.handover??[]).filter(task=>task.ownerId===actor.id).map(task=>task.id)):[])
 }
 
+/** Historical snapshots use today's assignment; hosts retain metadata without another host's free text. */
 export function projectHandover(value:any,actor?:Actor|null,visibleTaskIds:ReadonlySet<string>=new Set()):any{
  if(actor&&!actor.agent&&['owner','admin'].includes(actor.role))return value
  if(Array.isArray(value))return value.map(item=>projectHandover(item,actor,visibleTaskIds))

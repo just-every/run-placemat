@@ -8,6 +8,8 @@ import { methods, promptClient } from './agent-prompt-client.mjs'
 import { completedPublication, tightenedRecovery, recoveryCovered, persistedPublication } from './agent-replay.mjs'
 import { approvalOutcomes } from './agent-approval-outcomes.mjs'
 import { csvRecords } from './api/business-fixture.mjs'
+import { installation, publicGuest, service } from './api/harness.mjs'
+import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
 
 const code = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.message?.error?.data?.code
 const target = service => ({ kind: 'service', id: service.id })
@@ -53,6 +55,7 @@ export default async function journey({ request, origin, cookie, tool, docsOrigi
   recoveryCovered(origin)
   await persistedPublication()
   await approvalOutcomes()
+  await recordResources()
   const person = async (path, body, method = body === undefined ? 'GET' : 'POST') => {
     const response = await request(new URL(path, origin).href, { method, headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
     assert.ok(response.ok, `Native person request returned ${response.status}`)
@@ -63,6 +66,7 @@ export default async function journey({ request, origin, cookie, tool, docsOrigi
   const mcp = promptClient({ request, origin, token: promptCredential.key })
   const discovery = await mcp(methods.discover)
   assert.ok(discovery.result.capabilities.prompts)
+  const templates = (await mcp(methods.templates)).result.resourceTemplates
   const listing = await mcp(methods.list), registry = await mcp(methods.tools)
   const publication = listing.result.prompts.find(prompt => prompt.name.includes('publication'))
   assert.ok(publication, 'Discovery offers a publication preparation job')
@@ -149,8 +153,126 @@ export default async function journey({ request, origin, cookie, tool, docsOrigi
   assert.deepEqual(final.preparation, proposal.preparation)
   await attributionExports({ request, origin, cookie }, final)
   assert.equal(decided.state.audit.findLast(row => row.subject === id).preparation, undefined)
-  await docsProof(request, docsOrigin, registry.result.tools, listing.result.prompts, publication.name, instructions)
+  await docsProof(request, docsOrigin, registry.result.tools, listing.result.prompts, templates, publication.name, instructions)
   await person('/api/agent-keys/' + promptCredential.id, undefined, 'DELETE')
+}
+
+export async function recordResources() {
+  const origin = 'https://venue.example.test', business = 'synthetic-placemat-records'
+  const issuer = 'https://synthetic-placemat-business.example.test', installationId = randomUUID(), kid = randomUUID()
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+  const keys = { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) }
+  const owner = { sub: randomUUID(), email: 'owner@example.test' }
+  const member = { sub: randomUUID(), email: 'records-reader@example.test' }
+  const h = await installation({ origin, bindings: {
+    RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
+    RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer, audience: origin, subject: installationId, email: owner.email, keys }),
+  } })
+  try {
+    const iat = seconds(), signer = { privateKey: pair.privateKey, kid, issuer, installationId }
+    const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+      v: 1, iss: issuer, aud: origin, sub: installationId, business, email: owner.email, owner_id: owner.sub,
+      jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null,
+      team: [{ id: member.sub, email: member.email, name: 'Records reader', role: 'member', invite: 1 }],
+    })
+    await h.api('/api/rer/business-settings', { settings }, { as: '' })
+    const invitation = h.messages.find(message => JSON.stringify(message.to).includes(member.email))
+    const link = invitation?.text?.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)?.[0]
+    assert.ok(link, 'Business roster sent a native member invitation')
+    const signedIn = await h.request('/auth/confirm', { method: 'POST', as: '', body: { token: new URL(link).searchParams.get('token') } })
+    assert.equal(signedIn.status, 303)
+    const memberCookie = signedIn.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ')
+    await signedIn.body?.cancel()
+    const { actor: memberActor } = await h.api('/api/state', undefined, { as: memberCookie })
+    assert.equal(memberActor.role, 'member')
+    const { policy } = await policyEnvelope({ origin, signer, business, seq: 0, revision: 0 }, autonomousPolicy())
+    await h.api('/api/rer/agent-policy', { policy }, { as: '' })
+
+    const client = token => promptClient({ origin, token, request: (url, init) => h.mf.dispatchFetch(url, init) })
+    const sponsored = async (person, scope) => client(await accessToken({ origin, signer, business, person,
+      agentId: randomUUID(), consent: randomUUID(), surface: { specialist: 'restaurant service coordinator', tools: [] },
+    }, { scope }))
+    const ownerMcp = await sponsored(owner, 'operations:read plans:prepare')
+    const memberMcp = await sponsored(member, 'operations:read')
+    assert.ok((await ownerMcp(methods.discover)).result.capabilities.resources)
+    const templates = (await ownerMcp(methods.templates)).result.resourceTemplates
+    const surface = JSON.parse(await readFile(new URL('../agent-surface.json', import.meta.url), 'utf8'))
+    assert.deepEqual(templates.map(row => row.uriTemplate).sort(), [...surface.resources].sort())
+    assert.deepEqual((await memberMcp(methods.templates)).result.resourceTemplates, templates)
+    const uriFor = (name, id) => {
+      const template = templates.find(row => row.name === name)
+      assert.ok(template, `Discoverable ${name} template`)
+      return template.uriTemplate.replace('{id}', encodeURIComponent(id))
+    }
+    const read = async (mcp, uri) => {
+      const answer = await mcp(methods.read, { uri })
+      assert.equal(answer.status, 200)
+      assert.equal(code(answer), undefined)
+      assert.equal(answer.result.contents.length, 1)
+      const [content] = answer.result.contents
+      assert.equal(content.uri, uri)
+      assert.equal(content.mimeType, 'application/json')
+      assert.equal(content._meta['com.runeditrun/untrusted'], true)
+      return JSON.parse(content.text)
+    }
+
+    const { service: published } = await service(h)
+    const guestText = 'Please check the step-free entrance for our party.'
+    const { result: booking } = await h.api('/api/public/book', publicGuest(published, 0, {
+      requests: { seatingPreference: guestText }, requestsAcknowledged: true,
+    }), { as: '', status: 201 })
+    const { actor: ownerActor } = await h.api('/api/state')
+    const staffText = 'Call back after the internal staff review.'
+    await h.command('booking.handover', { bookingId: booking.id, kind: 'callback', text: staffText,
+      ownerId: ownerActor.id, dueAt: published.startAt })
+    const start = Date.parse(published.endAt) + 86400000
+    const draft = await h.command('service.save', { name: 'Record resource draft', startAt: new Date(start).toISOString(),
+      endAt: new Date(start + 7200000).toISOString(), turnMinutes: 60, coverLimit: 24 })
+    const args = { kind: 'service.publish', plan: { serviceId: draft.id }, reason: 'Review this service separately', idempotency_key: randomUUID() }
+    const prepare = () => ownerMcp(methods.call, { name: 'placemat.plans.prepare', arguments: args })
+    const prepared = await prepare()
+    assert.equal(code(prepared), undefined)
+    const proposalId = prepared.result.structuredContent.data.id
+    const resourceLinks = result => result.content.filter(item => item.type === 'resource_link')
+    const links = resourceLinks(prepared.result)
+    assert.deepEqual(links, [{ type: 'resource_link', name: 'Prepared plan', uri: uriFor('Prepared plan', proposalId) }])
+    const [{ uri: planUri }] = links
+    assert.deepEqual(resourceLinks((await prepare()).result), links)
+
+    const serviceUri = uriFor('Service', published.id), bookingUri = uriFor('Reservation', booking.id)
+    for (const [mcp, as] of [[ownerMcp, h.cookie], [memberMcp, memberCookie]]) {
+      const { state } = await h.api('/api/state', undefined, { as })
+      assert.deepEqual(await read(mcp, serviceUri), state.services.find(row => row.id === published.id))
+      const reservation = await read(mcp, bookingUri)
+      assert.deepEqual(reservation, state.bookings.find(row => row.id === booking.id))
+      assert.equal(reservation.requests.seatingPreference, guestText)
+      if (as === h.cookie) assert.equal(reservation.handover[0].text, staffText)
+      else assert.deepEqual(reservation.handover, [])
+      const plan = await read(mcp, planUri)
+      assert.deepEqual(plan, state.proposals.find(row => row.id === proposalId))
+      assert.equal(plan.status, 'pending')
+    }
+
+    const local = (await h.api('/api/agent-keys', { name: 'Local record reader' })).result
+    assert.deepEqual((await read(client(local.key), bookingUri)).handover, [])
+    await h.command('proposal.decline', { proposalId })
+    assert.equal((await read(ownerMcp, planUri)).status, 'declined')
+
+    // A current native grant can fence the same signed Business credential off from floor records.
+    await h.command('team.finance', { operatorId: memberActor.id, enabled: true })
+    await h.api('/api/state', undefined, { as: memberCookie, status: 403 })
+    for (const [name, known] of [['Service', serviceUri], ['Reservation', bookingUri], ['Prepared plan', planUri]]) {
+      const missing = uriFor(name, randomUUID())
+      for (const [mcp, uri] of [[memberMcp, known], [memberMcp, missing], [ownerMcp, missing]]) {
+        const { status, message } = await mcp(methods.read, { uri })
+        assert.equal(status, 200)
+        assert.deepEqual(message, { jsonrpc: '2.0', id: message.id, error: {
+          code: -32602, message: 'Resource unavailable', data: { code: 'resource_unavailable' },
+        } })
+      }
+    }
+    console.log('PROBE BASE-AGENT-003: MCP discovery and prepared-plan link readback; owner and member field parity; finance and missing record refusals; guest text marked untrusted')
+  } finally { await h.close() }
 }
 
 export async function beforeStep(context) {
@@ -326,7 +448,7 @@ export async function reviewOperations({ request, origin, cookie, phase, outputs
   } finally { await person('/api/agent-keys/' + credential.id, undefined, 'DELETE') }
 }
 
-async function docsProof(request, origin, tools, prompts, publication, instructions) {
+async function docsProof(request, origin, tools, prompts, templates, publication, instructions) {
   const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}), args: ['--no-sandbox'] })
   try {
     const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -342,6 +464,7 @@ async function docsProof(request, origin, tools, prompts, publication, instructi
       await page.goto(new URL('/docs/agents', origin).href)
       await page.locator('[data-agent-job] details').evaluateAll(nodes => nodes.forEach(node => node.open = true))
       if (width === 1440) {
+        assert.deepEqual((await page.locator('[data-agent-resource]').evaluateAll(nodes => nodes.map(node => node.dataset.agentResource))).sort(), templates.map(row => row.uriTemplate).sort())
         assert.deepEqual((await page.locator('[data-agent-tool]').evaluateAll(nodes => nodes.map(node => node.dataset.agentTool))).sort(), tools.map(tool => tool.name).sort())
         assert.deepEqual((await page.locator('[data-agent-job]').evaluateAll(nodes => nodes.map(node => node.dataset.agentJob))).sort(), prompts.map(prompt => prompt.name).sort())
         assert.equal(await page.locator(`[data-agent-job="${publication}"] details p`).textContent(), instructions)
