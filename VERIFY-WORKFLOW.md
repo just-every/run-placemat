@@ -80,13 +80,12 @@ not remove it from full local or release verification.
 
 ## Keep coverage while splitting work
 
-Placemat discovers every API test file and splits them between `api-1` and
-`api-2` through `scripts/test-api-shard.mjs`. The long flow journey file runs alone in
-the first job; the remaining files together form the second partition.
-Each job keeps file concurrency at one. New API test files join the partition
-without maintaining separate file lists. Both shards are mandatory in the final
-aggregate; no API test moves to nightly. Inspect either exact selection with
-`node scripts/test-api-shard.mjs 1 --list` or the corresponding `2` command.
+Placemat discovers every API test file and splits them across `api-1` through
+`api-4` using `scripts/test-api-shard.mjs`. The consolidated flow journey file
+runs alone in the first job. The remaining files are distributed in sorted order
+across the other three jobs. Each job keeps file concurrency at one. New API test
+files join automatically and every shard is mandatory. Inspect any selection with
+`node scripts/test-api-shard.mjs 1 --list`, substituting its shard number.
 The local `pnpm run test:api` command still runs the whole API selection.
 
 The `source` shard runs `node scripts/test-budget.mjs` against the full plan.

@@ -79,7 +79,7 @@ let api = 0;
 let journeys = 0;
 for (const command of commands) {
  if (preparationCommands.has(command) || /^node scripts\/contract-docs\.mjs check(?: [A-Z]+(?:-[A-Z]+)*-\d+)+$/.test(command)) continue;
- const shard = /^node scripts\/test-api-shard\.mjs ([12])$/.exec(command);
+ const shard = /^node scripts\/test-api-shard\.mjs ([1-4])$/.exec(command);
  if (shard) {
   const files = JSON.parse(execFileSync(process.execPath, ['scripts/test-api-shard.mjs', shard[1], '--list'], {encoding: 'utf8'}));
   for (const file of files) api += apiCases(resolve(file), new Set());

@@ -27,6 +27,22 @@
       ]
     },
     {
+      "name": "api-3",
+      "browser": false,
+      "hosted": false,
+      "commands": [
+        "node scripts/test-api-shard.mjs 3"
+      ]
+    },
+    {
+      "name": "api-4",
+      "browser": false,
+      "hosted": false,
+      "commands": [
+        "node scripts/test-api-shard.mjs 4"
+      ]
+    },
+    {
       "name": "site",
       "browser": false,
       "hosted": false,
@@ -41,7 +57,14 @@
       "commands": [
         "pnpm run build",
         "pnpm run typecheck",
-        "pnpm run test:runtime",
+        "pnpm run test:runtime"
+      ]
+    },
+    {
+      "name": "runtime-floor",
+      "browser": true,
+      "hosted": false,
+      "commands": [
         "PLACEMAT_FLOOR_ONLY=existing node tests/floor-ui.mjs",
         "node tests/queue-ui.mjs",
         "node tests/search-ui.mjs",
@@ -80,7 +103,14 @@
         "node tests/embed-ui.mjs",
         "node tests/preshift-ui.mjs",
         "node tests/timeline-search-ui.mjs",
-        "node tests/onboarding-ui.mjs",
+        "node tests/onboarding-ui.mjs"
+      ]
+    },
+    {
+      "name": "runtime-ui-3",
+      "browser": true,
+      "hosted": false,
+      "commands": [
         "node tests/schedules-ui.mjs",
         "node tests/feedback-ui.mjs",
         "node tests/reviews-ui.mjs",
