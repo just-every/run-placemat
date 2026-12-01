@@ -73,3 +73,26 @@ test('CRM-001: managers save visit segments whose live previews track a returnin
   assert.deepEqual(await other.api(saved),erased)
  }finally{await h.close();await other.close()}
 })
+
+test('CRM-001: correcting a correction restores the original visit date',async()=>{
+ const h=await installation()
+ try{
+  const {returning,booking}=await guestSegmentsFixture(h)
+  await h.command('booking.stage',{bookingId:booking.id,stage:'seated'})
+  const {event:completed}=await h.command('booking.stage',{bookingId:booking.id,stage:'completed'})
+  // Age the recorded service observations before exercising the real correction door.
+  const {data}=await h.db.prepare('SELECT data FROM pm_state WHERE id=1').first()
+  const state=JSON.parse(data)
+  for(const event of state.serviceEvents.filter(event=>event.bookingId===booking.id)){
+   event.at=new Date(Date.parse(event.at)-2*86_400_000).toISOString()
+  }
+  await h.db.prepare('UPDATE pm_state SET data=? WHERE id=1').bind(JSON.stringify(state)).run()
+  const run=()=>h.api(preview,{criteria:{source:'online',minDaysSinceVisit:1,maxDaysSinceVisit:3}})
+  const original=(await run()).matches
+  assert.deepEqual(original.map(guest=>guest.guestId),[returning.id])
+  const {event:correction}=await h.command('booking.stage',{bookingId:booking.id,correctsEventId:completed.id,reason:'Undo departure observation'})
+  assert.deepEqual((await run()).matches,[])
+  await h.command('booking.stage',{bookingId:booking.id,correctsEventId:correction.id,reason:'Restore the verified departure'})
+  assert.deepEqual((await run()).matches,original)
+ }finally{await h.close()}
+})

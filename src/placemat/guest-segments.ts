@@ -1,5 +1,7 @@
 import {fail,id,text,emptyState,type Booking,type Guest,type State} from './model'
 import {segmentSources,segmentVipLevels,validSegmentCriteria,type SegmentCriteria} from './guest-segment-criteria.mjs'
+import {observedTimes} from './timeline'
+import type {ServiceEvent} from './service-status'
 
 type SegmentRow = {id:string;name:string;criteria:string;created_at:string}
 const segment = (row:SegmentRow) => ({id:row.id,name:row.name,criteria:JSON.parse(row.criteria) as SegmentCriteria,createdAt:row.created_at})
@@ -31,9 +33,11 @@ type Visits = {count:number;latestDay:number|null;sources:Set<Booking['source']>
 function evaluate(state:State,guests:Guest[],criteria:SegmentCriteria,now:Date) {
  const date = new Intl.DateTimeFormat('en-CA',{timeZone:state.venue.timezone,year:'numeric',month:'2-digit',day:'2-digit'})
  const today = Date.parse(date.format(now))
- const completionTimes = new Map<string,string>()
+ const eventsByBooking = new Map<string,ServiceEvent[]>()
  for (const event of state.serviceEvents ?? []) {
-  if (event.before.bookingStatus !== 'completed' && event.after.bookingStatus === 'completed') completionTimes.set(event.bookingId,event.at)
+  const events = eventsByBooking.get(event.bookingId) ?? []
+  events.push(event)
+  eventsByBooking.set(event.bookingId,events)
  }
  const visitsByGuest = new Map(guests.map(g=>[g.id,{count:0,latestDay:null,sources:new Set()} as Visits]))
  function record(visits:Visits,day:number,source?:Booking['source']) {
@@ -45,7 +49,8 @@ function evaluate(state:State,guests:Guest[],criteria:SegmentCriteria,now:Date) 
  for (const booking of state.bookings) {
   const visits = visitsByGuest.get(booking.guestId)
   if (!visits || booking.status !== 'completed') continue
-  const at = Date.parse(completionTimes.get(booking.id) ?? booking.startAt)
+  const {actualDepartureAt} = observedTimes(booking,eventsByBooking.get(booking.id) ?? [])
+  const at = Date.parse(actualDepartureAt ?? booking.startAt)
   if (Number.isFinite(at) && at <= now.getTime()) record(visits,Date.parse(date.format(at)),booking.source)
  }
 

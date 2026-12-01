@@ -4634,7 +4634,7 @@
       "executable": false
     },
     "src/placemat/guest-segments.ts": {
-      "sha256": "49f03edfe1ce1e17197964806b8a48a2363447fd102e97c68c5ece9c4bbc95f6",
+      "sha256": "8a8c1ce912a0b7422933a3423a2cc9ea443226c3ed6f2fea2129980fb9f06d0c",
       "executable": false
     },
     "src/placemat/guest-state-erasure.ts": {
@@ -5050,7 +5050,7 @@
       "executable": false
     },
     "src/placemat/timeline.ts": {
-      "sha256": "dd040a4b167e208a6ee2e1a97a4bb02c24afa10f5cee046f92fe550d41c89843",
+      "sha256": "5b739f48222429601849f23a6aed19f8cf9a98bf09285515d69a1b4ae5ef5c07",
       "executable": false
     },
     "src/placemat/turn-fit.ts": {
@@ -5406,7 +5406,7 @@
       "executable": false
     },
     "tests/api/guest-segments.test.mjs": {
-      "sha256": "682db1c7c4fd6f06cbb4b2f5855229a2ba606702d61c011f6f96377ba39c375a",
+      "sha256": "4d2e168d0ef6aa72ad40ef41d092ba0fd47a1ccf5f3aacfb062de9b6bdfab9dd",
       "executable": false
     },
     "tests/api/guests.test.mjs": {
