@@ -137,8 +137,8 @@ Native-session/runtime evidence: https://github.com/runeditrun/base/tree/c7cb061
 
 ## Changed contract rows
 
-Lander-Regenerate: node scripts/contract-docs.mjs write REPORT-008 REPORT-005 CRM-005 DIST-002 DIST-004 WAIT-004 MSG-008 EXP-004 CRM-001 CRM-006 MIG-002 MIG-003 AGENT-003 AGENT-008
+Lander-Regenerate: node scripts/contract-docs.mjs write REPORT-008 REPORT-005 CRM-005 DIST-002 DIST-004 FLOOR-008 WAIT-004 MSG-008 EXP-004 CRM-001 CRM-006 MIG-002 MIG-003 AGENT-003 AGENT-008
 
 CONTRACT.md is the source. After changing these rows, run that command and
-`node scripts/contract-docs.mjs check REPORT-008 REPORT-005 CRM-005 DIST-002 DIST-004 WAIT-004 MSG-008 EXP-004 CRM-001 CRM-006 MIG-002 MIG-003 AGENT-003 AGENT-008` to confirm the generated views.
+`node scripts/contract-docs.mjs check REPORT-008 REPORT-005 CRM-005 DIST-002 DIST-004 FLOOR-008 WAIT-004 MSG-008 EXP-004 CRM-001 CRM-006 MIG-002 MIG-003 AGENT-003 AGENT-008` to confirm the generated views.
 Regenerate the edition source lock last with `node scripts/edition-authoring/cli.mjs lock`.

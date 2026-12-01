@@ -6,9 +6,13 @@ import {checkStaffing} from './staffing-capacity'
 import {accessTags} from './assignments'
 
 /** First slice: explicit personal-owner consent, no guest identities or contacts. */
-export function outageOwner(actor:Actor){person(actor,true);if(actor.deviceId)fail(403,'Use the owner’s personal session for outage preparation.')}
+export function outageOwner(actor:Actor,expectedOwnerId?:unknown){
+ person(actor,true)
+ if(actor.deviceId)fail(403,'Use the owner’s personal session for outage preparation.')
+ if(expectedOwnerId!==undefined&&expectedOwnerId!==actor.id)fail(403,'Use the owner session that prepared this sheet.')
+}
 export function outageSheet(s:State,actor:Actor,p:any,version:number,now:string){
- outageOwner(actor)
+ outageOwner(actor,p.expectedOwnerId)
  if(p.consent!=='SAVE ANONYMOUS SHEET')fail(400,'Explicitly consent to an encrypted anonymous sheet on this device.')
  const service=serviceBy(s,p.serviceId)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
@@ -34,7 +38,7 @@ export function outageFit(s:State,actor:Actor,p:ReturnType<typeof outageInput>,n
  return fit
 }
 export async function outageReview(s:State,actor:Actor,raw:any,version:number,secret:string,now:string){
- outageOwner(actor);const p=outageInput(raw),expires=Date.parse(now)+5*60000
+ outageOwner(actor,raw.expectedOwnerId);const p=outageInput(raw),expires=Date.parse(now)+5*60000
  const prior=s.audit.find(e=>e.id===p.actionId&&e.action==='booking.outage')
  if(prior){
   if(prior.actor!==actor.id)fail(409,'This pending action was already reconciled by another owner.')

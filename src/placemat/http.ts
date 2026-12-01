@@ -69,12 +69,12 @@ import {timeline} from './timeline'
 import {floorStage} from './service-status'
 import type { Bindings } from '../auth.server'
 import { Problem,fail,id,text,type Actor } from './model'
-import {outageReview} from './outage'
+import {outageOwner,outageReview} from './outage'
 import { actorFor,person,originCheck,jsonBody } from './access'
 import { load,guests,hash,save } from './store'
 import { slots } from './availability'
 import { execute,onlineBook } from './commands'
-import { productPage } from './views'
+import { outagePage, productPage } from './views'
 import {embedOrigins,isWidgetRequest} from './embed'
 import {socialBookingLink} from './social-booking-links'
 import {activeProviders,savedKeys} from './analytics'
@@ -93,7 +93,7 @@ import {reservationSearch} from './reservation-search'
 
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const paths=new Set(['/api/booking-mail','/api/payments/ledger','/api/payments/ledger/payout','/api/payments/ledger/adjustment','/api/payments/guarantees','/api/payments/guarantees/issue','/api/payments/guarantees/end','/api/payments/merchant','/api/payments/merchant/connect','/api/payments/merchant/disconnect','/api/payments/merchant/collect','/api/payments/merchant/sync','/api/payments/fee-expiry','/api/payments/fee-recollection','/api/payments/fee-policy','/api/payments/fee-consent','/api/payments/fee-preview','/api/payments/fees','/finance','/api/finance','/api/onboarding','/api/onboarding/preview','/kitchen','/api/kitchen','/preshift','/api/preshift','/api/preshift.pdf','/api/audit','/api/audit.csv','/api/reports/closed','/api/reports/closed.csv','/api/reports/closed.pdf','/api/allocation-advice','/api/reports/no-show','/api/reports/performance','/api/pacing','/api/pacing/preview','/api/pacing-trials','/api/sections','/api/floor-version','/api/public/search','/api/public/analytics','/api/queue-qr','/api/timeline','/api/guests','/api/guests/merge-preview','/api/guests/merges','/api/guests/unmerge-preview','/api/reports/reservations','/api/reports/reservations.csv','/api/state','/api/commands','/api/public/services','/api/public/book','/api/reminders.csv','/api/agent-keys','/api/backup','/api/restore'])
-paths.add('/api/outage/review')
+for(const path of ['/app/outage','/api/outage/context','/api/outage/review'])paths.add(path)
 paths.add('/api/live-wait')
 paths.add('/api/guests/segments')
 paths.add('/api/guests/segments/preview')
@@ -263,7 +263,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/group/guestbook')return json(await groupGuestRead(env.DB,request,url))
   if(path==='/api/group/reports/reservations'||path==='/api/group/preshift')return json(await groupRead(env.DB,request,url))
   const actor=await actorFor(request,env);responseActor=actor
-  if(!actor){if(path==='/app')return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo=%2Fapp'}});fail(401,'Sign in to the venue first.')}
+  if(!actor){if(path==='/app'||path==='/app/outage')return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}});fail(401,'Sign in to the venue first.')}
   if(!['owner','admin','member','host','lead','server','finance','agent'].includes(actor!.role))fail(403,'This role has no venue access.')
   if(path==='/api/booking-mail'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
@@ -309,6 +309,16 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    return json(sheet)
   }
   if(path==='/app'){if(actor!.agent)fail(403,'Agent keys use the API.');return productPage(request,env,actor!)}
+  if(path==='/app/outage'||path==='/api/outage/context'){
+   outageOwner(actor!)
+   if(path==='/app/outage'&&['GET','HEAD'].includes(request.method))return outagePage(request)
+   if(path==='/api/outage/context'&&request.method==='GET'){
+    const {state}=await load(env.DB)
+    const services=state.services.filter(s=>s.status==='published'&&!s.closedAt).map(({id,name})=>({id,name}))
+    return json({ownerId:actor!.id,services})
+   }
+   return json({error:'Method not allowed'},405)
+  }
   if(request.method!=='GET')originCheck(request,env)
   if(path==='/api/outage/review'){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
