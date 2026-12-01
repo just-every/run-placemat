@@ -1,6 +1,7 @@
 import {renderCloseReport} from './placemat-close-report.js';
 import {renderRisk} from './placemat-risk.js';
 import {renderPerformance} from './placemat-performance.js';
+import {renderExperienceReport} from './placemat-experience-report.js';
 /* REPORT-001: use the server's rows and definitions for every drilldown and CSV. */
 export function renderReports({state,canEdit,canRead=false,readOnly=false,scoped=false,api,esc,field,select,empty,polling=false,who}) {
  const root=document.querySelector('#reports-content');
@@ -15,6 +16,8 @@ export function renderReports({state,canEdit,canRead=false,readOnly=false,scoped
  const performance=document.createElement('section');performance.id='performance-content';root.append(performance);
  renderPerformance({root:performance,state,readOnly,api,esc,select,empty,who});
  if(!readOnly){
+ const experience=document.createElement('section');experience.id='experience-report-content';root.append(experience);
+ renderExperienceReport({root:experience,state,api,esc,select,empty});
  const close=document.createElement('section');close.id='close-report-content';root.append(close);renderCloseReport({root:close,state,api,esc,select,empty,who});
  const risk=document.createElement('section');risk.id='risk-content';root.append(risk);
  renderRisk({root:risk,state,api,esc,select,field,empty,who});

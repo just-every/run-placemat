@@ -5,6 +5,7 @@ import {moneySettlements} from './money-ledger-archive.mjs'
 import {verifyStripeEventBytes,type RefundWebhookBindings} from './refund-events'
 
 type Item={source_id:string;kind:'charge'|'refund';charge_id:string;booking_id:string|null;amount_cents:number;currency:'usd';recorded_at:string}
+export type RecordedMoneyItem=Item&{resolvedBookingId:string|null}
 type Settlement={id:string;source:string;amount:number;fee:number;net:number;currency:'usd'}
 type Payout={id:string;amount_cents:number;currency:'usd';items:string;actor_id:string;recorded_at:string}
 type Adjustment={id:string;payout_id:string;transaction_id:string;booking_id:string;actor_id:string;recorded_at:string}
@@ -75,14 +76,29 @@ export async function importPayout(env:RefundWebhookBindings,actor:Actor,p:any){
  await commit(db,[ownerFence(db,actor),db.prepare("INSERT INTO pm_money_payouts(id,amount_cents,currency,items,actor_id,recorded_at) VALUES(?,?,'usd',?,?,?) ON CONFLICT(id) DO NOTHING").bind(payoutId,v.amount,encoded,actor.id,new Date().toISOString()),db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_money_payouts WHERE id=? AND amount_cents=? AND items=?) THEN 1 ELSE 0 END').bind(payoutId,v.amount,encoded),db.prepare('DELETE FROM pm_assertions')])
  return readMoneyLedger(db,actor)
 }
+/** Refunds without a booking reference inherit the signed charge's reference. */
+export function recordedMoneyRows(db:D1Database,experienceServiceId?:string){
+ const scoped=experienceServiceId!==undefined
+ const query=db.prepare(`WITH bookings AS (
+  SELECT json_extract(b.value,'$.id') AS id FROM pm_state s,json_each(s.data,'$.bookings') b WHERE s.id=1
+  ${scoped?"AND json_extract(b.value,'$.serviceId')=? AND json_type(b.value,'$.experience')='object'":''}
+ )
+ SELECT f.*, b.id AS resolvedBookingId FROM pm_money_items f
+ LEFT JOIN pm_money_items c ON c.source_id=f.charge_id AND c.kind='charge'
+ ${scoped?'JOIN':'LEFT JOIN'} bookings b ON b.id=COALESCE(f.booking_id,c.booking_id)
+ ORDER BY f.recorded_at,f.source_id`)
+ return scoped?query.bind(experienceServiceId):query
+}
 export async function readMoneyLedger(db:D1Database,actor:Actor){
  await owner(db,actor)
- const [items,payouts,adjustments]=await db.batch<Item|Payout|Adjustment>([db.prepare('SELECT * FROM pm_money_items ORDER BY recorded_at,source_id'),db.prepare('SELECT * FROM pm_money_payouts ORDER BY recorded_at,id'),db.prepare('SELECT * FROM pm_money_adjustments ORDER BY recorded_at,id')])
- const facts=items.results as Item[],corrections=adjustments.results as Adjustment[]
- const bookings=new Set((await db.prepare("SELECT json_extract(b.value,'$.id') AS id FROM pm_state s,json_each(s.data,'$.bookings') b WHERE s.id=1").all<{id:string}>()).results.map(b=>b.id))
- const bookingFor=(fact:Item|undefined)=>{const booking=fact?.booking_id??facts.find(c=>c.kind==='charge'&&c.source_id===fact?.charge_id)?.booking_id;return booking&&bookings.has(booking)?booking:null}
- const settlements=moneySettlements(facts,payouts.results as Payout[],corrections,[...bookings])
- return {items:facts.map(f=>({...f,resolvedBookingId:bookingFor(f)})),payouts:settlements,adjustments:corrections}
+ const [items,payouts,adjustments,bookings]=await db.batch<RecordedMoneyItem|Payout|Adjustment|{id:string}>([
+  recordedMoneyRows(db),db.prepare('SELECT * FROM pm_money_payouts ORDER BY recorded_at,id'),
+  db.prepare('SELECT * FROM pm_money_adjustments ORDER BY recorded_at,id'),
+  db.prepare("SELECT json_extract(b.value,'$.id') AS id FROM pm_state s,json_each(s.data,'$.bookings') b WHERE s.id=1")
+ ])
+ const facts=items.results as RecordedMoneyItem[],corrections=adjustments.results as Adjustment[]
+ const settlements=moneySettlements(facts,payouts.results as Payout[],corrections,(bookings.results as {id:string}[]).map(b=>b.id))
+ return {items:facts,payouts:settlements,adjustments:corrections}
 }
 /** A correction adds attribution only. No historical amount, provider reference or prior fact can be edited. */
 export async function adjustMoneyLedger(db:D1Database,actor:Actor,p:any){

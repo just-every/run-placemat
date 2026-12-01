@@ -1,5 +1,5 @@
 import {validateExperiencePublication} from './experience-fit'
-import {fail,id,number,text,type Actor,type Service,type State} from './model'
+import {fail,id,number,text,type Actor,type Booking,type Service,type State} from './model'
 import {instant} from './availability'
 import {normalizeTurnPolicy} from './turn-policy'
 import type {ExperienceCart} from './experience-cart'
@@ -120,10 +120,12 @@ export function executeExperience(s:ExperienceState,actor:Actor,command:string,p
  entry.version++;entry.updatedAt=now;entry.updatedBy=actor.id
  return entry
 }
+export const occupiesExperienceTickets=(status:Booking['status'])=>status==='booked'||status==='seated'||status==='completed'
+
 /** Whitelist public content. A catalog listing is not a booking or payment promise. */
 export function publicExperiences(s:ExperienceState){
  const now=new Date().toISOString()
- const allocated:Array<{serviceId:string;experience?:{id:string};experienceCart?:ExperienceCart}>=[...s.bookings.filter(row=>['booked','seated','completed'].includes(row.status)),...(s.holds??[]).filter(row=>row.expiresAt>now)]
+ const allocated:Array<{serviceId:string;experience?:{id:string};experienceCart?:ExperienceCart}>=[...s.bookings.filter(row=>occupiesExperienceTickets(row.status)),...(s.holds??[]).filter(row=>row.expiresAt>now)]
  return(s.experiences??[]).filter(entry=>entry.status==='published').flatMap(entry=>{
   const dates=entry.serviceIds.flatMap(serviceId=>{
    const service=s.services.find(row=>row.id===serviceId&&row.status==='published'&&!row.closedAt)

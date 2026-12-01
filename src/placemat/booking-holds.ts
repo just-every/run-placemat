@@ -50,8 +50,14 @@ function conflict(error:unknown):never{
 }
 /** Store.load attaches these to State.holds; allocators count them, read projections omit them. */
 export async function readActiveHolds(db:D1Database):Promise<HoldAllocation[]>{
- const rows=await db.prepare("SELECT allocation FROM pm_booking_holds WHERE state='active' AND expires_at>? ORDER BY id").bind(new Date().toISOString()).all<{allocation:string}>()
- return rows.results.map(row=>({...JSON.parse(row.allocation),kind:'hold' as const}))
+ const rows=await activeHoldRows(db,new Date().toISOString()).all<{allocation:string}>()
+ return rows.results.map(activeHoldAllocation)
+}
+export function activeHoldRows(db:D1Database,now:string){
+ return db.prepare("SELECT allocation FROM pm_booking_holds WHERE state='active' AND expires_at>? ORDER BY id").bind(now)
+}
+export function activeHoldAllocation(row:{allocation:string}):HoldAllocation{
+ return {...JSON.parse(row.allocation),kind:'hold'}
 }
 /** Create/reload uses the same client-owned capability; only its digest is retained. */
 export async function createHold(db:D1Database,p:HoldInput){

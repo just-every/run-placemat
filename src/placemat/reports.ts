@@ -141,10 +141,10 @@ export function reservationReport(state: State, search: URLSearchParams, now: Da
 
 export type ReservationReport = ReturnType<typeof reservationReport>
 
-function csvCell(value: unknown): string {
+export function csvCell(value: unknown): string {
   let text = value === null || value === undefined ? '' : String(value)
   // Spreadsheet programs may interpret formulas even after whitespace/control characters.
-  if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text)) text = `'${text}`
+  if (typeof value !== 'number' && (/^[\s\u0000-\u001f]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text))) text = `'${text}`
   return `"${text.replace(/"/g, '""')}"`
 }
 
