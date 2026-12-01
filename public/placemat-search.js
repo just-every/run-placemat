@@ -45,8 +45,12 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   }
   function constraints() {
     const inventory=response?.inventoryOptions?.find(i=>i.name===query.area);
-    if(profile?.singleGuest)return `${areaLabel}: ${query.area} · ${query.requiredAccessTags.length ? `Required access: ${query.requiredAccessTags.join(', ')}` : 'No access requirements selected'}`;
-    return `${query.partySize} guests · ${inventory?`${inventory.kind==='pool'?'Unassigned covers':'Counter seats'}: ${query.area}; hosts may transfer to physical seating`:query.area ? `${areaLabel} guaranteed: ${query.area}` : 'Any available area'} · ${query.requiredAccessTags.length ? `Required access guaranteed: ${query.requiredAccessTags.join(', ')}` : 'No access requirements selected'}`;
+    const area = inventory
+      ? `${inventory.kind==='pool'?'Unassigned covers':'Counter seats'}: ${query.area}; hosts may transfer to physical seating`
+      : query.area ? `${areaLabel}${profile?.singleGuest ? '' : ' guaranteed'}: ${query.area}` : 'Any available area';
+    const count = profile?.singleGuest ? '' : `${query.partySize} guests · `;
+    const access = query.requiredAccessTags.length ? `Required access guaranteed: ${query.requiredAccessTags.join(', ')}` : 'No access requirements selected';
+    return `${count}${area} · ${access}`;
   }
   function slotLabel(slot) {
     return `${slot.alternative ? 'Nearby date alternative' : 'Requested date'} · ${fullTime(slot.startAt)} · ${slot.serviceName}${slot.experienceId ? ` · ${slot.experienceName} · ${slot.className}` : ''} · until ${fullTime(slot.endAt)}`;
@@ -86,7 +90,13 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   }
   function policyText(p) {
     const day = new Intl.DateTimeFormat(locale, {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'}).format(new Date(`${p.date}T12:00:00Z`));
-    if (profile?.singleGuest) return `${p.serviceName} (${day}): bookings open ${p.horizonDays} days ahead. ${p.leadMinutes ? `Book at least ${p.leadMinutes === 1440 ? '24 hours' : p.leadMinutes + ' minutes'} ahead.` : 'No minimum notice.'}`;
+    if (profile) {
+      const party = p.minParty === p.maxParty ? `Bookings are for ${p.minParty} ${p.minParty === 1 ? 'person' : 'people'}` : `Bookings are for ${p.minParty}–${p.maxParty} people`;
+      const inquiry = dining ? `parties over ${p.inquiryAbove} send a group inquiry` : `contact us for groups over ${p.inquiryAbove}`;
+      const cutoff = p.sameDayCutoff ? 'same-day booking closes at ' + p.sameDayCutoff : 'no same-day cutoff';
+      const notice = p.leadMinutes ? `Book at least ${p.leadMinutes === 1440 ? '24 hours' : p.leadMinutes + ' minutes'} ahead.` : 'No minimum notice.';
+      return `${p.serviceName} (${day}): ${party}; ${inquiry}; bookings open ${p.horizonDays} days ahead; ${cutoff}; starts every ${p.slotMinutes} minutes. ${notice}`;
+    }
     return `${p.serviceName} (${day}): online parties of ${p.minParty}–${p.maxParty}; parties over ${p.inquiryAbove} send a group inquiry; bookings open ${p.horizonDays} days ahead; ${p.sameDayCutoff?'same-day bookings until '+clock(p.sameDayCutoff):'no same-day cutoff'}; ${p.leadMinutes ? `book at least ${p.leadMinutes} minutes ahead` : 'no minimum notice'}; arrivals every ${p.slotMinutes} minutes.`;
   }
   function policies() {
@@ -103,7 +113,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const rows = response.results;
     if (!rows.length) {
       target.innerHTML = profile
-        ? `<p class="empty">No available times match your ${esc(noun)}. Try another date or ${esc(areaLabel.toLowerCase())}.</p>${policies()}`
+        ? `<p class="empty">No available times match your ${esc(noun)}.</p><p>Change the date or search filters, or contact us. No booking has been made.</p>${policies()}`
         : `<p class="empty">${esc(response.message || 'No available times match your visit.')}</p><p>Change the date, party size, area or access requirements and search again, or contact the venue. No booking has been made.</p>${policies()}`;
       return;
     }

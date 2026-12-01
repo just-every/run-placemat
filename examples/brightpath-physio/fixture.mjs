@@ -17,6 +17,7 @@ export const onlineRules = {
 export async function addClinicInventory(command) {
  await command('venue.update', {name: profile.name, timezone})
  for (const clinic of clinics) {
+  await command('room.save', {name: clinic.name, kind: 'indoor'})
   for (let index = 0; index < clinic.practitioners; index++) {
    await command('table.save', {
     label: `${clinic.code} Practitioner ${index + 1}`, seats: 1, area: clinic.name,

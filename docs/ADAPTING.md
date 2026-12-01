@@ -7,14 +7,14 @@ Start from an editable checkout and launch it using [Clone and run](../README.md
 | Change | Entry point | Verify |
 | --- | --- | --- |
 | Public booking brand and vocabulary | Set `PLACEMAT_BOOKING_PROFILE_FILE` to a public JSON file before starting Vite through `rer dev` | Open `/book` and complete checkout signed out |
-| Booking category that constrains allocation, such as a branch | Set **Area** on physical resources. Public search and booking accept `area`. | Select the category on `/book`, filter the staff timeline, then check `requiredArea` in the bookings CSV |
+| Booking category that constrains allocation, such as a branch | In **Services & tables**, add a room and select it as the **Area** on physical resources. Public search and booking accept `area`. | Select the category on `/book`, filter the staff timeline, then check `requiredArea` in the bookings CSV |
 | New service rules | Use **online booking rules** when creating a service, or **US restaurant setup** to save defaults for new services | Search and attempt to book both sides of the rule before publishing broadly |
 
 ### Booking profile
 
 Copy [booking-profile.json](../examples/brightpath-physio/booking-profile.json) into your example or edition. It carries public configuration only. Set `name`, `primaryColor` (a six-digit hex colour), `heading`, `intro`, `areaLabel`, `bookingNoun` (singular) and `locale` (for example `en-GB`). The three switches are:
 
-- `requiresArea` prompts for a location on the search form, returns no bookable search results until selected, and requires it on new public holds and bookings.
+- `requiresArea` prompts for a location on the search form and requires it for public availability, new holds and bookings. API clients pass `area` to both `/api/public/search` and `/api/public/services` to get available starts.
 - `singleGuest` renders a one-person booking form. Set the online service rules to enforce a party size of one on the server.
 - `showDiningOptions` displays the existing dining experience, requests, pre-orders, optional phone intake, reviews and diner links in the public booking flow.
 
@@ -24,7 +24,7 @@ Pass the file path on each start or local build that should use the profile. Sto
 
 ### Booking categories and workflow
 
-For a category that must control availability, start with physical inventory. Set its **Area** to the option the customer should choose. The public search filters resources by the exact string, and the checkout applies the same constraint before saving. Physical bookings keep the requested area in `Booking.requiredArea`. Keep the existing CSV key when changing what staff or customers see. Counter and pool inventory have their own assignment semantics.
+For a category that must control availability, start with physical inventory. Set its **Area** to the option the customer should choose. The public search filters resources by the exact string, and the checkout applies the same constraint before saving. Physical bookings keep the requested area in `Booking.requiredArea`. Keep that key in the bookings CSV and use the [structured backup](backup-and-restore.md) to restore bookings, policies and their linked inventory into an empty installation. Supply the booking profile separately when launching a restored installation. The [move-in importer](MOVE-IN.md) accepts only the documented guest and historical-visit CSV, which has no booking area column. Counter and pool inventory have their own assignment semantics.
 
 Use the venue name/timezone form for an installation outside the US and enter rule values explicitly on each service or in your fixture. Service creation accepts `bookingRules.online`; a service inherits saved venue rules when the command supplies none. Published services keep the approved rules. [The example fixture](../examples/brightpath-physio/fixture.mjs) shows the command payloads and the person-approved publication sequence. `leadMinutes` counts elapsed minutes, while `horizonDays` counts local calendar days.
 

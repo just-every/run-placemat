@@ -82,7 +82,7 @@ import {readPerformance,publishPerformance} from './performance-store'
 import { searchGuests,duplicateReview } from './guests'
 import {mergeReview,unmergeReview} from './guest-merge'
 import {filterMergeAudit,readMergeJournal} from './guest-merge-store'
-import {reservationSearch} from './reservation-search'
+import {reservationSearch,searchTables} from './reservation-search'
 
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const paths=new Set(['/api/booking-mail','/api/payments/ledger','/api/payments/ledger/payout','/api/payments/ledger/adjustment','/api/payments/guarantees','/api/payments/guarantees/issue','/api/payments/guarantees/end','/api/payments/merchant','/api/payments/merchant/connect','/api/payments/merchant/disconnect','/api/payments/merchant/collect','/api/payments/merchant/sync','/api/payments/fee-expiry','/api/payments/fee-recollection','/api/payments/fee-policy','/api/payments/fee-consent','/api/payments/fee-preview','/api/payments/fees','/finance','/api/finance','/api/onboarding','/api/onboarding/preview','/kitchen','/api/kitchen','/preshift','/api/preshift','/api/preshift.pdf','/api/audit','/api/audit.csv','/api/reports/closed','/api/reports/closed.csv','/api/reports/closed.pdf','/api/allocation-advice','/api/reports/no-show','/api/reports/performance','/api/pacing','/api/pacing/preview','/api/sections','/api/floor-version','/api/public/search','/api/public/analytics','/api/queue-qr','/api/timeline','/api/guests','/api/guests/merge-preview','/api/guests/merges','/api/guests/unmerge-preview','/api/reports/reservations','/api/reports/reservations.csv','/api/state','/api/commands','/api/public/services','/api/public/book','/api/reminders.csv','/api/agent-keys','/api/backup','/api/restore'])
@@ -186,7 +186,11 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/public/services'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
    const {state}=await load(env.DB)
-   return json({experiences:publicExperiences(state),venue:publicVenue(state.venue),analytics:activeProviders(state,await savedKeys(env.DB)),services:state.services.filter(s=>s.status==='published'&&!s.closedAt).map(({staffing,managerPreorders,...service})=>({...service,slots:slots(state,{...service,staffing},url.searchParams.get('partySize')??2)}))})
+   const selection=env.PLACEMAT_BOOKING_PROFILE?.requiresArea
+    ?searchTables(state,url.searchParams.get('area')??'',[])
+    :undefined
+   const available=selection&&!selection.requiredArea?null:selection?.state??state
+   return json({experiences:publicExperiences(state),venue:publicVenue(state.venue),analytics:activeProviders(state,await savedKeys(env.DB)),services:state.services.filter(s=>s.status==='published'&&!s.closedAt).map(({staffing,managerPreorders,...service})=>({...service,slots:available?slots(available,{...service,staffing},url.searchParams.get('partySize')??2):[]}))})
   }
   if(path==='/api/public/analytics'){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)

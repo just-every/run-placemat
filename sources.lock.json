@@ -270,7 +270,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "b7bdb8123716da911c56ac16352096124b66e83967395e7023e5970c1bdfe065",
+      "sha256": "2d2081ddc514f055a8b8e0e3ce01bb14173fc957e70b2f60c2762105a8373c27",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -322,7 +322,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "3ca387b04416791872d7151a157cd6b03de3cbc43a579be67750ca53d2f6f5f4",
+      "sha256": "2758e217c5567183de8d551bf68d597de5e11317d10e3b21202e83507544387c",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -370,11 +370,11 @@
       "executable": false
     },
     "examples/brightpath-physio/fixture.mjs": {
-      "sha256": "e449e2368efdf70b5d00a7f545682fb5cce5c5cbddb5fa7fff3e7ff5d7b7d476",
+      "sha256": "ac149701f7d1d380119db5d33ca36c682e14a008741919b9f40f60bbc71af2fd",
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "297529adfd57bcacc283f9e478fb9f730ba34054391020b87fd6950c8857624d",
+      "sha256": "35ec8c2a7af729bab5502368292b5cbc17e85bbb6a7073827f9a5713f8c3b456",
       "executable": false
     },
     "fixtures/tablein-guests.csv": {
@@ -758,7 +758,7 @@
       "executable": false
     },
     "public/placemat-checkout.js": {
-      "sha256": "5ac387a4882e1cf6d0da9f6046087a0a790d7e4cca106590203f574a891b9ffb",
+      "sha256": "88e00d2274c99746df756611b2af16f83795c1247f18a74acf677bf96fde5e8b",
       "executable": false
     },
     "public/placemat-close-report.js": {
@@ -970,7 +970,7 @@
       "executable": false
     },
     "public/placemat-search.js": {
-      "sha256": "3d23925957be4358e2381bfefe9581989d91e7c4b05dfb0aa5abaf3ae8b649e8",
+      "sha256": "042073c9bcda0b97c7783849dc0a1e98f83484766c13cb15440ce0cdcfc69c78",
       "executable": false
     },
     "public/placemat-service-changes.js": {
@@ -1106,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c0031612690254f7bf52a8035bc7ec8556f72743c19fc9cca34287f5707556cd",
+      "sha256": "3491c443c7a1133a2bae43eafad99ce21bb42ebf6d872cd47dc6869a42344629",
       "executable": false
     },
     "RELEASE.json": {
@@ -4666,7 +4666,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "49804f22ed2c5d7b8e897cb5a84c4f5e5d9ad02c92e618a74818ae9067aa5fa3",
+      "sha256": "f357018836099cc2505c9581ee4680d88fbbf51504805e52b9a6cb00e2851765",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -5282,7 +5282,7 @@
       "executable": false
     },
     "tests/api/booking-profile.test.mjs": {
-      "sha256": "affae8ab71b0fc49289329b481ee72263bd2338da6d9bc8f7e80d6e95e4bd51b",
+      "sha256": "8fbe62019c20d9b00267335fc109794356b0d28029fa8050c9eac0415ff7efb4",
       "executable": false
     },
     "tests/api/booking-rules.test.mjs": {
@@ -5594,7 +5594,7 @@
       "executable": false
     },
     "tests/booking-profile-ui.mjs": {
-      "sha256": "5cfafb1026c7ec7947dc87bde1019fea10950c638eb32da34888e6a692360f05",
+      "sha256": "f8ca573ad9fc23843281609672f801a3a7911b0eb8c4490f708e5e37e79eeb43",
       "executable": false
     },
     "tests/boundary-ui.mjs": {
