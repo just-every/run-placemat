@@ -4366,7 +4366,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "6004cc25623b63c97ec31b2b9d628290c8c1faf4bf60475d90251c8554469fbd",
+      "sha256": "db34f16bc68081e4b43b81bffc8f7d409ba1a72836fea3b19da8e5320d14e011",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -4925,8 +4925,12 @@
       "sha256": "33a56f45ab894d4ff67a511eba65c92723c30fad69432b9391119960e08e82a3",
       "executable": false
     },
+    "src/placemat/return-offers-archive.d.mts": {
+      "sha256": "7e922846aefd7d0cac4dfb7fd02d6c693cc73724404e08b4f269c0c6094bb678",
+      "executable": false
+    },
     "src/placemat/return-offers-archive.mjs": {
-      "sha256": "b6d69200f776c436042d51783431b3ee812256732b70a397b3b7c11c17f6f095",
+      "sha256": "caa8a324bedc8a33d5af3ca064c6ccdc682c7db509adaf7631b32ac9c75592bb",
       "executable": false
     },
     "src/placemat/return-offers.ts": {
@@ -5498,7 +5502,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "c728a3650fef3915f1fbf6ad8fcacf8834b5c62d7c6106eb6cbfada819d32bd0",
+      "sha256": "2eb71a3174e884057a11bf9deca70322b43b5743404d50ff54df85e227e296f6",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

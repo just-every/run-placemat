@@ -26,41 +26,40 @@ export async function returnOfferMigration(db,policy,migrations){
  }
 }
 
-export async function validateReturnOffers(read,state,guests,merges){
+export async function validateReturnOffers(read,state,guests){
  const offers=await read('pm_return_offers')
  if(!offers.length)return
  const people=new Map(guests.map(row=>[row.id,JSON.parse(row.data)]))
  const bookings=new Map(state.bookings.map(b=>[b.id,b]))
  const cases=new Map((await read('pm_feedback_visits')).map(c=>[c.id,c]))
- function recipient(id){
-  const seen=new Set()
-  let guest=people.get(id)
-  while(guest?.mergedInto){
-   if(seen.has(guest.id))invalid()
-   seen.add(guest.id)
-   guest=people.get(guest.mergedInto)
+ const transfers=new Map()
+ for(const event of state.audit){
+  if(event.action!=='guest.merge'&&event.action!=='guest.unmerge')continue
+  for(const change of event.changes??[]){
+   if(change.kind!=='bookings'||!people.has(change.before?.guestId)||!people.has(change.after?.guestId)
+    ||change.before.guestId===change.after.guestId)continue
+   if(!transfers.has(change.id))transfers.set(change.id,[])
+   transfers.get(change.id).push({at:event.at,from:change.before.guestId,to:change.after.guestId})
   }
-  if(!guest||guest.erased)invalid()
-  return guest.id
  }
- const journals=merges.map(row=>JSON.parse(row.data)).filter(j=>j.snapshots)
- // A reviewed split can move a booking after the offer was issued or used.
- // The dated journal preserves who held the booking at the recorded action.
+ // Walk later reviewed transfers backwards to find the booking's holder at
+ // issuance or redemption, even after a split followed by a different merge.
  function belongsAt(bookingId,guestId,at){
   const booking=bookings.get(bookingId)
   if(!booking)return false
-  if(recipient(booking.guestId)===recipient(guestId))return true
-  return journals.some(j=>j.snapshots.records.some(record=>record.kind==='bookings'&&record.id===bookingId
-   &&[record.before.guestId,record.after.guestId].includes(booking.guestId)
-   &&(record.before.guestId===guestId&&at<=j.createdAt
-    ||record.after.guestId===guestId&&at>=j.createdAt&&(!j.unmergedAt||at<=j.unmergedAt))))
+  let holder=booking.guestId
+  for(const transfer of (transfers.get(bookingId)??[]).toReversed()){
+   if(transfer.at<=at)break
+   if(transfer.to===holder)holder=transfer.from
+  }
+  return holder===guestId
  }
  for(const o of offers){
   if(!text(o.id)||!text(o.perk,500)||!text(o.issued_by)||!instant(o.issued_at)||!date(o.expires_on)||!text(o.timezone))invalid()
   let local
   try{local=new Intl.DateTimeFormat('en-CA',{timeZone:o.timezone,year:'numeric',month:'2-digit',day:'2-digit'})}catch{invalid()}
   const localDate=at=>local.format(new Date(at))
-  recipient(o.guest_id)
+  if(!people.has(o.guest_id)||people.get(o.guest_id).erased)invalid()
   if(localDate(o.issued_at)>o.expires_on)invalid()
   const recovery=o.recovery_id===null?null:cases.get(o.recovery_id)
   if(o.recovery_id!==null&&(!recovery||!['open','closed'].includes(recovery.case_state)||!belongsAt(recovery.booking_id,o.guest_id,o.issued_at)))invalid()

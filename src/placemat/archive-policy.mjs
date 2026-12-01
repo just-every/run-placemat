@@ -99,8 +99,8 @@ export default {
   if(!rows.length){if(reports.length||merges.length||(await read('pm_return_offers')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
   const s=JSON.parse(rows[0].data)
   validateGuestMerges(guests,merges,s)
-  await validateReturnOffers(read,s,guests,merges)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
+  await validateReturnOffers(read,s,guests)
   validateOnboarding(s)
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')
