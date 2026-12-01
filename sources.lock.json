@@ -5661,6 +5661,10 @@
       "sha256": "1b2b9fd24c0062f251056eef59fe2d1356f4dd4255c4f9f016ca87c90aa48ac2",
       "executable": false
     },
+    "tests/move-in-ui.mjs": {
+      "sha256": "f4af1483a203b3c1d7f9865786237893ecc6448c45cd7dee3af217edcc16e290",
+      "executable": false
+    },
     "tests/onboarding-ui.mjs": {
       "sha256": "090c4a889dae871f27fdc9e4c888af1b4c24e8a906a0965bfe076dc7538e3f61",
       "executable": false
