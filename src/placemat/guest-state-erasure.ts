@@ -53,6 +53,10 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
  for(const row of queues){
   if(row.guestId===guestId){
    delete row.managementTokenHash;delete row.contactPhone;row.requiredAccessTags=[];row.contactConsent=false;delete row.preferredArea;delete row.preferredAt
+   if(row.offer){
+    if(['offered','accepted'].includes(row.status)){row.status='abandoned';row.resolvedAt=new Date().toISOString();row.actualWaitMinutes=row.createdAt?Math.max(0,(Date.parse(row.resolvedAt)-Date.parse(row.createdAt))/60000):null}
+    delete row.offer
+   }
    for(const event of row.history??[])if(event.action==='party-updated'||event.action==='joined')event.details=undefined
    if(row.quote)row.quote.basis=''
    for(const event of row.history??[]){event.reason='';if(event.details&&typeof event.details==='object'&&'basis' in event.details)(event.details as {basis:string}).basis='';const quote=(event.details as any)?.quote;if(quote&&typeof quote==='object')quote.basis=''}

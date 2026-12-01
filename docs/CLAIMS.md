@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 52 partial, 40 missing; 148 total.
+Inventory: 56 done, 53 partial, 39 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Inventory: 56 done, 52 partial, 40 missing; 148 total.
 | FLOOR-013 | done | `src/placemat/service-notes.ts`; `src/placemat/service-notes-archive.mjs`; `src/placemat/kitchen-view.ts`; `public/placemat-service-notes.js`; `tests/api/service-notes.test.mjs`; `tests/service-notes-ui.mjs` |
 | WAIT-002 | done | `src/placemat/wait-join.ts`; `src/placemat/queue-views.ts`; `src/placemat/queue-qr.ts`; `public/placemat-queue-join.js`; `tests/api/wait-join.test.mjs`; `tests/queue-ui.mjs` |
 | WAIT-003 | partial | `tests/api/queue.test.mjs`; `tests/operations-ui-journey.mjs`; `tests/queue-ui.mjs` |
-| WAIT-004 | missing |  |
+| WAIT-004 | partial | `tests/api/queue-offers.test.mjs`; `tests/queue-ui.mjs` |
 | WAIT-005 | missing |  |
 | WAIT-006 | done | `src/placemat/queue.ts`; `src/placemat/commands.ts`; `src/placemat/people.ts`; `public/placemat-queue.js`; `tests/api/queue.test.mjs` |
 | MSG-002 | missing |  |

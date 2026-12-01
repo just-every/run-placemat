@@ -33,6 +33,7 @@ import {executeAssignment,validateAssignment,validateAssignments,applyAssignment
 import {executeServiceStatus} from './service-status'
 import {executeSchedule,approveSchedule} from './schedules'
 import {initializeQueue,queueCanSeat,markQueueSeated,executeQueue} from './queue'
+import {postQueueOffer} from './queue-offers'
 import {normalizeRules,checkBookingRules} from './booking-rules'
 import {canReviewLiveWait,liveWait,reviewedWaitQuote} from './live-wait'
 import {setEmbedOrigins,bookingAttribution} from './embed'
@@ -62,10 +63,11 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(actor.deviceId)before.push(deviceFence(db,actor,Date.parse(now)))
  if(actor.agent&&command!=='proposal.prepare')fail(403,'Agents prepare proposals; a person must approve them.')
  const leadCommands=['booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','booking.walkin','waitlist.seat']
- const hostCommands=['booking.late','waitlist.quote','waitlist.pace-quote','waitlist.pace-decline','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party']
+ const hostCommands=['booking.late','waitlist.quote','waitlist.pace-quote','waitlist.pace-decline','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party','waitlist.offer']
  if(!actor.agent&&!['owner','admin'].includes(actor.role)&&!(actor.role==='lead'&&s.leadIds?.includes(actor.id)&&leadCommands.includes(command))&&!(actor.role==='host'&&s.hostIds?.includes(actor.id)&&(hostCommands.includes(command)||['booking.walkin','waitlist.seat'].includes(command)&&mayPace(s,actor))))fail(403,'A venue manager is required.')
  if(['experienceId','ticketClassId','experienceVersion'].some(key=>p[key]!==undefined))fail(400,'Experience reservations use the guest experience availability and booking doors. No reservation was made.')
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
+ let checkCommit:(()=>void)|undefined
  switch(command){
  case 'message-template.save':{result=saveMessageTemplate(s,actor,p,now);break}
  case 'guest.segment.save':{
@@ -219,6 +221,11 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
    p=await approveOutage(s,actor,p,version,pacingSecret,now)
   }
   const preview=seatingPreview(s,actor,command==='booking.outage'?'booking.walkin':command,p,now),{waiting,service,partySize,requiredArea,requiredAccessTags,ruleOverride,violations,fit}=preview
+  if('offer' in preview&&preview.offer){
+   const {expiresAt}=preview.offer
+   checkCommit=()=>{if(expiresAt<=new Date().toISOString())fail(409,'This table offer expired. It can no longer be seated.')}
+   s.holds=preview.available!.holds
+  }
   const pacingOverride=await approvePacing(pacingSecret,actor,command,p,version,now,violations),{tables,...slot}=fit
   const entry=waiting?{guest:{id:waiting.guestId},fresh:false,hashes:[]}:await guestFor(db,p,actor)
   before.push(guestGuard(db,entry))
@@ -239,6 +246,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
   Object.assign(row,normalizeIntake(s,p),{source:'staff'})
   const token=await issueQueueToken(row);s.waitlist.push(row);result={...row,token};break
  }
+ case 'waitlist.offer':{result=postQueueOffer(s,actor,p,now);break}
  case 'waitlist.status':case 'waitlist.priority':case 'waitlist.quote':case 'waitlist.followup':case 'service.close':{
   result=executeQueue(s,actor,p,command,now);
   if(command==='service.close'){const report=prepareCloseReport(db,s,actor,result.id,version,now);before.push(report.statement);result={...result,closeSnapshotId:report.snapshotId}}
@@ -288,7 +296,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(['message-template.save','guest.segment.save','proposal.approve','proposal.decline','experience.seating.cancel','experience.seating.followup'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
- try{await save(db,s,version,before)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
+ try{await save(db,s,version,before,checkCommit)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
  return result
 }
 export async function onlineBook(db:D1Database,input:any):Promise<{partySize:number;[key:string]:any}>{

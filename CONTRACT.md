@@ -144,7 +144,7 @@ Ct policy (23 October 2026): **Access.** "Staff" means the owner, active manager
 
 - **WAIT-003 — Quoted waits and queue updates.** Hosts quote a range with timestamp and basis, distinguish reservation requests from same-day walk-ins and update guests when the estimate changes. Queue order accounts for fit and promises with a visible reason; never label a forecast as a guaranteed table. **Acceptance evidence:** Quote 20–30 minutes, delay a turn, revise the range and inspect the delivered update and guest status; seat a later fitting two-top while documenting the six-top’s retained priority.
 
-- **WAIT-004 — Table-ready conversations and offer expiry.** A fitting party receives a table-ready SMS with reply/arrival window and status link. Yes, no, late, free-text and unanswered replies reach the host; expiring an offer releases its hold before the next party is offered it. **Acceptance evidence:** Notify two matching parties sequentially; let the first expire and have both reply yes together, proving only the still-valid offer seats and the other receives a clear response.
+- **WAIT-004 — Table-ready conversations and offer expiry.** A fitting party receives a table-ready SMS with reply/arrival window and status link. Yes, no, late, free-text and unanswered replies reach the host; expiring an offer releases its hold before the next party is offered it. The private queue page supports a host-posted offer with a shared capacity hold, a reply and check-in deadline, accept and decline, and expiry handoff to the next fitting party. It reserves a full turn and cleanup from check-in, and staff see private-page messages and late replies in queue history. **Acceptance evidence:** Notify two matching parties sequentially; let the first expire and have both reply yes together, proving only the still-valid offer seats and the other receives a clear response.
 
 - **WAIT-005 — Future cancellation notifications.** Guests request alerts for sold-out dates, party sizes and experiences separately from the live queue. Managers control offer priority, eligible inventory and response windows; notify requests expire or stop on opt-out and fulfilled requests close automatically. **Acceptance evidence:** Request Saturday experience availability, cancel one ticket, notify eligible guests in the configured order and turn the accepted offer into one paid reservation. Cancel a same-day table and verify the freed table is offered to fitting waiting parties and notify requests in the configured order, and the book shows how many tables were offered and how many were filled.
 
@@ -617,7 +617,7 @@ Every capability claim on the built homepage (`src/site/landing/`, desk pages 01
 | 42 | 6:52 PM · Service agent · "Tonight: 23 calls answered · 0 missed" | `VOICE-001` | missing |
 | 43 | 7:15 PM · No-show · "The card on file covers the no-show" ($80 fee, 4 × $20) | `PAY-004` | partial |
 | 44 | 7:15 PM · No-show · No-show marked, "The waitlist fills the table" (Nguyen seated 7:39) | `FLOOR-006`, `FLOOR-011`, `WAIT-001`, `AGENT-002` | partial |
-| 45 | 7:15 PM · No-show · Calls to the guest and the table-ready text ("Your table is ready. We'll hold it 10 minutes.") | `FLOOR-011`, `WAIT-004`, `AGENT-005` | partial |
+| 45 | 7:15 PM · No-show · Calls to the guest and the private queue table-ready offer with a reply and check-in deadline | `FLOOR-011`, `WAIT-004`, `AGENT-005` | partial |
 | 46 | 7:15 PM · No-show · "Nguyen, 4 · quoted 35 · waited 34m" | `WAIT-003` | partial |
 | 47 | 7:48 PM · Kitchen pace · Planned POS workflow (mains ticket time from Toast, with Square and Clover also planned) | `POS-001`, `POS-002`, `POS-003`, `POS-007` | missing |
 | 48 | 7:48 PM · Kitchen pace · Review live wait in the host queue, with a planned example of one-step agent actions | `AGENT-003`, `AGENT-004` | partial |
@@ -637,8 +637,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 52 | 40 | 133 |
-| All | 56 | 52 | 40 | 148 |
+| Target and push further | 41 | 53 | 39 | 133 |
+| All | 56 | 53 | 39 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -690,7 +690,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `FLOOR-013` | Service notes and kitchen notes | target | done | `src/placemat/service-notes.ts`; `src/placemat/service-notes-archive.mjs`; `src/placemat/kitchen-view.ts`; `public/placemat-service-notes.js`; `tests/api/service-notes.test.mjs`; `tests/service-notes-ui.mjs` |  |
 | `WAIT-002` | Remote and walk-up joining | target | done | `src/placemat/wait-join.ts`; `src/placemat/queue-views.ts`; `src/placemat/queue-qr.ts`; `public/placemat-queue-join.js`; `tests/api/wait-join.test.mjs`; `tests/queue-ui.mjs` |  |
 | `WAIT-003` | Quoted waits and queue updates | target | partial | `tests/api/queue.test.mjs` — “Quoted waits: explicit guest sharing, revised scoped estimate and fitting bypass retain six-top priority” proves guest-visible revisions, private staff basis exclusion, request versus walk-in labels, fit reasons and retained six-top priority after a later fitting two-top seats; the existing “WAIT-006: staff queue history, quotes, priority, seating and shift-close dispositions leave owned follow-up and no ghost offers” retains quote history. `tests/operations-ui-journey.mjs` — operationsBrowserJourney, called by `tests/queue-ui.mjs`, proves guest status revisions and staff order reasons at 1440 and 390. | Delivered revisions remain a Gap requiring registered SMS delivery under MSG-002 and MSG-007. Table-ready conversations and reserved offer windows belong to WAIT-004. Only explicitly shared quotes and bases appear on private guest links; old staff-only quotes remain private. All estimates remain forecasts. The real allocation engine checks fit at the next service slot. Within fitting and non-fitting groups, order follows explicit priority, quoted upper-bound deadline, then joining time. Bypassed parties retain their priority and promise, with the reason visible to staff. |
-| `WAIT-004` | Table-ready conversations and offer expiry | target | missing |  | No implementation of this journey exists. |
+| `WAIT-004` | Table-ready conversations and offer expiry | target | partial | `tests/api/queue-offers.test.mjs` proves the fixed-clock same-table handoff and concurrent replies and seating, historical late replies, a full turn from check-in and restore without a live hold. `tests/queue-ui.mjs` proves staff posting, floor hold visibility, the guest deadline, messaging and acceptance, and staff seating at 1440 and 390. | Staff post the initial offer on the private queue page. A floor or queue request advances an expired offer to the next fitting party. Private-page replies and messages reach queue history. Registered table-ready SMS, inbound SMS replies and provider delivery evidence remain gaps under MSG-002 and MSG-007. |
 | `WAIT-005` | Future cancellation notifications | target | missing |  | No implementation of this journey exists. |
 | `WAIT-006` | Waitlist accountability | target | done | `src/placemat/queue.ts`; `src/placemat/commands.ts`; `src/placemat/people.ts`; `public/placemat-queue.js`; `tests/api/queue.test.mjs` |  |
 | `MSG-002` | Twilio SMS and WhatsApp connection | target | missing |  | No implementation of this journey exists. |

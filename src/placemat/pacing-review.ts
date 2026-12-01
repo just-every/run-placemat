@@ -3,6 +3,7 @@ import {serviceBy,bookingFit,instant} from './availability'
 import {checkBookingRules,ruleFor} from './booking-rules'
 import {searchTables} from './reservation-search'
 import {queueCanSeat} from './queue'
+import {queueOfferFit,queueOfferForSeating} from './queue-offers'
 import {pacingViolations,type LimitViolation} from './pacing'
 
 export const mayPace=(s:State,a:Actor)=>!a.agent&&(['owner','admin'].includes(a.role)||a.role==='lead'&&s.leadIds?.includes(a.id)||a.role==='host'&&s.hostIds?.includes(a.id)&&s.pacingHostIds?.includes(a.id))
@@ -33,9 +34,16 @@ export function seatingPreview(s:State,actor:Actor,command:string,p:any,now:stri
  if(!['booking.walkin','waitlist.seat'].includes(command))fail(400,'Choose walk-in or waitlist seating for review.')
  if(!mayPace(s,actor))fail(403,'A manager or host with the pacing grant must seat this party.')
  const waiting=command==='waitlist.seat'?(s.waitlist.find(w=>w.id===p.waitlistId)??fail(404,'Waitlist entry not found.')):null
+ const offer=waiting?queueOfferForSeating(waiting,p.offerId,now):undefined
  if(waiting)queueCanSeat(waiting)
  const service=serviceBy(s,waiting?.serviceId??p.serviceId)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
+ if(offer){
+  const available={...s,holds:s.holds?.filter(hold=>hold.id!==offer.id)}
+  const {state:filtered,requiredArea,requiredAccessTags}=searchTables(available,offer.requiredArea,offer.requiredAccessTags)
+  const fit=queueOfferFit(filtered,service,offer.partySize,bookingFit(filtered,service,offer.partySize,offer.startAt,'waitlist',offer.tableIds),now,now)
+  return {service,waiting,partySize:offer.partySize,requiredArea,requiredAccessTags,ruleOverride:undefined,fit,violations:[],offer,available}
+ }
  const {state:filtered,requiredArea,requiredAccessTags}=searchTables(s,p.area??p.requiredArea,waiting?.requiredAccessTags??p.requiredAccessTags)
  const partySize=waiting?.partySize??Number(p.partySize),startAt=instant(p.startAt,'Start')
  if(!Number.isInteger(partySize)||partySize<1||partySize>500)fail(400,'Party size must be 1–500.')
@@ -44,7 +52,7 @@ export function seatingPreview(s:State,actor:Actor,command:string,p:any,now:stri
  const candidate={...fit,partySize,tableIds:fit.tables.map(t=>t.id),status:'seated' as const}
  const violations=pacingViolations(s,service,candidate,now)
  if(ruleFor(service,channel).blockedStarts.includes(startAt))violations.push({kind:'blocked-start',label:'Blocked arrival timeslot',limit:0,current:0,projected:1,excess:1})
- return {service,waiting,partySize,requiredArea,requiredAccessTags,ruleOverride,fit,violations}
+ return {service,waiting,partySize,requiredArea,requiredAccessTags,ruleOverride,fit,violations,offer,available:s}
 }
 const encoder=new TextEncoder()
 function signedInput(actor:Actor,command:string,p:any,version:number,expiry:number){

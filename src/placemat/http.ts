@@ -55,7 +55,7 @@ import {pacingReport} from './pacing'
 import {seatingPreview,issuePacingReview} from './pacing-review'
 import {queuePage} from './queue-views'
 import {queueQr} from './queue-qr'
-import {publicJoin,publicQueue,publicQueueUpdate,publicQueueRotate} from './wait-join'
+import {publicJoin,publicQueue,publicQueueUpdate,publicQueueRotate,publicQueueReply} from './wait-join'
 import {sectionsDashboard} from './staffing'
 import {groupInvite,groupAccept,groupJoin,groupLeave,groupGrant,groupDisconnect,groupToken,groupStatus,isGroupAdmin} from './group'
 import {groupGuestBatch,groupGuestRead,groupGuestRedeem,groupGuestCheck,groupGuestDirectory} from './group-guestbook'
@@ -180,6 +180,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    originCheck(request,env);const p=await jsonBody(request)
    if(path==='/api/public/queue/join')return json(await publicJoin(env.DB,p),201)
    if(path==='/api/public/queue/status')return json(await publicQueue(env.DB,p.token))
+   if(path==='/api/public/queue/reply')return json(await publicQueueReply(env.DB,p))
    if(path==='/api/public/queue/update')return json(await publicQueueUpdate(env.DB,p))
    if(path==='/api/public/queue/rotate')return json(await publicQueueRotate(env.DB,p))
    return json({error:'Not found'},404)

@@ -2,7 +2,7 @@ import { fail,id,number,text,Problem,type Actor,type Service,type State } from '
 import { instant,serviceBy } from './availability'
 import { checkBookingRules } from './booking-rules'
 import { guestFor,guestInsert,guestGuard } from './guests'
-import { initializeQueue,executeQueue,type QueueEntry } from './queue'
+import { initializeQueue,executeQueue,replyToQueueOffer,type QueueEntry } from './queue'
 import { hash,load,save } from './store'
 
 export type IntakePreferences = {
@@ -53,7 +53,8 @@ function publicRules(s:State,service:Service,preferences:IntakePreferences,now:s
 }
 function view(row:ManagedQueueEntry) {
  const quote=row.quote?.guestVisible?{minMinutes:row.quote.minMinutes,maxMinutes:row.quote.maxMinutes,at:row.quote.at,basis:row.quote.basis}:null
- return {entry:{quote,entryKind:row.entryKind??(row.preferredAt?'reservation-request':'walk-in'),id:row.id,serviceId:row.serviceId,partySize:row.partySize,status:status(row),preferredAt:row.preferredAt??null,preferredArea:row.preferredArea??null,requiredAccessTags:row.requiredAccessTags??[],contactConsent:row.contactConsent??false}}
+ const offer=row.offer&&['offered','accepted','expired'].includes(row.status)?{id:row.offer.id,expiresAt:row.offer.expiresAt}:null
+ return {entry:{quote,offer,entryKind:row.entryKind??(row.preferredAt?'reservation-request':'walk-in'),id:row.id,serviceId:row.serviceId,partySize:row.partySize,status:status(row),preferredAt:row.preferredAt??null,preferredArea:row.preferredArea??null,requiredAccessTags:row.requiredAccessTags??[],contactConsent:row.contactConsent??false}}
 }
 function append(row:ManagedQueueEntry,actor:Actor,now:string,action:string,reason:string,details?:unknown):void {
  const current=status(row)
@@ -103,6 +104,24 @@ export async function publicQueue(db:D1Database,token:unknown) {
  return view(await byToken(s,token))
 }
 
+export async function publicQueueReply(db:D1Database,p:any) {
+ for(let attempt=0;;attempt++){
+  const {state:s,version}=await load(db),row=await byToken(s,p.token),now=new Date().toISOString()
+  const {changed,late}=replyToQueueOffer(row,guestActor,now,p.offerId,p.reply,p.message)
+  if(changed){
+   const {expiresAt}=row.offer!
+   const checkCommit=late||p.reply==='message'?undefined:()=>{
+    if(expiresAt<=new Date().toISOString())fail(409,'This table offer expired. Ask the host about another table.')
+   }
+   audit(s,row,now,'waitlist.public-offer-reply')
+   try{await save(db,s,version,[],checkCommit)}
+   catch(error){if(attempt>=3||!(error instanceof Problem)||error.status!==409)throw error;continue}
+  }
+  if(late)fail(409,'This table offer expired. The host can see your reply. Ask them about another table.')
+  return view(row)
+ }
+}
+
 export async function publicQueueUpdate(db:D1Database,p:any) {
  const {state:s,version}=await load(db),row=await byToken(s,p.token),now=new Date().toISOString()
  mutable(row)
@@ -111,6 +130,7 @@ export async function publicQueueUpdate(db:D1Database,p:any) {
   audit(s,row,now,'waitlist.public-leave')
  } else {
   if(p.action!==undefined&&p.action!=='update')fail(400,'Choose update or leave.')
+  if(row.offer)fail(409,'Contact the host to change your party while a table is held.')
   const service=openService(s,row.serviceId,now),preferences=normalizeIntake(s,p,row)
   publicRules(s,service,preferences,now)
   Object.assign(row,preferences)
@@ -145,6 +165,7 @@ export function executeIntake(s:State,actor:Actor,p:any,command:string,now:strin
  if(command!=='waitlist.party')fail(400,'Unknown intake command.')
  const row=(s.waitlist.find(entry=>entry.id===p.waitlistId)??fail(404,'Waitlist entry not found.')) as ManagedQueueEntry
  mutable(row!)
+ if(row.offer)fail(409,'Resolve this table offer before changing the party.')
  const service=serviceBy(s,row!.serviceId)
  if(service.closedAt)fail(409,'This service is closed. Complete any assigned follow-up instead.')
  const preferences=normalizeIntake(s,p,row)
