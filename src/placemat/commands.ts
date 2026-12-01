@@ -235,15 +235,18 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
   const check=recordCheck(s,actor,command,p,now)
   const guestIds=[...new Set([check.booking.guestId,check.result.guestId].filter(value=>value!==null))]
   const activeGuest="EXISTS(SELECT 1 FROM pm_guests WHERE id=? AND COALESCE(json_extract(data,'$.erased'),0)=0 AND json_extract(data,'$.mergedInto') IS NULL)"
-  before.push(db.prepare(`INSERT INTO pm_assertions(ok) SELECT CASE WHEN
+  const current=`
    EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin'))
    AND EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)
-   AND ${guestIds.map(()=>activeGuest).join(' AND ')} THEN 1 ELSE 0 END`).bind(actor.id,version,...guestIds))
+   AND ${guestIds.map(()=>activeGuest).join(' AND ')}`
+  const bindings=[actor.id,version,...guestIds]
   if(!check.changed){
    // An exact replay leaves both the spend and the audit history unchanged.
-   await db.batch([...before,db.prepare('DELETE FROM pm_assertions')])
+   const fence=await db.prepare(`SELECT ${current} AS ok`).bind(...bindings).first<{ok:number}>()
+   if(fence?.ok!==1)fail(409,'The floor or authority changed. Refresh and review before saving.')
    return check.result
   }
+  before.push(db.prepare(`INSERT INTO pm_assertions(ok) SELECT ${current}`).bind(...bindings))
   result=check.result
   break
  }

@@ -6,7 +6,7 @@ function renderSplit(split,visit,{esc,form,field,select,guest,open}) {
   const itemName = id => items.find(item => item.id === id)?.name || '';
   const hidden = (key,value) => `<input type="hidden" name="${key}" value="${esc(value??'')}">`;
   const splitField = hidden('splitId',split.id);
-  const amount = label => field(label,'amount','number','','required min="0.01" max="1000000" step="0.01" inputmode="decimal"');
+  const amount = (label,maxCents=100_000_000) => field(label,'amount','number','',`required min="0.01" max="${(maxCents/100).toFixed(2)}" step="0.01" inputmode="decimal"`);
   const rows = split.entries.map(entry => {
     const label = entry.kind === 'refund' ? `Refund · ${itemName(entry.itemId)} · ${entry.id}`
       : [entry.kind === 'item' ? entry.category : entry.kind === 'tip' ? 'Tip' : 'Discount',entry.name].filter(Boolean).join(' · ');
@@ -15,14 +15,16 @@ function renderSplit(split,visit,{esc,form,field,select,guest,open}) {
   }).join('');
   const matchChoices = [['','Unmatched'],[visit.bookingGuestId,guest(visit.bookingGuestId)?.name || 'Reservation guest']];
   if (split.guestId && split.guestId !== visit.bookingGuestId) matchChoices.push([split.guestId,'Keep current payer']);
+  const receiptBalance = split.subtotalCents - split.discountCents - split.refundCents;
   const refundItems = items.map(item => {
     const refunded = split.entries.filter(entry => entry.kind === 'refund' && entry.itemId === item.id)
       .reduce((sum,entry) => sum + entry.amountCents,0);
-    return {item,remaining:item.amountCents-refunded};
+    return {item,remaining:Math.min(item.amountCents-refunded,receiptBalance)};
   }).filter(({remaining}) => remaining > 0);
   const refund = refundItems.length ? form('check.entry',splitField+hidden('kind','refund')+
     select('Refunded item','itemId',[['','Choose an item'],...refundItems.map(({item,remaining}) => [item.id,`${item.name} · ${checkMoney(remaining)} remaining`])])+
-    field('Refund reference','entryId','text','','required maxlength="120"')+amount('Refund amount (USD)'),'Record item refund') : '';
+    field('Refund reference','entryId','text','','required maxlength="120"')+
+    amount('Refund amount (USD)',Math.max(...refundItems.map(({remaining}) => remaining))),'Record item refund') : '';
   return `<details class="card" data-check-detail="${esc(split.id)}"${open.has(split.id)?' open':''}>
     <summary>${esc(split.checkReference)} · Split ${esc(split.splitReference)} · ${split.guestId?'Matched payer':'Unmatched'}${rows?' · '+checkMoney(split.netCents):''}</summary>
     ${rows?`<ul>${rows}</ul><p>Items ${checkMoney(split.subtotalCents)} · Discounts ${checkMoney(split.discountCents)} · Tips ${checkMoney(split.tipCents)} · Refunds ${checkMoney(split.refundCents)}</p>`:'<p>Add the first item from this split.</p>'}
@@ -42,7 +44,7 @@ export function renderCheckHistory(history,helpers) {
   return `<p>Lifetime net spend <strong>${checkMoney(history.lifetimeNetCents)}</strong>${history.averageVisitNetCents===null?'':` · Average per recorded visit <strong>${checkMoney(history.averageVisitNetCents)}</strong>`}</p>`+
     history.visits.map(visit => {
       const reserveGuest = visit.bookingGuestId === profileId;
-      const create = reserveGuest ? `<details><summary>Add a check split</summary><p class="help">Enter a unique receipt reference from your POS. Use the same reference for each split of that receipt.</p>
+      const create = reserveGuest ? `<details><summary>Add a check split</summary><p class="help">Enter a unique receipt reference from your POS. If receipt numbers repeat, include the date or register. Use the same reference for all splits on that receipt.</p>
         ${form('check.split',`<input type="hidden" name="bookingId" value="${esc(visit.bookingId)}">`+
           field('Receipt reference','checkReference','text','','required maxlength="120"')+
           field('Split reference','splitReference','text','','required maxlength="120"')+

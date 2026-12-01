@@ -38,9 +38,12 @@ test('GUEST-005: an item refund reduces the payer’s visit spend once and an un
   const submit=()=>h.request('/api/commands',{method:'POST',body:{command:'check.entry',payload:refund}})
   const statuses=(await Promise.all([submit(),submit()])).map(response=>response.status)
   assert.ok(statuses.includes(200)&&statuses.every(status=>[200,409].includes(status)),statuses.join(', '))
+  const {version}=await h.api('/api/state')
   await h.command('check.entry',refund)
+  assert.equal((await h.api('/api/state')).version,version)
   await h.command('check.entry',{...refund,amountCents:1201},{status:409})
   await line(h,payer.id,'REF-912','refund',2801,{itemId:'halibut'},{status:409})
+  await line(h,payer.id,'too-much','discount',3801,{name:'Exceeds the remaining receipt balance'},{status:409})
   await line(h,unmatched.id,'REF-911','refund',1200,{itemId:'steak'},{status:409})
   await line(h,unmatched.id,'REF-913','refund',1200,{itemId:'halibut'},{status:409})
   await h.command('booking.status',{bookingId:booking.id,status:'completed'})
@@ -62,6 +65,12 @@ test('GUEST-005: an item refund reduces the payer’s visit spend once and an un
   await h.api(path,undefined,{as:member,status:403})
   await h.api(path,undefined,{as:'',status:401})
   await h.command('check.entry',refund,{as:member,status:403})
+  await h.command('check.entry',refund,{headers:{origin:'https://other-venue.example.test'},status:403})
+  const key=(await h.api('/api/agent-keys',{name:'Receipt isolation test'})).result
+  const agent={as:'',headers:{authorization:'Bearer '+key.key}}
+  await h.api(path,undefined,{...agent,status:403})
+  await h.command('check.entry',refund,{...agent,status:403})
+  assert.ok(!JSON.stringify(await h.api('/api/audit',undefined,agent)).includes('REF-911'))
   const shared=await h.api('/api/state',undefined,{as:member})
   assert.equal(shared.state.checkSplits,undefined)
   assert.ok(!JSON.stringify(shared).includes('REF-911'))
@@ -69,13 +78,17 @@ test('GUEST-005: an item refund reduces the payer’s visit spend once and an un
   const access=await h.api('/api/privacy/access',{guestId:booking.guestId})
   assert.deepEqual(access.checkVisits[0].splits.map(split=>split.id),[payer.id])
   assert.ok(!JSON.stringify(access).includes('Steak'))
+  await h.command('check.match',{splitId:payer.id,expectedGuestId:booking.guestId,guestId:null})
+  assert.equal((await h.api(path)).lifetimeNetCents,null)
+  await h.command('check.match',{splitId:payer.id,expectedGuestId:booking.guestId,guestId:booking.guestId},{status:409})
+  await h.command('check.match',{splitId:payer.id,expectedGuestId:null,guestId:booking.guestId})
   await h.restart()
   assert.deepEqual(await h.api(path),history)
  }finally{await h.close()}
 })
 
 test('GUEST-005: check history follows reviewed merges, stays with later edits, and exports and erases safely',async()=>{
- const h=await installation(),restored=await installation()
+ const h=await installation(),restored=await installation({origin:'https://other-venue.example.test'})
  try{
   const {a,b,booking}=await guestReviewFixture(h)
   const aPath=historyPath(a.id),bPath=historyPath(b.id)
@@ -106,11 +119,17 @@ test('GUEST-005: check history follows reviewed merges, stays with later edits, 
   assert.equal((await h.api(aPath)).lifetimeNetCents,2500)
   assert.equal((await h.api(bPath)).lifetimeNetCents,null)
 
-  assert.deepEqual(csvRecords(await (await h.request('/api/business-export/check-splits.csv')).text()).map(row=>row.guestId),[a.id,a.id])
+  const splitsPath='/api/business-export/check-splits.csv'
+  const splitCsv=async venue=>csvRecords(await (await venue.request(splitsPath)).text())
+  const rows=await splitCsv(h)
+  assert.deepEqual(rows.map(row=>row.guestId),[a.id,a.id])
   const journalPath='/api/guests/merges?guestId='+b.id
   assert.ok((await h.api(journalPath)).merges[0].snapshots.records.some(row=>row.kind==='checkSplits'))
   const archive=await h.api('/api/backup')
   await restored.api(aPath,undefined,{status:404})
+  await restored.api(aPath,undefined,{as:h.cookie,status:401})
+  await line(restored,edit.id,'foreign-line','item',500,{name:'Foreign check'},{status:404})
+  assert.deepEqual(await splitCsv(restored),[])
   const invalid=structuredClone(archive)
   const stateRow=invalid.filter(part=>part.kind==='part').flatMap(part=>part.items).find(item=>item.table==='pm_state').row
   const state=JSON.parse(stateRow.data)
@@ -125,7 +144,9 @@ test('GUEST-005: check history follows reviewed merges, stays with later edits, 
   invalid.at(-1).contentHash=content.digest()
   invalid.at(-1).archiveHash=integrity.digest()
   await restored.api('/api/restore',{archive:invalid,confirm:'RESTORE'},{status:400})
+  assert.deepEqual(await splitCsv(restored),[])
   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual(await splitCsv(restored),rows)
   assert.deepEqual(await restored.api(aPath),await h.api(aPath))
   assert.deepEqual(await restored.api(journalPath),await h.api(journalPath))
 

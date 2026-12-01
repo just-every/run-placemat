@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2899f3f8fcaa033bd779742a9fd7875450b4c450a6607f5ca8b33921866b4a60",
+      "sha256": "fc30027730a8aa4f62fe3d01fcf479b646dc975de962f51085d3b5cc541a8d2b",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cbda0225c00db3317a9994b02578076f0633059107cbae2b80e0e353fc81d1f0",
+      "sha256": "9e59349bf754f9a6cf3bde47e5b3d14a762bf48c3cbdc7e76549eb34c2c9644d",
       "executable": false
     },
     "deploy-demo.json": {
@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "6cc65b508be51abc9eff56edb0e64f0c0f227c142f7e984e22f570fed23ad1af",
+      "sha256": "b4d4b4313556a5b4b8541cb108ae4b80e538f51ef203110287417fbe4c52b1fb",
       "executable": false
     },
     "docs/deploy.md": {
@@ -742,7 +742,7 @@
       "executable": false
     },
     "public/placemat-check-history.js": {
-      "sha256": "5f030965d9525b28d23b3b3944d7d8d6fef051eb142dd9226d43087864721866",
+      "sha256": "27365ec3d67d5e3396e08d8d2092aae1f5e5a800b8c91b689da13e2c5bed4338",
       "executable": false
     },
     "public/placemat-checkout.js": {
@@ -4466,7 +4466,7 @@
       "executable": false
     },
     "src/placemat/commands.ts": {
-      "sha256": "77a88c7845619eff1ea32ffde62d6b07c30429674f4eceabddaf5fb34b5af129",
+      "sha256": "7844e39ed9f389ba2640084298b7e0a42bc8f2ab83a5b7a6fa262ca62e15b34c",
       "executable": false
     },
     "src/placemat/costs-archive.mjs": {
@@ -5118,7 +5118,7 @@
       "executable": false
     },
     "src/site/landing/close.ts": {
-      "sha256": "55331ca5b7c97e0950e4d573a38bd6c3197fdf518879f876fee6c6844d37f332",
+      "sha256": "5af062b18669beef3bbff6e10988dc19c480b4dce5d2110ff9a3d30e27b4982d",
       "executable": false
     },
     "src/site/landing/closing.ts": {
@@ -5290,7 +5290,7 @@
       "executable": false
     },
     "tests/api/check-matches.test.mjs": {
-      "sha256": "3be10bea352c7b215a278258206195d62cb888d23c4db364ddc7a2f0fe6cca44",
+      "sha256": "1defd9fb68d6c989594f77e9818bda4f993b870c4bc589a5e4827c8fe461c77b",
       "executable": false
     },
     "tests/api/checkout-payment-journeys.mjs": {
@@ -5598,7 +5598,7 @@
       "executable": false
     },
     "tests/check-history-ui.mjs": {
-      "sha256": "e88b2506597cb583887d7a6211308f382ba2a909a2f164277b85d4054189040d",
+      "sha256": "87e11ca302b5cbbc44a346ffc8b5982a7be93710ccc658abcfb6930a381508cb",
       "executable": false
     },
     "tests/checkout-ui.mjs": {
@@ -5746,7 +5746,7 @@
       "executable": false
     },
     "tests/site.mjs": {
-      "sha256": "1bbb8834c1a44d0e0120fd639a187826718f22b5b9353898d31b94c9b26bd3e6",
+      "sha256": "59aaf4036779fd5f798e1419797e8542c36494cc7470055247976aea0f4ff6be",
       "executable": false
     },
     "tests/staffing-ui.mjs": {
