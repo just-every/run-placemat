@@ -50,7 +50,7 @@ export function prepareAmendment(s:State,p:any,now:string){
  const next={...service,endAt:normalized.endAt,coverLimit:normalized.coverLimit,version:service.version+1}
  if(next.endAt===service.endAt&&next.coverLimit===service.coverLimit)fail(400,'Choose a changed service end or cover limit.')
  const commitments=s.bookings.filter(b=>b.serviceId===service.id&&['booked','seated'].includes(b.status))
- if(s.holds?.some(h=>h.serviceId===service.id))fail(409,'Wait for active checkout holds to complete or expire before amending this service.')
+ if(s.holds?.some(h=>h.serviceId===service.id))fail(409,'Wait for active table holds to be used, released or expire before amending this service.')
  if(commitments.some(b=>(b.cleanupEndAt??b.endAt)>next.endAt))fail(409,'The amended end would exclude an existing commitment. Keep its full turn and cleanup.')
  if(s.bookings.filter(b=>b.serviceId===service.id&&['booked','seated','completed'].includes(b.status)).reduce((total,b)=>total+b.partySize,0)>next.coverLimit)fail(409,'The cover limit cannot exclude existing active bookings.')
  if(next.endAt>service.endAt&&s.services.some(v=>v.id!==service.id&&v.status==='published'&&!v.closedAt&&v.startAt<next.endAt&&v.endAt>service.endAt))fail(409,'The extended hours overlap another published service. Review that service separately.')

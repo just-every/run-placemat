@@ -858,7 +858,7 @@
       "executable": false
     },
     "public/placemat-pacing.js": {
-      "sha256": "2f3172863a13810a637f594e78ded08eab38fe8a6411a6d918e1828d69b1987c",
+      "sha256": "500df24d90580c7145de34b926aa1032971c0173a0fe9c50a40fb77253327f8e",
       "executable": false
     },
     "public/placemat-payment-operations.css": {
@@ -902,7 +902,7 @@
       "executable": false
     },
     "public/placemat-queue-guest-views.js": {
-      "sha256": "fdc4d83596be2f22a6fc6727e7fbb24385c16b836b50cfecf1018d084811a591",
+      "sha256": "1302b3798693b18ed775c714f964ed580f2e845a042cb9c3eb0e7f84998dcff8",
       "executable": false
     },
     "public/placemat-queue-join.js": {
@@ -914,7 +914,7 @@
       "executable": false
     },
     "public/placemat-queue.js": {
-      "sha256": "8b0ab76acba1b2dff384824369c5da96ec5b4f12d6907146bbc35e2b5081ec8b",
+      "sha256": "7ee27d6f3d0e63066e163e4f9c11386b5deb15a4acc7fba43d407b7dd8ad049c",
       "executable": false
     },
     "public/placemat-relocation.js": {
@@ -4586,7 +4586,7 @@
       "executable": false
     },
     "src/placemat/floor-plan.ts": {
-      "sha256": "67957674c58f0a368c21b2941587562901677b17d272dbecdfd98b8b53c155ba",
+      "sha256": "bf6768fa954b4f945121dfd253ea503d3f2a46e26870a71bf1662f95efa639c6",
       "executable": false
     },
     "src/placemat/group-access.ts": {
@@ -4754,7 +4754,7 @@
       "executable": false
     },
     "src/placemat/pacing.ts": {
-      "sha256": "44e9bc7e66bb66ec67761ad76ceb60cdaaf4c1b48cc61b7cd8df62b27c12b509",
+      "sha256": "e15bb66dd2363e2ca90d5854e13f346dad590f98086635a197124adbebdd4f68",
       "executable": false
     },
     "src/placemat/payment-accounting-provider.ts": {
@@ -4962,7 +4962,7 @@
       "executable": false
     },
     "src/placemat/service-changes.ts": {
-      "sha256": "9402b7cffd966af3576bd81e7c73f506da6caaddd370928056e74c43f558feb3",
+      "sha256": "e056a2faff72e678363ab649e6925c8345b4548a6daeb754b3c4c5abc6188d1d",
       "executable": false
     },
     "src/placemat/service-close-report.ts": {
@@ -5018,7 +5018,7 @@
       "executable": false
     },
     "src/placemat/staffing-capacity.ts": {
-      "sha256": "9773b2a9e7faa0cef0059ec124543a2165a42ecd2a7de5d36fbb77f6c1bac22f",
+      "sha256": "29e68651239ad515c6300f4a1d9cb9c21d74557b4c71ca8886be896c0ced8750",
       "executable": false
     },
     "src/placemat/staffing.ts": {
@@ -5466,7 +5466,7 @@
       "executable": false
     },
     "tests/api/queue-offers.test.mjs": {
-      "sha256": "69133034a356e85427b1da757b1c79ae315f56f394d92a05ada60335ceb9fb13",
+      "sha256": "090bdfc9e3c3d2fd951f5cd16cb7b6fe1a139057fb40a8f7e181982999beb92b",
       "executable": false
     },
     "tests/api/queue.test.mjs": {
@@ -5686,7 +5686,7 @@
       "executable": false
     },
     "tests/queue-ui.mjs": {
-      "sha256": "f018f723ef7b583eb82e2072c57f6c35cfb13554eb1cf6a6b7e85055cd66ca2d",
+      "sha256": "141d9ecc0e550814cb52182460645b06bb0844a0027260e51f938d0dcc1a7da2",
       "executable": false
     },
     "tests/refund-notices-ui.mjs": {

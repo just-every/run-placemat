@@ -36,7 +36,6 @@ try{
    const preferredAt=`${local.year}-${local.month}-${local.day}T${local.hour}:${local.minute}`
    const plan=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:service.id},reason:'Public queue ready'});await h.command('proposal.approve',{proposalId:plan.id})
    const hostCookie=await h.signIn('queue-host@example.test'),host=(await h.api('/auth/operators')).find(p=>p.email==='queue-host@example.test');await h.command('team.host',{operatorId:host.id,enabled:true})
-   await h.command('team.pacing',{operatorId:host.id,enabled:true})
    await transport(ownerContext,h,h.cookie);await transport(guestContext,h);await transport(hostContext,h,hostCookie)
    const owner=await ownerContext.newPage(),guest=await guestContext.newPage(),hostPage=await hostContext.newPage(),errors=[]
    for(const page of [owner,guest,hostPage])page.on('pageerror',error=>errors.push(error.message))
@@ -67,6 +66,7 @@ try{
    assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);console.log(`WAIT-002 QR, guest management and host intake passed at ${width}`)
 
    now=Date.parse(service.startAt)
+   await h.command('team.pacing',{operatorId:host.id,enabled:true})
    for(const context of [guestContext,hostContext]){
     await context.setExtraHTTPHeaders({'x-placemat-test-clock':String(now)})
     await context.clock.setFixedTime(new Date(now))

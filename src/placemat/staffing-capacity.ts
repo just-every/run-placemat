@@ -65,7 +65,7 @@ export function assertStaffingEdit(s:State,service:Service,now:string,allowKitch
  const parties:DiningParty[]=[...bookings,...holds]
  for(const b of parties){
   const owner=servingFor(s,b.serviceId,b.tableIds)
-  if((b.serverId??null)!==(owner?.serverId??null)||(b.sectionId??null)!==(owner?.sectionId??null))fail(409,'Active parties or checkout holds use this section mapping. Move or finish the parties, or wait for the holds to expire, before changing its tables or server.')
+  if((b.serverId??null)!==(owner?.serverId??null)||(b.sectionId??null)!==(owner?.sectionId??null))fail(409,'Active parties or table holds use this section mapping. Move or finish the parties, or wait for the holds to expire, before changing its tables or server.')
  }
  checkStaffing(s,parties,now,new Set(bookings.map(b=>b.id)),allowKitchen)
 }

@@ -96,7 +96,7 @@ export function pacingReport(s:State,serviceId:string,now:string){
   intervals.push({startAt:new Date(start).toISOString(),endAt:new Date(window.end).toISOString(),covers:arrivalCovers,parties:arrivals.length,heldCovers,heldParties:held.length,limit:policy.arrivalCovers,partyLimit:policy.arrivalParties,full:arrivalCovers+heldCovers>=policy.arrivalCovers||arrivals.length+held.length>=policy.arrivalParties||Object.values(areas).some(area=>area.full),bookingIds:arrivals.map(b=>b.id),areas})
  }
  const overrideBookingIds=serviceBookings.filter(b=>Boolean((b as OverrideBooking).pacingOverride)).map(b=>b.id)
- return {generatedAt:now,policy,kitchenConcurrentCaps:service.staffing?.kitchenAreaCaps??{},totalCovers:covers(bookings),heldCovers:covers(holds),full:covers(bookings)+covers(holds)>=service.coverLimit,limit:service.coverLimit,intervals,overrideCount:overrideBookingIds.length,overrideBookingIds}
+ return {generatedAt:now,policy,kitchenConcurrentCaps:service.staffing?.kitchenAreaCaps??{},totalCovers:covers(bookings),heldCovers:covers(holds),waitlistHeldCovers:covers(holds.filter(hold=>hold.channel==='waitlist')),full:covers(bookings)+covers(holds)>=service.coverLimit,limit:service.coverLimit,intervals,overrideCount:overrideBookingIds.length,overrideBookingIds}
 }
 
 /** An existing authorized exception may move without increasing any exceeded limit. */
