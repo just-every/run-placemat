@@ -11,7 +11,7 @@ type ActualTimes={actualArrivalAt:string|null;actualSeatAt:string|null;actualDep
 type TimelineParams=URLSearchParams|Record<string,unknown>
 
 /** Corrections restore the observation's previous facts, including its timestamps. */
-function observedTimes(booking:Booking,history:ServiceEvent[]):ActualTimes {
+export function observedTimes(booking:Booking,history:ServiceEvent[]):ActualTimes {
  let times:ActualTimes={actualArrivalAt:null,actualSeatAt:null,actualDepartureAt:null,actualResetAt:null}
  if(booking.source==='walk-in'||booking.source==='waitlist')times={...times,actualArrivalAt:booking.createdAt,actualSeatAt:booking.createdAt}
  const snapshots=new Map<string,ActualTimes>()

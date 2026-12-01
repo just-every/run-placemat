@@ -75,11 +75,16 @@ test('CRM-006 expiry includes the named venue date and changes at venue midnight
   const payload={guestId,perk:'Complimentary starter',expiresOn}
   const valid=await h.command(issue,payload),expired=await h.command(issue,{...payload,perk:'Complimentary dessert'})
   now+=1000
-  await h.command('booking.status',{bookingId:booking.id,status:'seated'})
-  await h.command('booking.status',{bookingId:booking.id,status:'completed'})
+  const seating=await h.command('booking.stage',{bookingId:booking.id,stage:'seated'})
   now+=1000
   const afterSeating=await h.command(issue,{...payload,perk:'Complimentary coffee'})
   assert.ok(booking.startAt>afterSeating.issuedAt,'The scheduled start is still in the future')
+  assert.deepEqual((await history(h,guestId)).offers.find(o=>o.id===afterSeating.id).bookings,[])
+  await h.command(redeem,{guestId,offerId:afterSeating.id,bookingId:booking.id},{status:409})
+  now+=1000
+  const correction=await h.command('booking.stage',{bookingId:booking.id,correctsEventId:seating.event.id,reason:'Review the seating observation'})
+  await h.command('booking.stage',{bookingId:booking.id,correctsEventId:correction.event.id,reason:'Confirm the original seating time'})
+  await h.command('booking.status',{bookingId:booking.id,status:'completed'})
   assert.deepEqual((await history(h,guestId)).offers.find(o=>o.id===afterSeating.id).bookings,[])
   await h.command(redeem,{guestId,offerId:afterSeating.id,bookingId:booking.id},{status:409})
   now=midnight-1

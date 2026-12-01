@@ -4934,7 +4934,7 @@
       "executable": false
     },
     "src/placemat/return-offers.ts": {
-      "sha256": "f3e11aede2c4b11a5d8a011a79a81abc0adab5e36cf1570fa2769e1397e77531",
+      "sha256": "7063aa20d0878b6a8f713d4963aaac83e229120f53573d64dc3187c4249f4841",
       "executable": false
     },
     "src/placemat/reviews-archive.mjs": {
@@ -5050,7 +5050,7 @@
       "executable": false
     },
     "src/placemat/timeline.ts": {
-      "sha256": "dd040a4b167e208a6ee2e1a97a4bb02c24afa10f5cee046f92fe550d41c89843",
+      "sha256": "5b739f48222429601849f23a6aed19f8cf9a98bf09285515d69a1b4ae5ef5c07",
       "executable": false
     },
     "src/placemat/turn-fit.ts": {
@@ -5502,7 +5502,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "2eb71a3174e884057a11bf9deca70322b43b5743404d50ff54df85e227e296f6",
+      "sha256": "b6d6185ee56acf818c776d011cc348cdccc07fb0388aace7336e3648665dc0f4",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

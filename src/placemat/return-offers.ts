@@ -2,7 +2,9 @@ import {person} from './access'
 import type {AuditChange} from './audit'
 import {fail,id,text,type Actor,type Booking,type State} from './model'
 import {localServiceDate} from './service-notes'
+import type {ServiceEvent} from './service-status'
 import {load} from './store'
+import {observedTimes} from './timeline'
 
 type Offer = {
  id:string; guest_id:string; perk:string; expires_on:string; timezone:string; recovery_id:string|null
@@ -29,20 +31,21 @@ function status(offer:Offer,now:string){
 
 const attended=(status:Booking['status'])=>status==='seated'||status==='completed'
 
-/** The floor can seat a reservation early. Use the start of its current attendance. */
+/** Use the same corrected seating observations that the floor timeline shows. */
 function attendanceByBooking(state:State){
- const attendance=new Map<string,string>()
+ const history=new Map<string,ServiceEvent[]>()
  for(const event of state.serviceEvents??[]){
-  if(!attended(event.after.bookingStatus))attendance.delete(event.bookingId)
-  else if(!attendance.has(event.bookingId))attendance.set(event.bookingId,event.at)
+  const observations=history.get(event.bookingId)
+  if(observations)observations.push(event)
+  else history.set(event.bookingId,[event])
  }
- return attendance
+ return new Map(state.bookings.filter(b=>attended(b.status)).map(b=>[b.id,observedTimes(b,history.get(b.id)??[]).actualSeatAt]))
 }
 
-function eligible(offer:Offer,booking:Booking,attendance:Map<string,string>,recoveryBooking?:Booking){
+function eligible(offer:Offer,booking:Booking,attendance:Map<string,string|null>,recoveryBooking?:Booking){
  const arrivedAt=attendance.get(booking.id)
  return booking.guestId===offer.guest_id&&attended(booking.status)
-  &&arrivedAt!==undefined&&arrivedAt>offer.issued_at
+  &&Boolean(arrivedAt&&arrivedAt>offer.issued_at)
   &&booking.startAt>offer.issued_at&&(!recoveryBooking||booking.startAt>recoveryBooking.startAt)
   &&localServiceDate(booking.startAt,offer.timezone)<=offer.expires_on
 }
