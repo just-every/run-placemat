@@ -2,6 +2,9 @@ import {guestStateErasure} from '../guest-state-erasure'
 import { canonicalJson,eraseD1ImportTarget,upgradeD1ImportErasureIndex, type D1Database,type D1Sql } from './kit'
 import { contextWithAuthority,requireOwner } from './context'
 import { guestIdentityHashes, importedGuestId } from './identity'
+import { OPENTABLE, TABLEIN } from './formats'
+import { openTableColumns, openTableIdentity } from './opentable'
+import { parseCsv } from './csv'
 import { Problem,type Actor,type Guest } from '../model'
 
 /** An active merge represents one reviewed identity; erase all its aliases together.
@@ -47,16 +50,20 @@ async function eraseGuestGroup(db:D1Database,guestIds:string[],actor:Actor,extra
   ...native.map(row=>({sql:'UPDATE pm_guests SET version=version+1,data=? WHERE id=?',params:[canonicalJson(erased(row.id)),row.id]})),
   {sql:'DELETE FROM pm_import_guest_revisions WHERE guest_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(guestIds)]}]
  const selected=new Set(people.flatMap(guest=>[guest.id,guest.email,guest.phone].filter(Boolean)))
- const related={source:(record:any)=>{const payload=record.payload;return payload&&typeof payload==='object'&&!Array.isArray(payload)&&(selected.has(payload.id)||guestIdentityHashes(payload).some(hash=>hashes.includes(hash)))},original:(bytes:Uint8Array)=>{try{return parseOriginal(bytes,selected,hashes)}catch{return false}}}
+ const related={source:(record:any)=>{const payload=record.payload;return payload&&typeof payload==='object'&&!Array.isArray(payload)&&(selected.has(payload.id)||guestIdentityHashes(payload).some(hash=>hashes.includes(hash)))},original:(bytes:Uint8Array,artifact:{name:string})=>{try{return parseOriginal(bytes,artifact.name,selected,hashes)}catch{return false}}}
  for(let page=await upgradeD1ImportErasureIndex(context);!page.complete;page=await upgradeD1ImportErasureIndex(context));
  const result=await eraseD1ImportTarget('guest',guestIds[0],statements,context,related)
  return {erasedRecords:result.erasedRecords,identityHashes:hashes}
 }
 
-function parseOriginal(bytes:Uint8Array,selected:Set<string>,hashes:string[]){
- // Original artifacts are whole CSV exports. Withdraw the entire artifact when a row
- // contains this person, including exports whose source row was rejected.
- const rows=parseCsv(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
- return rows.some(row=>selected.has(importedGuestId(row[0]))||guestIdentityHashes({email:row[2],phone:row[3]}).some(hash=>hashes.includes(hash)))
+function parseOriginal(bytes:Uint8Array,artifact:string,selected:Set<string>,hashes:string[]){
+ // The kit withdraws the whole source CSV when a row matches the erased guest.
+ const [header,...rows]=parseCsv(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+ const matches=(id:string,email:string,phone:string)=>selected.has(id)||guestIdentityHashes({email,phone}).some(hash=>hashes.includes(hash))
+ if(artifact===TABLEIN.artifact)return rows.some(row=>matches(importedGuestId(row[0]),row[2],row[3]))
+ if(artifact===OPENTABLE.artifact){
+  const columns=openTableColumns(header)
+  return rows.some(row=>{const {id,email,phone}=openTableIdentity(row,columns);return matches(id,email,phone)})
+ }
+ return false
 }
-import { parseCsv } from './csv'

@@ -2,7 +2,7 @@ import { Problem } from '../model'
 
 export const CSV_LIMIT=64*1024
 export const ROW_LIMIT=100
-export const HEADER=['guest_id','name','email','phone','notes','visit_date','party_size','visit_status']
+export const TABLEIN_HEADER=['guest_id','name','email','phone','notes','visit_date','party_size','visit_status']
 
 /** Bounded RFC 4180 parser: quoted commas/newlines and doubled quotes are accepted. */
 export function parseCsv(csv:string):string[][] {
@@ -10,7 +10,7 @@ export function parseCsv(csv:string):string[][] {
  if(csv.includes('\0')) throw new Problem(400,'CSV contains a NUL character.')
  const text=csv.charCodeAt(0)===0xfeff?csv.slice(1):csv, rows:string[][]=[]
  let row:string[]=[],field='',quoted=false,closed=false
- const cell=()=>{row.push(field);field='';closed=false;if(row.length>HEADER.length)throw new Problem(400,'CSV has too many columns.')}
+ const cell=()=>{row.push(field);field='';closed=false;if(row.length>128)throw new Problem(400,'CSV has too many columns.')}
  const line=()=>{cell();if(row.some(value=>value!==''))rows.push(row);row=[];if(rows.length>ROW_LIMIT+1)throw new Problem(413,'CSV exceeds 100 data rows.')}
  for(let i=0;i<text.length;i++){
   const c=text[i]
@@ -22,6 +22,5 @@ export function parseCsv(csv:string):string[][] {
  }
  if(quoted)throw new Problem(400,'Unclosed CSV quote.')
  if(field||row.length||closed)line()
- if(!rows.length||rows[0].length!==HEADER.length||rows[0].some((v,i)=>v!==HEADER[i]))throw new Problem(400,'CSV header must be '+HEADER.join(',')+'.')
- return rows.slice(1)
+ return rows
 }
