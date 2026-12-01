@@ -26,6 +26,24 @@ function validateOptions(entry){
  }
 }
 
+function validateSeatingCancellations(s,entry){
+ if(entry.seatingCancellations===undefined)return
+ if(!Array.isArray(entry.seatingCancellations))invalid('Invalid experience seating cancellations')
+ const dates=new Set()
+ for(const row of entry.seatingCancellations){
+  const service=s.services.find(service=>service.id===row?.serviceId)
+  if(!record(row)||Object.keys(row).some(key=>!['serviceId','at','actor','followUps'].includes(key))||!service||dates.has(row.serviceId)||!instant(row.at)||row.at<entry.createdAt||!label(row.actor)||!Array.isArray(row.followUps))invalid('Invalid experience seating cancellation')
+  dates.add(row.serviceId)
+  const ids=new Set()
+  for(const task of row.followUps){
+   const booking=s.bookings.find(booking=>booking.id===task?.bookingId)
+   if(!record(task)||Object.keys(task).some(key=>!['bookingId','status','updatedAt','updatedBy'].includes(key))||!booking||ids.has(task.bookingId)||booking.status!=='cancelled'||booking.experience?.id!==entry.id||booking.serviceId!==row.serviceId||!['pending','contacted','failed-contact'].includes(task.status)||!instant(task.updatedAt)||task.updatedAt<row.at||!label(task.updatedBy))invalid('Invalid experience purchaser follow-up')
+   ids.add(task.bookingId)
+  }
+  if(s.bookings.some(booking=>booking.experience?.id===entry.id&&booking.serviceId===row.serviceId&&['booked','seated'].includes(booking.status)))invalid('Active reservation on a cancelled experience seating')
+ }
+}
+
 /** Catalog business records, including drafts and uploaded image bytes, restore together. */
 export function validateExperiences(s){
  if(s.experiences===undefined)return
@@ -36,13 +54,15 @@ export function validateExperiences(s){
   ids.add(entry.id)
   if(!['free','deposit','prepaid'].includes(entry.kind)||entry.currency!=='USD'||!integer(entry.amountCents,entry.kind==='free'?0:1,100000000)||entry.kind==='free'&&entry.amountCents!==0)invalid('Invalid experience pricing or publication')
   validateOptions(entry)
+  validateSeatingCancellations(s,entry)
   if(!instant(entry.createdAt)||!instant(entry.updatedAt)||entry.createdAt>entry.updatedAt||!label(entry.createdBy)||!label(entry.updatedBy))invalid('Invalid experience attribution')
   if(entry.status==='published'&&(!instant(entry.publishedAt)||!label(entry.publishedBy)||entry.publishedAt<entry.createdAt||entry.publishedAt>entry.updatedAt)||entry.status==='draft'&&(entry.publishedAt!==undefined||entry.publishedBy!==undefined))invalid('Invalid experience publication history')
   if(!distinct(entry.serviceIds,31)||!distinct(entry.areas,30)||!integer(entry.turnMinutes,15,360)||!integer(entry.cleanupMinutes,0,120)||!record(entry.lastSeatingAt)||Object.keys(entry.lastSeatingAt).length!==entry.serviceIds.length||Object.keys(entry.lastSeatingAt).some(id=>!entry.serviceIds.includes(id)))invalid('Invalid experience dates or turn policy')
   for(const area of entry.areas)if(!s.tables.some(table=>!table.inventoryId&&(table.area??'Dining room')===area))invalid('Broken experience seating area relationship')
   for(const serviceId of entry.serviceIds){
    const service=s.services.find(row=>row.id===serviceId),cutoff=entry.lastSeatingAt[serviceId]
-   if(!service||service.status!=='published'||!instant(cutoff)||cutoff<service.startAt||cutoff>service.endAt||service.turnPolicy?.lastSeatingAt&&cutoff>service.turnPolicy.lastSeatingAt||Date.parse(cutoff)+(entry.turnMinutes+entry.cleanupMinutes)*60000>Date.parse(service.endAt))invalid('Broken experience service relationship or turn fit')
+   if(!service||service.status!=='published'||!instant(cutoff))invalid('Broken experience service relationship or turn fit')
+   if(!entry.seatingCancellations?.some(row=>row.serviceId===serviceId)&&(cutoff<service.startAt||cutoff>service.endAt||service.turnPolicy?.lastSeatingAt&&cutoff>service.turnPolicy.lastSeatingAt||Date.parse(cutoff)+(entry.turnMinutes+entry.cleanupMinutes)*60000>Date.parse(service.endAt)))invalid('Broken experience service relationship or turn fit')
   }
   if(!Array.isArray(entry.ticketClasses)||!entry.ticketClasses.length||entry.ticketClasses.length>20)invalid('Invalid experience ticket classes')
   const classes=new Set(),names=new Set()

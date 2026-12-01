@@ -8,6 +8,7 @@ import {fail,id,Problem,type Guest} from './model'
 import {load,save,hash} from './store'
 import {erasureCheckpoint} from './backup'
 import {publicVenue} from './onboarding'
+import {bookingExperienceCancellation} from './experience-fit'
 
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'}
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -89,7 +90,7 @@ async function session(db:D1Database,p:any){
  const bookings=[]
  for(const link of links){
   const c=await bookingContact(db,link.booking_id)
-  if(c&&c.guest.id===link.guest_id&&email(c.contact.email)===a!.email)bookings.push({id:c.booking.id,startAt:c.booking.startAt,partySize:c.booking.partySize,status:c.booking.status,serviceId:c.booking.serviceId})
+  if(c&&c.guest.id===link.guest_id&&email(c.contact.email)===a!.email)bookings.push({id:c.booking.id,startAt:c.booking.startAt,partySize:c.booking.partySize,status:c.booking.status,serviceId:c.booking.serviceId,experienceCancellation:bookingExperienceCancellation(c.state,c.booking)})
  }
  // Restored links are records only: absent sessions cannot open them.
  if(!bookings.length)unavailable()

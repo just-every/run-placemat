@@ -2,7 +2,7 @@ import {saveMessageTemplate,approveReminders} from './message-templates'
 import {proposedPlan} from './proposal-preparation'
 import {normalizeExperienceCart} from './experience-cart'
 import {experienceContext} from './experience-fit'
-import {executeExperience} from './experiences'
+import {cancelExperienceSeating,executeExperience,followUpExperienceSeating,previewExperienceSeating} from './experiences'
 import {reviewRelocation,cancelAffected} from './service-relocation'
 import {executeLate} from './late-arrivals'
 import {executeNeeds} from './needs'
@@ -68,6 +68,9 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  switch(command){
  case 'message-template.save':{result=saveMessageTemplate(s,actor,p,now);break}
  case 'experience.save':case 'experience.publish':case 'experience.withdraw':{result=executeExperience(s,actor,command,p,now);break}
+ case 'experience.seating.preview':return previewExperienceSeating(db,s,actor,p,now,version)
+ case 'experience.seating.cancel':{result=await cancelExperienceSeating(db,s,actor,p,now,version,before);break}
+ case 'experience.seating.followup':{result=followUpExperienceSeating(s,actor,p,now);break}
  case 'booking.late':{result=executeLate(s,actor,p,now);break}
  case 'booking.needs':{result=executeNeeds(s,actor,p,now);break}
  case 'outage.sheet':{result=outageSheet(s,actor,p,version,now);break}
@@ -277,7 +280,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  for(const entry of s.audit)if(entry.at===now&&entry.actor===actor.id){entry.source=actor.companyAgent?'company-agent':actor.agent?'preparation-key':'person';if(actor.deviceId&&!priorAuditIds.has(entry.id))entry.deviceId=actor.deviceId}
  if(guestChange)s.audit.at(-1)!.changes=[guestChange]
  if(mergeChanges.length)s.audit.at(-1)!.changes=mergeChanges
- if(['message-template.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
+ if(['message-template.save','proposal.approve','proposal.decline','experience.seating.cancel','experience.seating.followup'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
  try{await save(db,s,version,before)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
