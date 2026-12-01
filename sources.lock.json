@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5e677657666957bae79d6d5f55831c60af2cbdec9cca4c1b07cc760ae3d65a80",
+      "sha256": "a7cd4ef9ec39294d5a33dd1595c788b19aed2297d335caf72de56ecc10237902",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "319ff830b81d353c695fa705d5bf292222d9893a28d2ccbea5b1406717fe18c8",
+      "sha256": "d3a5f0e9a244da2130021fdda778f8a5e4d4319b4b2d7751445b6431c1870906",
       "executable": false
     },
     "deploy-demo.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "133728ed989e2c01d65e2f21e1a2cc5be149a923be908e35c724b5ad83a573c0",
+      "sha256": "c41fe34954bcda9437a1247907b4598fa1362ba32e43275c14db7940392742a5",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -1938,7 +1938,7 @@
       "executable": false
     },
     "src/agent-door/reads.ts": {
-      "sha256": "951fb2101eca76c353ca6a7487053370e29de594828491455a98d7a449073c67",
+      "sha256": "d65de653f26ca9b19f72e317abe185459e53c36ba0cdff9b91255b082fd5053a",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -5398,7 +5398,7 @@
       "executable": false
     },
     "tests/api/inquiries.test.mjs": {
-      "sha256": "c5eeafca539602b13aa6b22bc797cc30ec9565c0193751c3df30339a3943ee91",
+      "sha256": "f46834d6479a1dfe7a9dc75bfb5510e091fb9d72e41c0e985bbff05f56efc96c",
       "executable": false
     },
     "tests/api/integration-schema.test.mjs": {

@@ -99,6 +99,18 @@ test('ROLE-009: the assigned host replies in the guest thread and managers own o
   assert.equal(audit.actor,hostId)
   assert.ok((await h.api('/api/audit?subject='+inquiryId,undefined,{as:host})).rows.some(row=>row.action==='inquiry.reply'))
   assert.deepEqual((await h.api('/api/audit?subject='+inquiryId,undefined,{as:otherHost})).rows,[])
+  const credential=(await h.api('/api/agent-keys',{name:'Inquiry privacy check'})).result
+  await h.api('/agents/api/policy',{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},rules:[{id:'all',class:'*',do:'autonomous'}]}},{method:'PUT'})
+  const agentRead=async(name,args)=>{
+   const body={jsonrpc:'2.0',id:name,method:'tools/call',params:{name,arguments:args}}
+   const response=await h.api('/mcp',body,{as:'',headers:{authorization:'Bearer '+credential.key,'mcp-protocol-version':'2025-11-25'}})
+   assert.equal(response.result.isError,false)
+   return response.result.structuredContent.data
+  }
+  const snapshot=await agentRead('placemat.workspace.snapshot',{})
+  assert.ok(snapshot.audit.some(row=>row.action==='table.save'),'Ordinary operational audit remains available')
+  assert.ok(!JSON.stringify(snapshot).includes(reply.message))
+  assert.deepEqual((await agentRead('placemat.audit.inspect',{subject:inquiryId})).rows,[])
   await h.command('inquiry.assign',{...assign,ownerId:otherHostId},{as:manager})
   await h.command('inquiry.reply',reply,{as:host,status:403})
   assert.deepEqual((await h.api('/api/state',undefined,{as:host})).state.inquiries,[])

@@ -12,13 +12,14 @@ import { adviseAllocations } from '../placemat/allocation-advisor'
 import { adviseInventory } from '../placemat/inventory-advisor'
 import { adviseShiftAdjustments } from '../placemat/shift-advisor'
 import { auditRows } from '../placemat/audit'
+import { staffInquiryState } from '../placemat/inquiries'
 import { nativeActor, nativeCall, publicRecords, object, output, string } from './native'
 
 type Args = Record<string, unknown>
 const params = (args: Args) => new URLSearchParams(Object.entries(args).filter(([, value]) => value !== undefined).flatMap(([key, value]) => (Array.isArray(value) ? value : [value]).map(item => [key, String(item)])))
 export async function snapshot(ctx: ToolContext) {
   const actor = await nativeActor(ctx), { state, version } = await load(ctx.db)
-  const visible = projectAuthority(filterMergeAudit(filterNotes(state, actor), actor), actor)
+  const visible = projectAuthority(filterMergeAudit(filterNotes(staffInquiryState(state, actor), actor), actor), actor)
   // Explicit operational fields: no client, provider, payment or guest-link credentials.
   return { version, venue: visible.venue, tables: visible.tables, services: visible.services,
     bookings: visible.bookings, waitlist: visible.waitlist.map(({ managementTokenHash: _, ...row }: any) => row), proposals: visible.proposals,
@@ -53,6 +54,6 @@ export const readTools: ToolDefinition[] = [
   }),
   read('audit.inspect', 'Inspect native operational activity', ['PLAN-001'], { action: { type: 'string' }, subject: { type: 'string' } }, [], true, async (args, ctx) => {
     const actor = await nativeActor(ctx), { state } = await load(ctx.db)
-    return { rows: auditRows(filterMergeAudit(filterNotes(state, actor), actor), params(args)) }
+    return { rows: auditRows(filterMergeAudit(filterNotes(staffInquiryState(state, actor), actor), actor), params(args)) }
   }),
 ]
