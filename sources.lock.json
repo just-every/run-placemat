@@ -782,7 +782,7 @@
       "executable": false
     },
     "public/placemat-experiences.js": {
-      "sha256": "3a2463a9a15c25ee8d6add350c7c24108ad8329d8657e382adbde98c22e9f1dd",
+      "sha256": "38c61d74e241c6e8368404c91b5417cbad127fee46f5b3ca846b49cc1d69aee5",
       "executable": false
     },
     "public/placemat-feedback.js": {
@@ -5598,7 +5598,7 @@
       "executable": false
     },
     "tests/experiences-ui.mjs": {
-      "sha256": "340058c9fc157cde7d7cc432b8908e35d3e2c489f4d8645622d2f6c8ef3fb0b9",
+      "sha256": "a3db16845d04fea1723589d17f6a1542ce1c5295805e8e4f831d142404f2cf34",
       "executable": false
     },
     "tests/feedback-ui.mjs": {
