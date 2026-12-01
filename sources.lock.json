@@ -593,6 +593,10 @@
       "sha256": "e25b78d70363ad292e2dde23dc23fef51da6333be0347898194a8cbcb6e1569b",
       "executable": false
     },
+    "migrations/core/0060_feedback_consent_history.sql": {
+      "sha256": "d77ced8625d6c1817a7116dc46473cc1b243d9cb4db64194002201754725137f",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "c7c9808c1004339f5aa5b776511f382f2721dafe4614643a6e08e6118c9c2123",
       "executable": false
@@ -4386,7 +4390,7 @@
       "executable": false
     },
     "src/placemat/booking-holds.ts": {
-      "sha256": "375c26882821d56028118658dc02c7cae6141614d3e7175d4d9671f5ca3af140",
+      "sha256": "8bc6eed5b43716056668d2ad67f505e0b813ee67237225e4f3a925d28b63c7a7",
       "executable": false
     },
     "src/placemat/booking-management-mail-archive.mjs": {
