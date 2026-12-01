@@ -31,6 +31,10 @@ If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME
 
 For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
 
+## Adapt it for a business
+
+Use the [adaptation guide](docs/ADAPTING.md) to find the booking profile, inventory categories and booking rules, and trace changes through checkout, staff search and export. [Brightpath Physio](examples/brightpath-physio/README.md) is a runnable example for a fictional four-clinic group in Leeds.
+
 To change the seed for your own business, follow [Adapt Placemat](ADAPTING.md). The guide covers branding, guest categories, recurring rules and preserving your adaptation through a restore or upgrade.
 
 ## Run Friday dinner
@@ -104,6 +108,7 @@ rer verify
 ```
 
 The API tests use real workerd/D1 and fake outbound provider and network calls. They cover bookings and floor service, sign-in and access boundaries, imports and restores, and payment and mail behavior. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel on branch pushes. Installer journeys also run nightly and on release tags. The source shard enforces the 200-test cap across both tiers. No tests run during build or deploy.
+For source checks, run `SEED_VERIFY_SHARD=source pnpm verify:app`.
 
 To run the bakery journey, use `node --test tests/api/adaptation.test.mjs`.
 

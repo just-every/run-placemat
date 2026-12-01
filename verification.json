@@ -45,6 +45,7 @@
         "PLACEMAT_FLOOR_ONLY=existing node tests/floor-ui.mjs",
         "node tests/queue-ui.mjs",
         "node tests/search-ui.mjs",
+        "node tests/booking-profile-ui.mjs",
         "node tests/combinations-ui.mjs",
         "node tests/floor-plan-ui.mjs",
         "node tests/venue-discovery-ui.mjs"

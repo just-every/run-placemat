@@ -7,12 +7,14 @@ import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorAuthMail } from './mail.server.mjs'
 import branding from './branding.json'
+import type { BookingProfile } from './placemat/booking-profile'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
 
 export interface Bindings {
  DB: D1Database
+ PLACEMAT_BOOKING_PROFILE?: BookingProfile
  /** Built browser files; hosted deploys run the Worker first (staticAssetResponse). */
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string

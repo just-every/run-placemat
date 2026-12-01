@@ -5,8 +5,14 @@ import {requestFields,readRequests,requestSummary} from './placemat-requests.js'
 /* Guest availability and booking. Events stay inside the existing booking shell. */
 export function createPublicSearch({api, esc, field, select, notice, analytics}) {
   const root = document.querySelector('#public-content');
+  const profile = JSON.parse(document.body.dataset.bookingProfile || 'null');
+  const areaLabel = profile?.areaLabel ?? 'Area';
+  const noun = profile?.bookingNoun ?? 'visit';
+  const dining = profile?.showDiningOptions ?? true;
+  const defaultParty = profile?.singleGuest ? 1 : 2;
+  const locale = profile?.locale ?? 'en-US';
   const recoveryOnly = document.body.hasAttribute('data-checkout-recovery-only');
-  const checkout=createCheckout({api,root,esc,notice,formatTime:value=>fullTime(value),onConfirmed:confirmed,onReleased:()=>run(()=>search(query),'Refreshing availability…'),recoveryOnly});
+  const checkout=createCheckout({api,root,esc,notice,profile,formatTime:value=>fullTime(value),onConfirmed:confirmed,onReleased:()=>run(()=>search(query),'Refreshing availability…'),recoveryOnly});
   const pageSize = 40;
   let venue, response, query, selected, page = 0, working = false;
   let areas = [], accessTags = [], experiences = [], menus = new Map();
@@ -18,7 +24,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   let smsChoices = {};
   const find = selector => root.querySelector(selector);
   const action = (label, value, disabled = false) => `<button type="button" class="secondary" data-public-action="${value}"${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
-  const fullTime = value => new Intl.DateTimeFormat('en-US', {
+  const fullTime = value => new Intl.DateTimeFormat(locale, {
     timeZone: venue.timezone, dateStyle: 'full', timeStyle: 'short',
   }).format(new Date(value));
   function today() {
@@ -35,7 +41,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     feedbackEmailConsent=values.has('feedbackEmailConsent');
     smsChoices = Object.fromEntries(Object.keys(smsOptions).map(name => [name, values.has(name)]));
     experienceCart=selected?.experienceId?readCart(form):undefined;
-    requests={...readRequests(form),preorders:readPreorders(form,menus.get(selected?.serviceId))};
+    requests=dining?{...readRequests(form),preorders:readPreorders(form,menus.get(selected?.serviceId))}:undefined;
     contact = Object.fromEntries(['name', 'email', 'phone'].map(name => [name, String(values.get(name) || '')]));
   }
   function preferences(form) {
@@ -46,7 +52,12 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   }
   function constraints() {
     const inventory=response?.inventoryOptions?.find(i=>i.name===query.area);
-    return `${query.partySize} guests · ${inventory?`${inventory.kind==='pool'?'Unassigned covers':'Counter seats'}: ${query.area}; hosts may transfer to physical seating`:query.area ? `Area guaranteed: ${query.area}` : 'Any available area'} · ${query.requiredAccessTags.length ? `Required access guaranteed: ${query.requiredAccessTags.join(', ')}` : 'No access requirements selected'}`;
+    const area = inventory
+      ? `${inventory.kind==='pool'?'Unassigned covers':'Counter seats'}: ${query.area}; hosts may transfer to physical seating`
+      : query.area ? `${areaLabel}${profile?.singleGuest ? '' : ' guaranteed'}: ${query.area}` : 'Any available area';
+    const count = profile?.singleGuest ? '' : `${query.partySize} guests · `;
+    const access = query.requiredAccessTags.length ? `Required access guaranteed: ${query.requiredAccessTags.join(', ')}` : 'No access requirements selected';
+    return `${count}${area} · ${access}`;
   }
   function slotLabel(slot) {
     return `${slot.alternative ? 'Nearby date alternative' : 'Requested date'} · ${fullTime(slot.startAt)} · ${slot.serviceName}${slot.experienceId ? ` · ${slot.experienceName} · ${slot.className}` : ''} · until ${fullTime(slot.endAt)}`;
@@ -72,35 +83,45 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const tags = [...new Set([...accessTags, ...query.requiredAccessTags])];
     const experienceOptions=[['','Ordinary reservation'],...experiences.map(entry=>[entry.id,`${entry.name}${entry.bookingAvailable?'':' · online checkout unavailable'}`])];
     if(query.experienceId&&!experiences.some(entry=>entry.id===query.experienceId))experienceOptions.push([query.experienceId,'Previously selected experience · unavailable']);
-    root.innerHTML = `<form data-public-command="search"><fieldset><div class="form-grid">${field('Arrival date', 'date', 'date', query.date, 'required')}${field('Party size', 'partySize', 'number', query.partySize, 'required min="1" max="500"')}${select('Required area', 'area', [['', 'Any available area'], ...availableAreas.map(area => [area, area])], query.area)}${select('Dining experience','experienceId',experienceOptions,query.experienceId)}<div data-experience-class-filter></div><fieldset class="wide"><legend>Required table access</legend>${tags.length ? tags.map(tag => `<label><input type="checkbox" name="requiredAccessTags" value="${esc(tag)}"${query.requiredAccessTags.includes(tag) ? ' checked' : ''}>${esc(tag)}</label>`).join('') : '<p class="help">No table access features are listed. Contact the venue if you need an access feature.</p>'}<p class="help">Choose every feature your party needs. Results must meet all selected requirements.</p></fieldset><div class="wide"><button type="submit">Find available times</button></div></div></fieldset></form><div data-public-experiences></div><div id="public-search-results" aria-live="polite"></div><div id="public-booking-form"></div>`;
-    // An empty area means no constraint; this selector must permit that value.
-    find('[name="area"]').required = false;
-    find('[name="experienceId"]').required = false;
-    renderExperienceClasses(query.experienceId,query.ticketClassId);
-    renderExperienceCatalog(query.experienceId);
+    root.innerHTML = `<form data-public-command="search"><fieldset><div class="form-grid">${field(profile ? 'Date' : 'Arrival date', 'date', 'date', query.date, 'required')}${profile?.singleGuest ? '<input type="hidden" name="partySize" value="1">' : field('Party size', 'partySize', 'number', query.partySize, 'required min="1" max="500"')}${select(profile?.areaLabel ?? 'Required area', 'area', [['', profile?.requiresArea ? `Choose a ${areaLabel.toLowerCase()}` : 'Any available area'], ...availableAreas.map(area => [area, area])], query.area)}${dining ? select('Dining experience','experienceId',experienceOptions,query.experienceId) : ''}<div data-experience-class-filter></div><fieldset class="wide"><legend>${dining?'Required table access':'Accessibility requirements'}</legend>${tags.length ? tags.map(tag => `<label><input type="checkbox" name="requiredAccessTags" value="${esc(tag)}"${query.requiredAccessTags.includes(tag) ? ' checked' : ''}>${esc(tag)}</label>`).join('') : `<p class="help">No access features are listed. Contact ${dining?'the venue':'us'} if you need an access feature.</p>`}<p class="help">Choose every feature ${dining?'your party needs':'you need'}. Results must meet all selected requirements.</p></fieldset><div class="wide"><button type="submit">Find available times</button></div></div></fieldset></form><div data-public-experiences></div><div id="public-search-results" aria-live="polite"></div><div id="public-booking-form"></div>`;
+    find('[name="area"]').required = profile?.requiresArea ?? false;
+    if (dining) {
+      find('[name="experienceId"]').required = false;
+      renderExperienceClasses(query.experienceId,query.ticketClassId);
+      renderExperienceCatalog(query.experienceId);
+    }
   }
   function clock(value) {
     const [hour, minute] = value.split(':').map(Number);
     return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
   }
   function policyText(p) {
-    const day = new Intl.DateTimeFormat('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'}).format(new Date(`${p.date}T12:00:00Z`));
+    const day = new Intl.DateTimeFormat(locale, {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'}).format(new Date(`${p.date}T12:00:00Z`));
+    if (profile) {
+      const party = p.minParty === p.maxParty ? `Bookings are for ${p.minParty} ${p.minParty === 1 ? 'person' : 'people'}` : `Bookings are for ${p.minParty}–${p.maxParty} people`;
+      const inquiry = dining ? `parties over ${p.inquiryAbove} send a group inquiry` : `contact us for groups over ${p.inquiryAbove}`;
+      const cutoff = p.sameDayCutoff ? 'same-day booking closes at ' + p.sameDayCutoff : 'no same-day cutoff';
+      const notice = p.leadMinutes ? `Book at least ${p.leadMinutes === 1440 ? '24 hours' : p.leadMinutes + ' minutes'} ahead.` : 'No minimum notice.';
+      return `${p.serviceName} (${day}): ${party}; ${inquiry}; bookings open ${p.horizonDays} days ahead; ${cutoff}; starts every ${p.slotMinutes} minutes. ${notice}`;
+    }
     return `${p.serviceName} (${day}): online parties of ${p.minParty}–${p.maxParty}; parties over ${p.inquiryAbove} send a group inquiry; bookings open ${p.horizonDays} days ahead; ${p.sameDayCutoff?'same-day bookings until '+clock(p.sameDayCutoff):'no same-day cutoff'}; ${p.leadMinutes ? `book at least ${p.leadMinutes} minutes ahead` : 'no minimum notice'}; arrivals every ${p.slotMinutes} minutes.`;
   }
   function policies() {
     // BOOK-002 policy disclosure: the venue's online booking rules, shown before a guest confirms.
     const rows = response?.policies || [];
-    return rows.length ? `<section class="booking-policy" aria-label="Booking policy"><h2>Booking policy</h2><ul>${rows.map(p => `<li>${esc(policyText(p))}</li>`).join('')}</ul><p class="help">Times are in ${esc(venue.timezone)}. Your reservation runs from arrival until the end time shown.</p></section>` : '';
+    return rows.length ? `<section class="booking-policy" aria-label="Booking policy"><h2>Booking policy</h2><ul>${rows.map(p => `<li>${esc(policyText(p))}</li>`).join('')}</ul><p class="help">Times are in ${esc(venue.timezone)}. Your ${esc(profile?.bookingNoun ?? 'reservation')} runs ${profile?'':'from arrival '}until the end time shown.</p></section>` : '';
   }
   function renderResults() {
     const target = find('#public-search-results');
-    if (!response) {
-      target.innerHTML = '<p class="help">Choose your visit details and find available times.</p>';
+    if (!response || (profile?.requiresArea && !query.area)) {
+      target.innerHTML = `<p class="help">Choose your ${esc(profile?.requiresArea ? areaLabel.toLowerCase() + ' and date' : 'visit details')} and find available times.</p>`;
       return;
     }
     const rows = response.results;
     if (!rows.length) {
-      target.innerHTML = `<p class="empty">${esc(response.message || 'No available times match your visit.')}</p><p>Change the date, party size, area or access requirements and search again, or contact the venue. No booking has been made.</p>${policies()}`;
+      target.innerHTML = profile
+        ? `<p class="empty">No available times match your ${esc(noun)}.</p><p>Change the date or search filters, or contact us. No booking has been made.</p>${policies()}`
+        : `<p class="empty">${esc(response.message || 'No available times match your visit.')}</p><p>Change the date, party size, area or access requirements and search again, or contact the venue. No booking has been made.</p>${policies()}`;
       return;
     }
     const offset = page * pageSize, visible = rows.slice(offset, offset + pageSize);
@@ -113,7 +134,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     if(selected.experienceId&&(!experience||!experience.bookingAvailable||experience.kind!=='free')){target.innerHTML='<p role="alert">This experience is not available for online booking. Search again or contact the venue. No booking has been made.</p>';return;}
     const smsFields = Object.entries(smsOptions).map(([name, label]) =>
       `<label><input type="checkbox" name="${name}"${smsChoices[name] ? ' checked' : ''}> ${label}</label>`).join('');
-    target.innerHTML = `<article class="card"><h2>Your selected visit</h2><p>${esc(slotLabel(selected))}</p><p>${esc(constraints())}</p><p class="help">Availability is checked again when you confirm.</p><form data-public-command="book"><fieldset><div class="form-grid">${field('Your name', 'name', 'text', contact.name, 'required maxlength="200" autocomplete="name"')}${field('Email', 'email', 'email', contact.email, 'required autocomplete="email"')}${field('Phone (optional)', 'phone', 'tel', contact.phone, 'autocomplete="tel"')}<fieldset class="wide"><legend>Text preferences (optional)</legend>${smsFields}<p class="help">Use a US mobile number for texts. Booking does not require either choice.</p></fieldset><label class="wide"><input type="checkbox" name="closureEmailConsent"${closureEmailConsent?' checked':''}>Email me about a closure or proposed relocation for this reservation.</label><label class="wide"><input type="checkbox" name="feedbackEmailConsent"${feedbackEmailConsent?' checked':''}>Email me a survey after this visit, an optional public review invitation, and replies about my feedback. I can withdraw this permission in the survey.</label>${counterSeats()}${requestFields(field,requests?.requests,response?.inventoryOptions?.some(i=>i.name===query.area))}${preorderFields(menus.get(selected.serviceId),{esc,field})}${experience?cartFields(experience,query.partySize,experienceCart,esc,selected.serviceId)+experienceDisclosure(experience):''}<div class="wide"><button type="submit">Confirm booking</button><button type="button" class="secondary" data-public-action="hold">Hold and review</button></div></div></fieldset></form></article>`;
+    target.innerHTML = `<article class="card"><h2>Your selected ${esc(noun)}</h2><p>${esc(slotLabel(selected))}</p><p>${esc(constraints())}</p><p class="help">Availability is checked again when you confirm.</p><form data-public-command="book"><fieldset><div class="form-grid">${field('Your name', 'name', 'text', contact.name, 'required maxlength="200" autocomplete="name"')}${field('Email', 'email', 'email', contact.email, 'required autocomplete="email"')}${dining ? field('Phone (optional)', 'phone', 'tel', contact.phone, 'autocomplete="tel"') : ''}${dining ? `<fieldset class="wide"><legend>Text preferences (optional)</legend>${smsFields}<p class="help">Use a US mobile number for texts. Booking does not require either choice.</p></fieldset>` : ''}<label class="wide"><input type="checkbox" name="closureEmailConsent"${closureEmailConsent?' checked':''}>Email me about a closure or proposed relocation for this ${esc(profile?.bookingNoun ?? 'reservation')}.</label>${dining ? `<label class="wide"><input type="checkbox" name="feedbackEmailConsent"${feedbackEmailConsent?' checked':''}>Email me a survey after this visit, an optional public review invitation, and replies about my feedback. I can withdraw this permission in the survey.</label>${counterSeats()}${requestFields(field,requests?.requests,response?.inventoryOptions?.some(i=>i.name===query.area))}${preorderFields(menus.get(selected.serviceId),{esc,field})}` : ''}${experience?cartFields(experience,query.partySize,experienceCart,esc,selected.serviceId)+experienceDisclosure(experience):''}<div class="wide"><button type="submit">Confirm booking</button><button type="button" class="secondary" data-public-action="hold">Hold and review</button></div></div></fieldset></form></article>`;
   }
   function counterSeats(){
     const inventory=response?.inventoryOptions?.find(i=>i.name===query.area&&i.kind==='counter');
@@ -137,9 +158,9 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     areas = response.areas;
     accessTags = response.accessTags;
     experiences = response.experiences;
-    document.querySelector('#venue-line').textContent = `${venue.name} · All times in ${venue.timezone}`;
+    document.querySelector('#venue-line').textContent = `${profile ? profile.intro+' ' : venue.name+' · '}All times in ${venue.timezone}`;
     let info=document.querySelector('#restaurant-contact');if(!info){info=document.createElement('div');info.id='restaurant-contact';document.querySelector('#venue-line').after(info);}
-    info.innerHTML=`${venue.logo?`<img src="${esc(venue.logo)}" alt="Restaurant logo" width="80" height="80" style="object-fit:contain">`:''}<p>${esc([venue.address,venue.phone,venue.email,venue.website,venue.currency].filter(Boolean).join(' · '))}</p>`;
+    info.innerHTML=`${venue.logo?`<img src="${esc(venue.logo)}" alt="" width="80" height="80" style="object-fit:contain">`:''}<p>${esc([venue.address,venue.phone,venue.email,venue.website,venue.currency].filter(Boolean).join(' · '))}</p>`;
     query = response.query;
     renderSearch();
     renderResults();
@@ -190,7 +211,9 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
       notice('Your reservation is cancelled.');
       return;
     }
-    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p>${smsLink}</article>`;
+    const booking = profile?.bookingNoun ?? 'reservation';
+    const count = profile?.singleGuest ? '' : ` for ${partySize} guests`;
+    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} ${esc(booking)}${count} is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${dining&&result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}${dining ? `<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p>` : ''}${smsLink}</article>`;
     notice('Your booking is confirmed.', 'success');
   }
   async function run(work, message) {
@@ -213,10 +236,10 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   async function load() {
     root.innerHTML = action('Try loading availability again', 'retry');
     // This endpoint also serves existing clients; only venue metadata bootstraps the search.
-    const bootstrap = await api('/api/public/services?partySize=2');
+    const bootstrap = await api(`/api/public/services?partySize=${defaultParty}`);
     venue = bootstrap.venue;
     experiences = bootstrap.experiences;
-    document.querySelector('#venue-line').textContent = `${venue.name} · All times in ${venue.timezone}`;
+    document.querySelector('#venue-line').textContent = `${profile ? profile.intro+' ' : venue.name+' · '}All times in ${venue.timezone}`;
     menus = new Map(bootstrap.services.map(s=>[s.id,s.preorderItems||[]]));
     analytics.offer(bootstrap.analytics, venue);
     contact = {name: '', email: '', phone: ''};requests=undefined;closureEmailConsent=false;feedbackEmailConsent=false;smsChoices={};
@@ -225,7 +248,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const validDay=/^\d{4}-\d{2}-\d{2}$/.test(date)&&!date.startsWith('0000')&&Number.isFinite(+givenDay)&&givenDay.toISOString().slice(0,10)===date;
     const experienceId=params.get('experienceId');
     const experience=experienceId&&experiences.find(row=>row.id===experienceId&&row.bookingAvailable);
-    const initial={date:validDay?date:today(),partySize:Number.isInteger(partySize)&&partySize>=1&&partySize<=500?partySize:2,area:'',requiredAccessTags:[],experienceId:experience?.id??'',ticketClassId:experience?.ticketClasses[0]?.id??''};
+    const initial={date:validDay?date:today(),partySize:Number.isInteger(partySize)&&partySize>=1&&partySize<=500?partySize:defaultParty,area:'',requiredAccessTags:[],experienceId:experience?.id??'',ticketClassId:experience?.ticketClasses[0]?.id??''};
     query??=initial;
     if(await checkout.recover())return true;
     if(experienceId&&!experience){

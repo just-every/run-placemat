@@ -89,7 +89,7 @@ import { searchGuests,duplicateReview } from './guests'
 import {listGuestSegments,previewGuestSegment} from './guest-segments'
 import {mergeReview,unmergeReview} from './guest-merge'
 import {filterPrivateGuestAudit,readMergeJournal} from './guest-merge-store'
-import {reservationSearch} from './reservation-search'
+import {reservationSearch,searchTables} from './reservation-search'
 import {discoverVenues,memberVenueListing,venueListingPath,venueProfilePath} from './venue-discovery'
 
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
@@ -225,12 +225,16 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/public/search'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
    const {state}=await load(env.DB)
-   return json(reservationSearch(state,url.searchParams))
+   return json(reservationSearch(state,url.searchParams,env.PLACEMAT_BOOKING_PROFILE?.requiresArea))
   }
   if(path==='/api/public/services'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
    const {state}=await load(env.DB)
-   return json({experiences:publicExperiences(state),venue:publicVenue(state.venue),analytics:activeProviders(state,await savedKeys(env.DB)),services:state.services.filter(s=>s.status==='published'&&!s.closedAt).map(({staffing,managerPreorders,...service})=>({...service,slots:slots(state,{...service,staffing},url.searchParams.get('partySize')??2)}))})
+   const selection=env.PLACEMAT_BOOKING_PROFILE?.requiresArea
+    ?searchTables(state,url.searchParams.get('area')??'',[])
+    :undefined
+   const available=selection&&!selection.requiredArea?null:selection?.state??state
+   return json({experiences:publicExperiences(state),venue:publicVenue(state.venue),analytics:activeProviders(state,await savedKeys(env.DB)),services:state.services.filter(s=>s.status==='published'&&!s.closedAt).map(({staffing,managerPreorders,...service})=>({...service,slots:available?slots(available,{...service,staffing},url.searchParams.get('partySize')??2):[]}))})
   }
   if(path==='/api/public/analytics'){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
@@ -250,7 +254,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const count=await env.DB.prepare('INSERT INTO pm_public_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket).first<{count:number}>()
    if((count?.count??0)>60)fail(429,'Too many checkout requests. Please wait a minute.')
    const p=await jsonBody(request)
-   if(path==='/api/public/booking-holds')return json(await createHold(env.DB,p))
+   if(path==='/api/public/booking-holds')return json(await createHold(env.DB,p,env.PLACEMAT_BOOKING_PROFILE))
    if(path==='/api/public/booking-holds/status')return json(await readHold(env.DB,p))
    if(path==='/api/public/booking-holds/abandon')return json(await abandonHold(env.DB,p))
    return json({error:'Not found'},404)
@@ -262,7 +266,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const count=await env.DB.prepare('INSERT INTO pm_public_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket).first<{count:number}>()
    if((count?.count??0)>20)fail(429,'Too many booking requests. Please wait a minute.')
    await env.DB.prepare('DELETE FROM pm_public_limits WHERE rowid IN (SELECT rowid FROM pm_public_limits ORDER BY rowid DESC LIMIT -1 OFFSET 500)').run()
-   const p=await jsonBody(request),result=await onlineBook(env.DB,p),visit=bookingVisit(p,result.partySize,request)
+   const p=await jsonBody(request),result=await onlineBook(env.DB,p,env.PLACEMAT_BOOKING_PROFILE),visit=bookingVisit(p,result.partySize,request)
    if(visit&&!result.checkoutReplay)defer(sendAnalytics(env.DB,'booking',visit,env.AUTH_ORIGIN+'/book'))
    return json({result},201)
   }

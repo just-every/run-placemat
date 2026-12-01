@@ -15,7 +15,7 @@ export function searchTables(state:State,area:unknown,tags:unknown){
  return {requiredArea,requiredAccessTags,state:{...filtered,tables:filtered.tables.filter(t=>(t.inventoryKind!=='pool'||requiredArea===t.area)&&(!requiredArea||(t.area??'Dining room')===requiredArea))}}
 }
 
-export function reservationSearch(state:State,params:URLSearchParams){
+export function reservationSearch(state:State,params:URLSearchParams,requiresArea=false){
  for(const key of ['date','partySize','area','experienceId','ticketClassId'])if(params.getAll(key).length>1)fail(400,`Supply ${key} only once.`)
  const date=params.get('date')||localDay(new Date().toISOString(),state.venue.timezone)
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000')||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)fail(400,'Choose a valid YYYY-MM-DD arrival date.')
@@ -30,6 +30,7 @@ export function reservationSearch(state:State,params:URLSearchParams){
  const lastDate=new Date(Date.parse(date)+7*86400000).toISOString().slice(0,10)
  const results=[],policies=[]
  for(const service of state.services){
+  if(requiresArea&&!context.requiredArea)break
   if(service.status!=='published'||service.closedAt||localDay(service.endAt,state.venue.timezone)<date||localDay(service.startAt,state.venue.timezone)>lastDate)continue
   // BOOK-002 policy disclosure: the online channel's own SERVICE-004 rules for every service in the search window.
   const {minParty,maxParty,inquiryAbove,horizonDays,sameDayCutoff,leadMinutes,slotMinutes}=ruleFor(service,'online')

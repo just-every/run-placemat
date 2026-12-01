@@ -6,7 +6,8 @@ import {checkBookingRules} from './booking-rules'
 import {searchTables} from './reservation-search'
 import {servingFor} from './staffing-capacity'
 import {socialBookingAttribution} from './social-booking-links'
-import {fail,id,number,type CombinationSnapshot,type ServingAssignment} from './model'
+import {fail,id,number,text,type CombinationSnapshot,type ServingAssignment} from './model'
+import type { BookingProfile } from './booking-profile'
 import {hash,load} from './store'
 import {recoveredSmsLink} from './guest-sms'
 
@@ -72,13 +73,14 @@ export async function readActiveHolds(db:D1Database):Promise<HoldAllocation[]>{
  return rows.results.map(row=>({...JSON.parse(row.allocation),kind:'hold' as const}))
 }
 /** Create/reload uses the same client-owned capability; only its digest is retained. */
-export async function createHold(db:D1Database,p:HoldInput){
+export async function createHold(db:D1Database,p:HoldInput,profile?:BookingProfile){
  const {token,requestHash,tokenHash,payloadHash}=await identity(p,true),previous=await find(db,requestHash)
  const existing=previous&&authorize(previous,tokenHash,payloadHash),booking=p.booking!
  if(existing&&(existing.state==='completed'||booking.socialLinkId===undefined))return view(db,existing,token)
  const {state:s,version}=await load(db)
  const attribution=socialBookingAttribution(s,booking.socialLinkId,booking.embedOrigin)
  if(existing)return view(db,existing,token)
+ if(profile?.requiresArea)text(booking.area,profile.areaLabel,80)
  const service=serviceBy(s,booking.serviceId)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
  const partySize=number(booking.partySize,'Party size',1,500),startAt=instant(booking.startAt,'Arrival')

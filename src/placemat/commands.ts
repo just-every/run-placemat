@@ -38,6 +38,7 @@ import {initializeQueue,queueCanSeat,markQueueSeated,executeQueue} from './queue
 import {postQueueOffer} from './queue-offers'
 import {normalizeRules,checkBookingRules} from './booking-rules'
 import {canReviewLiveWait,liveWait,reviewedWaitQuote} from './live-wait'
+import type { BookingProfile } from './booking-profile'
 import {setEmbedOrigins,bookingAttribution} from './embed'
 import {changeSocialBookingLink,socialBookingAttribution} from './social-booking-links'
 import {setAnalytics,removeAnalyticsKey,savedKeys} from './analytics'
@@ -317,10 +318,11 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  try{await save(db,s,version,before,checkCommit)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
  return result
 }
-export async function onlineBook(db:D1Database,input:any):Promise<{partySize:number;[key:string]:any}>{
+export async function onlineBook(db:D1Database,input:any,profile?:BookingProfile):Promise<{partySize:number;[key:string]:any}>{
  const {checkout,...p}=input
  const held=checkout?await holdForCompletion(db,{...checkout,booking:p}):undefined
  if(held?.replay)return Object.defineProperty(held.replay,'checkoutReplay',{value:true}) as {partySize:number;[key:string]:any}
+ if(profile?.requiresArea)text(p.area,profile.areaLabel,80)
  const {state:s,version}=await load(db),service=serviceBy(s,p.serviceId)
  if(held)s.holds=s.holds?.filter(h=>h.id!==held.hold.id)
  if(service.status!=='published')fail(404,'This service is not open for bookings.')
@@ -349,7 +351,7 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
  const b:Booking={...(p.feedbackEmailConsent===true?{feedbackEmailConsent:{at:new Date().toISOString(),emailHash:await hash(entry.guest.email.toLowerCase()),source:'guest-supplied' as const}}:{}),...(experienceCart?{experienceCart}:{}),...(experience.experience?{experience:experience.experience}:{}),...(p.closureEmailConsent===true?{closureEmailConsent:{at:new Date().toISOString(),emailHash:await hash(entry.guest.email.toLowerCase()),source:'guest-supplied' as const}}:{}),preorders,...requests?{requests,requestsAcknowledgedAt:new Date().toISOString()}:{},id:id(),serviceId:service.id,guestId:entry.guest.id,partySize,requiredAccessTags,...(requiredArea&&!tables[0].inventoryId?{requiredArea}:{}),...slot,tableIds:tables.map(t=>t.id),status:'booked',source:'online',attribution,createdAt:new Date().toISOString()}
  recordServing(b,servingFor(s,service.id,b.tableIds),'guest',b.createdAt,'booking.online')
  s.bookings.push(b);s.audit.push({id:id(),at:b.createdAt,actor:'guest',action:'booking.online',subject:b.id})
- const result={...(experienceCart?{experienceCart:{...experienceCart,dietaryChoices:[]}}:{}),...(experience.experience?{experienceId:experience.experience.id,ticketClassId:experience.experience.classId,experienceName:experience.experience.name,className:experience.experience.className}:{}),assignment:tables.map(t=>t.label).join(', '),id:b.id,startAt:b.startAt,endAt:b.endAt,cleanupEndAt:b.cleanupEndAt,partySize,preorders,area:requiredArea??null,requiredAccessTags,...requests?{requests,requestTerms:requestTerms(requests)}:{},confirmation:tables[0].inventoryKind==='pool'?`Your unassigned pool covers at ${s.venue.name} are reserved. Physical seats are assigned by the host on arrival.`:tables[0].inventoryKind==='counter'?`Your counter seats at ${s.venue.name} are booked.`:`Your table at ${s.venue.name} is booked.`,timezone:s.venue.timezone}
+ const result={...(experienceCart?{experienceCart:{...experienceCart,dietaryChoices:[]}}:{}),...(experience.experience?{experienceId:experience.experience.id,ticketClassId:experience.experience.classId,experienceName:experience.experience.name,className:experience.experience.className}:{}),assignment:tables.map(t=>t.label).join(', '),id:b.id,startAt:b.startAt,endAt:b.endAt,cleanupEndAt:b.cleanupEndAt,partySize,preorders,area:requiredArea??null,requiredAccessTags,...requests?{requests,requestTerms:requestTerms(requests)}:{},confirmation:tables[0].inventoryKind==='pool'?`Your unassigned pool covers at ${s.venue.name} are reserved. Physical seats are assigned by the host on arrival.`:tables[0].inventoryKind==='counter'?`Your counter seats at ${s.venue.name} are booked.`:`Your ${profile?.bookingNoun??'table'} at ${s.venue.name} is booked.`,timezone:s.venue.timezone}
  const sms=await bookingSmsChoices(db,p,b,entry.contactGuestId,checkout?.token)
  const response=held?completionResult(result):result
  try{await save(db,s,version,[guestGuard(db,entry),...(entry.fresh?[guestInsert(db,entry.guest,version)]:[]),...sms.statements,...(held?completionStatements(db,held,response,version):[])])}
