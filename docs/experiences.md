@@ -19,3 +19,9 @@ Add-on stock is shared across ticket classes on the same service date. Active ho
 The identity-free kitchen view totals guest-supplied add-ons and dietary choices. Numbered choices remain unverified requests, with no food-safety claim. The authorized pre-shift projection includes the booking's original item quantities and numbered choices in screen, print and PDF. Servers receive only their own linked sections and no venue-wide totals. Erasure removes personal choices and linked audit snapshots while preserving anonymous item quantities and the business catalog.
 
 Paid self-service is disabled by default pending ct approval of its execution authority. Publishing a priced catalog entry does not authorize public payment-request creation, a charge, an outbound message, an automatic refund or reservation release. Existing personal manager payment-request authority is unchanged. EXP-002 remains partial: paid ticket collection, payment-bound balances and refund boundaries, allocated money facts and authenticated Stripe recovery still require implementation and live proof.
+
+## Seating and settlement
+
+Open **Reservation reports → Experience seating and settlement** and choose a service. Owners and managers can review ticket use across the service, booked and held add-ons, attendance and check-in history for each seating in the venue’s local time. Managers with a service grant can open the report only for their permitted services.
+
+Net receipts are recorded Stripe charges less succeeded refunds, before processor fees. A refund enters the report when its charge is recorded against the reservation and any refund booking reference agrees. Owners can review the original facts in the payment ledger. The settlement CSV reads current data when downloaded. It contains experience totals and seating rows, with JSON columns for ticket inventory, add-ons, reservations, check-ins and transactions. Use the owner archive to restore the underlying records.

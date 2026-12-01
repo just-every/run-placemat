@@ -1,11 +1,14 @@
 const summary = row => `<p>${row.bookedTickets} booked · ${row.heldTickets} held · ${row.attendedTickets} attended · ${row.cancelledTickets} cancelled · ${row.noShowTickets} no-show tickets</p>`;
+const localTime = timeZone => new Intl.DateTimeFormat('en-US',{
+ timeZone,year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'shortOffset'
+});
 
 export function renderExperienceReport({root,state,api,esc,select,empty}){
  const serviceIds=new Set([
   ...(state.experiences??[]).filter(e=>e.status==='published').flatMap(e=>e.serviceIds),
   ...state.bookings.filter(b=>b.experience).map(b=>b.serviceId)
  ]);
- const localDate=new Intl.DateTimeFormat('en-US',{timeZone:state.venue.timezone,dateStyle:'medium',timeStyle:'short'});
+ const localDate=localTime(state.venue.timezone);
  const choices=state.services.filter(s=>serviceIds.has(s.id)).sort((a,b)=>b.startAt.localeCompare(a.startAt))
   .map(s=>[s.id,`${s.name} · ${localDate.format(new Date(s.startAt))}`]);
  root.innerHTML='<h3>Experience seating and settlement</h3>';
@@ -22,8 +25,8 @@ export function renderExperienceReport({root,state,api,esc,select,empty}){
   try{
    const report=await api('/api/reports/experiences?'+search);
    if(current!==request)return;
-   const localTime=new Intl.DateTimeFormat('en-US',{timeZone:report.timezone,dateStyle:'medium',timeStyle:'short'});
-   const at=value=>esc(localTime.format(new Date(value)));
+   const reportTime=localTime(report.timezone);
+   const at=value=>esc(reportTime.format(new Date(value)));
    const format=new Intl.NumberFormat('en-US',{style:'currency',currency:report.currency});
    const money=cents=>format.format(cents/100);
    const receipts=row=>`<p>Charged ${money(row.chargeCents)} · Refunded ${money(row.refundCents)} · <strong>Net receipts ${money(row.netReceiptCents)}</strong></p>`;
@@ -40,8 +43,8 @@ export function renderExperienceReport({root,state,api,esc,select,empty}){
     </section>`;
    result.innerHTML=`<p class="help">${esc(report.venue)} · ${esc(report.service.name)} · ${at(report.service.startAt)} · ${esc(report.timezone)}${report.service.closedAt?` · Closed ${at(report.service.closedAt)}`:''} · As of ${at(report.generatedAt)}</p>
     <p class="help">Booked tickets include seated and completed reservations. Held tickets come from live checkouts. Net receipts are recorded charges less refunds, before processor fees.</p>
-    <p><a class="button-link" href="/api/reports/experiences.csv?${esc(search)}" download>Download settlement CSV</a></p>
-    ${report.experiences.map(e=>`<article class="card"><h4>${esc(e.name)}</h4>${summary(e)}${receipts(e)}
+    <p><a class="button-link" href="/api/reports/experiences.csv?${esc(search)}" download>Download settlement CSV</a> <span class="help">Uses the latest holds and recorded transactions.</span></p>
+    ${report.experiences.map(e=>`<article class="card"><h4>${esc(e.name)}</h4>${summary(e)}${addOns(e.addOns)}${receipts(e)}
      <details><summary>Ticket inventory for the service</summary><ul>${e.ticketInventory.map(t=>`<li>${esc(t.name)} · ${t.bookedTickets} booked · ${t.heldTickets} held${t.limit===null?'':` · ${t.unusedTickets} unused of ${t.limit}`}</li>`).join('')}</ul></details>
      ${e.seatings.map(seating).join('')||empty('No bookings or live holds for this experience.')}</article>`).join('')||empty('No experiences for this service.')}`;
   }catch(error){

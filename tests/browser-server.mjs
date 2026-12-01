@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {readFile,mkdtemp,rm} from 'node:fs/promises'
 import {resolve,extname,join} from 'node:path'
-export async function browserServer(h){
+export async function browserServer(h,{clock}={}){
  let origin
  const certificates=await mkdtemp(join(tmpdir(),'placemat-browser-tls-'))
  const key=join(certificates,'key.pem'),cert=join(certificates,'cert.pem')
@@ -21,6 +21,7 @@ export async function browserServer(h){
    const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(','):value)
    headers.set('host',new URL(h.origin).host)
    if(headers.get('origin')===origin)headers.set('origin',h.origin)
+   if(clock)headers.set('x-placemat-test-clock',String(clock()))
    const response=await h.mf.dispatchFetch(h.origin+req.url,{method:req.method,headers,...chunks.length?{body:Buffer.concat(chunks)}:{}})
    res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()))
   }catch{res.writeHead(500);res.end('Browser transport failed')}

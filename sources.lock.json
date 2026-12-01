@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "70a50f2bbd9b5f91fd3a5aac0d9ecceb4b58e185dad82d26bf0e9c6565fd268b",
+      "sha256": "6a37501e31b7e39f7d5713c3b3b645fcf9d394652b4d1f26124e9e20091b7e9d",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "868d126de6d268568aec9f1b29da1ba17a15f11ab4f4d5af2a7cb402cb8f7bb2",
+      "sha256": "085596175168c448dda460438080863a93719e0713e8626b44fdffe0f5574582",
       "executable": false
     },
     "deploy-demo.json": {
@@ -294,7 +294,7 @@
       "executable": false
     },
     "docs/experiences.md": {
-      "sha256": "4fa01ac39d9a4cae611062b0d7cb9457857748fd7e6c8149851aaf8a90ccd451",
+      "sha256": "5d9bc9b585c3ce01e97ef7ef8ff7e844155cb4a01fada6f026ac90dafb4f8d56",
       "executable": false
     },
     "docs/floor-and-bookings.md": {
@@ -782,7 +782,7 @@
       "executable": false
     },
     "public/placemat-experience-report.js": {
-      "sha256": "770ac6fbb8d62417937b047b26a6026a22ed4ef28bb0c609053e2073f3996fda",
+      "sha256": "6633237f7b3226af0ec110cc2377cd4c8ad2b3ebed17932267fcb341b879af97",
       "executable": false
     },
     "public/placemat-experiences.js": {
@@ -4730,7 +4730,7 @@
       "executable": false
     },
     "src/placemat/money-ledger.ts": {
-      "sha256": "a140ff3aacc7b2ad4007b4b6cff0995f6117419e8bfc304df8112794f7569e90",
+      "sha256": "477683aad7032cb10a0875608bfd575ea45aa07065f2f2757c3d72c2528d39cf",
       "executable": false
     },
     "src/placemat/needs.ts": {
@@ -5350,7 +5350,7 @@
       "executable": false
     },
     "tests/api/experience-report.test.mjs": {
-      "sha256": "b9cf72ae5ef574b2088e6049cf2265881b2211c8df16d06dd6992fd13f5b2286",
+      "sha256": "05d242c40882b6836dff4270332244e718e1f75eb8ccc01b8505cb1f6377f5eb",
       "executable": false
     },
     "tests/api/fee-expiry-journeys.mjs": {
@@ -5586,7 +5586,7 @@
       "executable": false
     },
     "tests/browser-server.mjs": {
-      "sha256": "17672b4affcda69cf0a5f06bd8924c955afb90b73f552009f9e50f868890b0dd",
+      "sha256": "c71d02256f8f42bd5d3ea54255ba47aa6e4cfacded27aa7fa83d524ed96a8516",
       "executable": false
     },
     "tests/business-export-ui.mjs": {
@@ -5614,7 +5614,7 @@
       "executable": false
     },
     "tests/experience-report-ui.mjs": {
-      "sha256": "e15c9226bd63a805a9540a5fd73228ae881b7cce3c6c0fab436938af407a7da4",
+      "sha256": "a2bedf61158285a469307549a15370cbd4bf3e1e9ae5b64aa6e75ade606d95ce",
       "executable": false
     },
     "tests/experiences-ui.mjs": {

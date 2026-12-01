@@ -76,16 +76,20 @@ export async function importPayout(env:RefundWebhookBindings,actor:Actor,p:any){
  await commit(db,[ownerFence(db,actor),db.prepare("INSERT INTO pm_money_payouts(id,amount_cents,currency,items,actor_id,recorded_at) VALUES(?,?,'usd',?,?,?) ON CONFLICT(id) DO NOTHING").bind(payoutId,v.amount,encoded,actor.id,new Date().toISOString()),db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_money_payouts WHERE id=? AND amount_cents=? AND items=?) THEN 1 ELSE 0 END').bind(payoutId,v.amount,encoded),db.prepare('DELETE FROM pm_assertions')])
  return readMoneyLedger(db,actor)
 }
-/** Refunds without a booking reference inherit the signed charge's reference. */
+/** Manager reports can only attribute refunds through the recorded charge for their service. */
 export function recordedMoneyRows(db:D1Database,experienceServiceId?:string){
  const scoped=experienceServiceId!==undefined
+ const bookingReference=scoped?`CASE
+  WHEN f.kind='charge' THEN f.booking_id
+  WHEN f.booking_id IS NULL OR f.booking_id=c.booking_id THEN c.booking_id
+ END`:'COALESCE(f.booking_id,c.booking_id)'
  const query=db.prepare(`WITH bookings AS (
   SELECT json_extract(b.value,'$.id') AS id FROM pm_state s,json_each(s.data,'$.bookings') b WHERE s.id=1
   ${scoped?"AND json_extract(b.value,'$.serviceId')=? AND json_type(b.value,'$.experience')='object'":''}
  )
  SELECT f.*, b.id AS resolvedBookingId FROM pm_money_items f
  LEFT JOIN pm_money_items c ON c.source_id=f.charge_id AND c.kind='charge'
- ${scoped?'JOIN':'LEFT JOIN'} bookings b ON b.id=COALESCE(f.booking_id,c.booking_id)
+ ${scoped?'JOIN':'LEFT JOIN'} bookings b ON b.id=(${bookingReference})
  ORDER BY f.recorded_at,f.source_id`)
  return scoped?query.bind(experienceServiceId):query
 }

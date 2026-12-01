@@ -2,13 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {csvRecords} from './business-fixture.mjs'
 import {experienceReportInstallation,tastingSettlement,seatAndCloseTasting} from './experience-report-fixture.mjs'
-import {installation} from './harness.mjs'
+import {installation,publicGuest} from './harness.mjs'
 
 test('REPORT-004 reconciles experience inventory, attendance and signed money by seating in manager JSON and CSV',async()=>{
  const fixture=await experienceReportInstallation(),{h,advanceTo,post}=fixture
  try{
   const f=await tastingSettlement(h),query='?serviceId='+f.service.id
   const path='/api/reports/experiences'+query,csvPath='/api/reports/experiences.csv'+query
+  const otherService=await h.command('service.save',{name:'Saturday dinner',startAt:f.at(1440),endAt:f.at(1680),turnMinutes:90,coverLimit:40})
+  const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:otherService.id},reason:'Review Saturday dinner'})
+  await h.command('proposal.approve',{proposalId:proposal.id})
+  const otherExperience=await f.create({...f.draft('Saturday tasting',['Dining room'],90,15),serviceIds:[otherService.id],
+   lastSeatingAt:{[otherService.id]:f.at(1575)}})
+  const otherBooking=(await h.api('/api/public/book',publicGuest(otherService,4,{experienceId:otherExperience.id,
+   experienceVersion:otherExperience.version,ticketClassId:otherExperience.ticketClasses[0].id,
+   acknowledgedExperienceTerms:true,tableIds:[f.floor[0].id]}),{as:'',status:201})).result
   const manager=await h.signIn('settlement-manager@example.test','admin')
   const member=await h.signIn('settlement-member@example.test')
   const managerId=(await h.api('/api/state',undefined,{as:manager})).actor.id
@@ -23,6 +31,9 @@ test('REPORT-004 reconciles experience inventory, attendance and signed money by
   await h.command('team.reports',{operatorId:managerId,serviceIds:[f.service.id]})
   await h.api('/api/reports/experiences?serviceId=unavailable',undefined,{as:manager,status:403})
   assert.equal((await h.request('/api/reports/experiences.csv?serviceId=unavailable',{as:manager})).status,403)
+  for(const route of ['/api/reports/experiences','/api/reports/experiences.csv']){
+   assert.equal((await h.request(route+'?serviceId='+otherService.id,{as:manager})).status,403)
+  }
 
   const get=async()=>(await h.api(path,undefined,{as:manager})).experiences[0]
   const active=await get()
@@ -46,6 +57,13 @@ test('REPORT-004 reconciles experience inventory, attendance and signed money by
   await post('evt_pending','refund.created',{...f.refund,id:'re_pending',status:'pending',amount:4000})
   await post('evt_ordinary','charge.succeeded',f.chargeFor('ch_ordinary',f.ordinary.id,7000))
   await post('evt_unlinked','charge.succeeded',f.chargeFor('ch_unlinked','unavailable',8000))
+  const otherCharge=f.chargeFor('ch_saturday',otherBooking.id,6000)
+  const mismatchedRefund={...f.refund,id:'re_mismatched',charge:otherCharge.id,metadata:{placemat_booking_id:f.booking.id}}
+  await post('evt_mismatched','refund.created',mismatchedRefund)
+  assert.equal((await get()).netReceiptCents,9500,'A refund reference cannot claim a charge that has not been recorded')
+  await post('evt_saturday','charge.succeeded',otherCharge)
+  const otherReport=await h.api('/api/reports/experiences?serviceId='+otherService.id)
+  assert.equal(otherReport.experiences[0].netReceiptCents,6000,'Conflicting booking references require owner review')
 
   const report=await h.api(path,undefined,{as:manager})
   assert.equal(report.service.closedAt,f.at(240))
@@ -75,14 +93,20 @@ test('REPORT-004 reconciles experience inventory, attendance and signed money by
   assert.deepEqual(JSON.parse(rows[1].addOnsJson),first.addOns)
   assert.deepEqual(JSON.parse(rows[1].transactionsJson),first.transactions)
   for(const value of [f.ordinary.id,f.hold.requestId,f.hold.token,'guest0@example.test','Alex Rowan','Private dietary choice',
-   'Private attendance note','ch_ordinary','ch_unlinked','re_pending']){
+   'Private attendance note','ch_ordinary','ch_unlinked','re_pending',otherCharge.id,mismatchedRefund.id,otherBooking.id]){
    assert.ok(!JSON.stringify(report).includes(value));assert.ok(!csv.includes(value))
   }
   await h.command('team.reports',{operatorId:managerId,serviceIds:[]})
   for(const reportPath of [path,csvPath])assert.equal((await h.request(reportPath,{as:manager})).status,403)
 
   const other=await installation({origin:'https://other-venue.example.test'})
-  try{await other.api(path,undefined,{status:404});assert.equal((await other.request(csvPath)).status,404)}
+  try{
+   await other.api(path,undefined,{status:404});assert.equal((await other.request(csvPath)).status,404)
+   const archive=await h.api('/api/backup')
+   await other.api('/api/restore',{archive,confirm:'RESTORE'})
+   const restored=await other.api(path)
+   assert.deepEqual({...restored,generatedAt:report.generatedAt},report)
+  }
   finally{await other.close()}
  }finally{await h.close()}
 })
