@@ -619,8 +619,8 @@ Every capability claim on the built homepage (`src/site/landing/`, desk pages 01
 | 44 | 7:15 PM · No-show · No-show marked, "The waitlist fills the table" (Nguyen seated 7:39) | `FLOOR-006`, `FLOOR-011`, `WAIT-001`, `AGENT-002` | partial |
 | 45 | 7:15 PM · No-show · Calls to the guest and the table-ready text ("Your table is ready. We'll hold it 10 minutes.") | `FLOOR-011`, `WAIT-004`, `AGENT-005` | partial |
 | 46 | 7:15 PM · No-show · "Nguyen, 4 · quoted 35 · waited 34m" | `WAIT-003` | partial |
-| 47 | 7:48 PM · Kitchen pace · "Placemat reads tickets from Toast, Square or Clover" (mains ticket time from Toast) | `POS-001`, `POS-002`, `POS-003`, `POS-007` | missing |
-| 48 | 7:48 PM · Kitchen pace · "…and spaces the next seatings": agent suggestion applied by the host | `AGENT-003`, `AGENT-004` | partial |
+| 47 | 7:48 PM · Kitchen pace · Planned POS workflow (mains ticket time from Toast, with Square and Clover also planned) | `POS-001`, `POS-002`, `POS-003`, `POS-007` | missing |
+| 48 | 7:48 PM · Kitchen pace · Review live wait in the host queue, with a planned example of one-step agent actions | `AGENT-003`, `AGENT-004` | partial |
 | 49 | 10:40 PM · Close · "Each check from your POS lands on the guest" (average check $186, tonight $238, usually orders) | `GUEST-005`, `POS-006` | missing |
 | 50 | 10:40 PM · Close · Guest profile: Regular · 15 visits, anniversary, shellfish allergy, window table | `GUEST-001`, `GUEST-002`, `GUEST-003` | partial |
 | 51 | 10:40 PM · Close · "Texts: opted in" | `MSG-008` | missing |
@@ -637,8 +637,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 49 | 43 | 133 |
-| All | 56 | 49 | 43 | 148 |
+| Target and push further | 41 | 50 | 42 | 133 |
+| All | 56 | 50 | 42 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -771,7 +771,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `SITE-002` | Hosted demo restaurant | target | partial | `src/site/landing/hero.ts`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/demo.ts`; `tests/api/demo.test.mjs` | The demo is deployed and its homepage link is live at 1440 and 390 widths, but its start page is behind a human check that automation cannot pass, so the sample restaurant, booking page, host stand, waitlist, guest history, per-visitor privacy, idle deletion and no-send items are unproven on the live host (the sample venue and its no-send behavior are covered only by `tests/api/demo.test.mjs`). The link is a fixed href in `hero.ts`, not tied to the demo being live, so taking the demo down leaves the link until that line is removed. |
 | `AGENT-001` | Live voice and message booking agent | push-further | missing |  | No implementation of this journey exists. |
 | `AGENT-002` | Cancellation refill through completed conversations | push-further | partial | `src/placemat/commands.ts`; `src/placemat/availability.ts`; `tests/api/flows.test.mjs` | Staff can release capacity and seat waitlisted guests; no agent, offer conversation, expiry or recovered-cover attribution exists. |
-| `AGENT-003` | Honest waits from actual service pace | push-further | missing |  | No implementation of this journey exists. |
+| `AGENT-003` | Honest waits from actual service pace | push-further | partial | `src/placemat/live-wait.ts`; `public/placemat-queue.js`; `tests/live-wait-ui-journey.mjs` | The signed-in host queue uses staff-recorded courses and turn extensions for a wait range. It offers a named seating slot and a revised quote only when a fit also exists under the slower scenario. Hosts can decline the reviewed suggestion or record and optionally share the revised quote. POS signals, table holds, scheduled seating and bar offers remain open. |
 | `AGENT-004` | Feasible seating and booking improvements | push-further | done | `src/placemat/allocation-advisor.ts`; `src/placemat/inventory-advisor.ts`; `src/placemat/shift-advisor.ts`; `src/placemat/direct-inventory.ts`; `public/placemat-allocation.js`; `public/placemat-allocation-policy.js`; `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs` |  |
 | `AGENT-005` | No-show risk and reconfirmation assistance | push-further | done | `src/placemat/no-show.ts`; `public/placemat-risk.js`; `tests/api/risk.test.mjs`; `tests/risk-ui.mjs` | All acceptance points asserted through native HTTP and 1440/390 manager journeys. |
 | `AGENT-006` | Evidence-based guest recovery | push-further | missing |  | No implementation of this journey exists. |

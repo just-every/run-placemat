@@ -38,6 +38,9 @@ for (const { slug } of manifest.sections.flatMap(section => section.pages)) {
 }
 console.log('Run site passed: homepage → /run, every listed guide published and linked from /docs')
 
+const kitchen = text(home.match(/<section[^>]*\bid="kitchen"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? '')
+assert.match(kitchen, /Review live wait in the host queue.*staff-recorded courses and turn extensions/, 'AGENT-003: homepage names the available host review')
+assert.match(kitchen, /Planned POS workflow.*Square and Clover are also planned.*Planned agent actions/, 'AGENT-003: homepage labels the future features in its example')
 
 // BOUND-001 compares the meaning of the published boundary, rather than pinning its copy.
 const boundary = text(home.match(/<p[^>]*class="[^"]*mi-not[^"]*"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? '')

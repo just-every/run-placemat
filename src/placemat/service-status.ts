@@ -55,6 +55,25 @@ export function floorStage(s:State,b:Booking,now:string) {
   actor:consistent?(transition??events.at(-1))!.actor:null,needsBussing:snapshot.needsBussing}
 }
 
+/** A recorded course provides a planning floor for the remaining turn. */
+export function recordedCourse(b:Booking,events:ServiceEvent[]) {
+ if(events.at(-1)?.after.bookingStatus!==b.status)return null
+ let transition:ServiceEvent|undefined
+ const previous=new Map<string,ServiceEvent|undefined>()
+ for(const event of events){
+  previous.set(event.id,transition)
+  if(event.correctsEventId)transition=previous.get(event.correctsEventId)
+  else if(event.before.floorStatus!==event.after.floorStatus)transition=event
+ }
+ if(!transition||transition.source!=='staff-recorded')return null
+ const stage=transition.after.floorStatus
+ const fraction={mains:1/3,dessert:1/6,'check-dropped':1/12} as const
+ if(stage!=='mains'&&stage!=='dessert'&&stage!=='check-dropped')return null
+ const turn=Date.parse(b.endAt)-Date.parse(b.startAt)
+ const departure=Date.parse(transition.at)+Math.ceil(turn*fraction[stage]/60000)*60000
+ return {stage,at:transition.at,departure}
+}
+
 export function assertTablesReady(s:State,tableIds:string[],except?:string){
  if(s.bookings.some(b=>b.id!==except&&b.needsBussing&&b.tableIds.some(id=>tableIds.includes(id))))fail(409,'A selected table still needs bussing. Staff must record clearing and ready before seating another party.')
 }

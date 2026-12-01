@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 49 partial, 43 missing; 148 total.
+Inventory: 56 done, 50 partial, 42 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ Inventory: 56 done, 49 partial, 43 missing; 148 total.
 | SITE-002 | partial | `src/site/landing/hero.ts`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/demo.ts`; `tests/api/demo.test.mjs` |
 | AGENT-001 | missing |  |
 | AGENT-002 | partial | `src/placemat/commands.ts`; `src/placemat/availability.ts`; `tests/api/flows.test.mjs` |
-| AGENT-003 | missing |  |
+| AGENT-003 | partial | `src/placemat/live-wait.ts`; `public/placemat-queue.js`; `tests/live-wait-ui-journey.mjs` |
 | AGENT-004 | done | `src/placemat/allocation-advisor.ts`; `src/placemat/inventory-advisor.ts`; `src/placemat/shift-advisor.ts`; `src/placemat/direct-inventory.ts`; `public/placemat-allocation.js`; `public/placemat-allocation-policy.js`; `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs` |
 | AGENT-005 | done | `src/placemat/no-show.ts`; `public/placemat-risk.js`; `tests/api/risk.test.mjs`; `tests/risk-ui.mjs` |
 | AGENT-006 | missing |  |

@@ -1,4 +1,5 @@
 import {operationsBrowserJourney} from './operations-ui-journey.mjs'
+import {liveWaitBrowserJourney} from './live-wait-ui-journey.mjs'
 // WAIT-002: scan the real QR into the public queue, then manage and host intake.
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
@@ -66,4 +67,5 @@ try{
   }finally{for(const context of [ownerContext,guestContext,hostContext])await context.unrouteAll({behavior:'wait'});await ownerContext.close();await guestContext.close();await hostContext.close();await h.close()}
  }
  await operationsBrowserJourney(browser)
+ await liveWaitBrowserJourney(browser,transport)
 }finally{await browser.close()}

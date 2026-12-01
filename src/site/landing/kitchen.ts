@@ -1,5 +1,4 @@
-// 7:48 PM · Kitchen pace: mains ticket time from Toast climbing past the usual
-// 14 minutes, and the agent's applied suggestion to space the next seatings.
+// 7:48 PM · Kitchen pace: the current host review and a planned POS example.
 import { glyph, sky } from './glyphs'
 import { eyebrow, heading, lede, section } from './parts'
 
@@ -19,8 +18,8 @@ const chart = `<svg class="kc-chart" viewBox="0 0 600 270" role="img" aria-label
 const move = (icon: Parameters<typeof glyph>[0], tone: string, text: string) => `<li><span class="ic ${tone}">${glyph(icon)}</span><span>${text}</span></li>`
 
 export const kitchenPace = () => section('kitchen', '7:48',
-  `<div class="svc-head">${eyebrow('7:48 PM · Kitchen pace', sky.moon)}${heading('kitchen', "Seat to the kitchen's pace.")}${lede('Placemat reads tickets from Toast, Square or Clover and spaces the next seatings.')}</div>`
-  + `<div class="kc"><div class="card kc-ticket"><h3>Mains ticket time · from Toast</h3><div class="kc-plot">${chart}</div></div>`
-  + `<div class="card kc-agent"><p class="kc-badge">${glyph('headset')}<span>Agent · 7:48 PM</span></p><h3>Mains are running 8 min behind.</h3>`
+  `<div class="svc-head">${eyebrow('7:48 PM · Kitchen pace', sky.moon)}${heading('kitchen', "Seat to the kitchen's pace.")}${lede('Choose Review live wait in the host queue to see a revised estimate and a seating suggestion based on staff-recorded courses and turn extensions.')}</div>`
+  + `<div class="kc"><div class="card kc-ticket"><h3>Planned POS workflow</h3><p>Mains ticket time from Toast in this example. Square and Clover are also planned.</p><div class="kc-plot">${chart}</div></div>`
+  + `<div class="card kc-agent"><p class="kc-badge">${glyph('headset')}<span>Planned agent actions · 7:48 PM</span></p><h3>Mains are running 8 min behind.</h3>`
   + `<ul>${move('calendar', 'amber', 'Hold Tables 31 and 33 (8:00, 8 covers) until 8:10')}${move('people', 'mint', 'Seat walk-in Kim, 4 at 8:10, as quoted')}${move('list', 'lilac', 'Send the waitlist a bar snack offer (3 parties)')}</ul>`
   + `<p class="kc-done"><span class="applied">${glyph('check')}Applied 7:49</span><span class="back">${glyph('bars')}Kitchen back to 15 min by 8:20</span></p></div></div>`)
