@@ -5,7 +5,7 @@ import {assignmentFor,candidateSets,sameTables,tableArea} from './combinations'
 import {Problem,fail,id,type Actor,type Booking,type Proposal,type Service,type State} from './model'
 import {assertPacing} from './pacing'
 import {queueCanSeat,type QueueEntry} from './queue'
-import {serviceSnapshot} from './service-status'
+import {recordedCourse,serviceSnapshot} from './service-status'
 import {checkStaffing} from './staffing-capacity'
 import {fitAt} from './turn-fit'
 import {tableTurn} from './turn-policy'
@@ -80,11 +80,7 @@ function channelAllows(s:State,service:Service,row:QueueEntry,startAt:string,now
  const rule=ruleFor(service,'waitlist'),today=localTime(now,s.venue.timezone),arrival=localTime(startAt,s.venue.timezone)
  return row.partySize>=rule.minParty&&row.partySize<=rule.maxParty&&row.partySize<=rule.inquiryAbove&&!rule.blockedStarts.includes(startAt)&&!(rule.sameDayCutoff&&arrival.day===today.day&&today.clock>rule.sameDayCutoff)&&(Date.parse(arrival.day)-Date.parse(today.day))/86400000<=rule.horizonDays
 }
-/** Freeze ongoing occupancy at the supplied clock because fitAt owns a wall-clock default. */
-function fitLedger(s:State,now:string):State{
- return {...s,bookings:s.bookings.map(b=>b.status==='seated'?{...b,status:'booked' as const,expectedEndAt:new Date(Math.max(Date.parse(b.expectedEndAt??b.endAt),Date.parse(now)+1)).toISOString()}:b)}
-}
-function queueFit(s:State,service:Service,row:QueueEntry,startAt:string,now:string){
+function queueFit(s:State,service:Service,row:QueueEntry,startAt:string,now:string,requireFutureSetup:boolean){
  if(!channelAllows(s,service,row,startAt,now))return null
  const filtered=accessibleTables(s,row.requiredAccessTags??[])
  filtered.tables=filtered.tables.filter(t=>!row.preferredArea||tableArea(t)===row.preferredArea)
@@ -93,7 +89,8 @@ function queueFit(s:State,service:Service,row:QueueEntry,startAt:string,now:stri
  for(const tableIds of candidateSets(filtered).sort((a,b)=>a.length-b.length||a.join('|').localeCompare(b.join('|')))){
   try{
    assignmentFor(filtered,tableIds,row.partySize,startAt,service.startAt,row.requiredAccessTags??[],row.preferredArea)
-   const fit=fitAt(fitLedger(filtered,now),service,row.partySize,startAt,tableIds,unavailable,true,'waitlist')
+   const fit=fitAt(filtered,service,row.partySize,startAt,tableIds,unavailable,true,'waitlist',now)
+   if(requireFutureSetup&&fit.setupStartAt<now)continue
    const booking:Booking={id:`allocation-demand:${row.id}`,serviceId:service.id,guestId:row.guestId,partySize:row.partySize,startAt:fit.startAt,endAt:fit.endAt,cleanupEndAt:fit.cleanupEndAt,setupStartAt:fit.setupStartAt,tableIds:fit.tables.map(t=>t.id),status:'booked',source:'waitlist',createdAt:now,requiredAccessTags:row.requiredAccessTags,requiredArea:row.preferredArea,...fit.combination?{combination:fit.combination}:{}}
    allocation(filtered,service,row.partySize,booking,booking.tableIds,undefined,unavailable,now,true)
    const serving=checkStaffing(filtered,[booking],now,new Set(),false)[0]
@@ -105,17 +102,24 @@ function queueFit(s:State,service:Service,row:QueueEntry,startAt:string,now:stri
  return null
 }
 /** Each feasible queue placement consumes capacity for subsequent real waiting parties. */
-export function evaluateDemand(s:State,service:Service,rows:QueueEntry[],now:string):AllocationDemand{
- const ledger={...s,bookings:[...s.bookings]},waits:AllocationWait[]=[]
- let feasibleQueuedCovers=0,requestedSlotCovers=0
+export function* queuePlacements(s:State,service:Service,rows:QueueEntry[],now:string,requireFutureSetup=false){
+ const ledger={...s,bookings:[...s.bookings]}
  for(const row of rows){
   const {requestedAt,requestedSlotAt,step}=requestedSlot(service,row,now)
   let booking:Booking|null=null
   for(let t=Date.parse(requestedSlotAt);t<Date.parse(service.endAt);t+=step){
-   booking=queueFit(ledger,service,row,new Date(t).toISOString(),now)
+   booking=queueFit(ledger,service,row,new Date(t).toISOString(),now,requireFutureSetup)
    if(booking)break
   }
-  if(booking){ledger.bookings.push(booking);feasibleQueuedCovers+=row.partySize;if(booking.startAt===requestedSlotAt)requestedSlotCovers+=row.partySize}
+  if(booking)ledger.bookings.push(booking)
+  yield {row,requestedAt,requestedSlotAt,booking}
+ }
+}
+export function evaluateDemand(s:State,service:Service,rows:QueueEntry[],now:string):AllocationDemand{
+ const waits:AllocationWait[]=[]
+ let feasibleQueuedCovers=0,requestedSlotCovers=0
+ for(const {row,requestedAt,requestedSlotAt,booking} of queuePlacements(s,service,rows,now)){
+  if(booking){feasibleQueuedCovers+=row.partySize;if(booking.startAt===requestedSlotAt)requestedSlotCovers+=row.partySize}
   waits.push({waitlistId:row.id,partySize:row.partySize,requestedAt,requestedSlotAt,earliestAt:booking?.startAt??null,waitMinutes:booking?Math.max(0,(Date.parse(booking.startAt)-Date.parse(now))/60000):null,delayMinutes:booking?Math.max(0,(Date.parse(booking.startAt)-Date.parse(requestedAt))/60000):null})
  }
  return {feasibleQueuedCovers,requestedSlotCovers,waits}

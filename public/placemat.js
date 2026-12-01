@@ -22,7 +22,7 @@ import {renderAllocation} from './placemat-allocation.js';
 import {pacingFields,parsePacing,renderPacing,renderPacingWarning,warningLabel} from './placemat-pacing.js';
 import {floorLegend,stageLabel,statusEditor,shiftHandover} from './placemat-service-status.js';
 import {renderSchedules,scheduleEditor,parseSchedule,schedulePlan} from './placemat-schedules.js';
-import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagementLink} from './placemat-queue.js';
+import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagementLink,renderLiveWait} from './placemat-queue.js';
 import {turnPolicyFields,parseTurnPolicy} from './placemat-turns.js';
 import {bookingRuleFields,parseBookingRules} from './placemat-rules.js';
 import { guestProfile,profileSummary,duplicatePreview,mergePreview,mergeJournal,unmergePreview } from './placemat-profiles.js';
@@ -180,7 +180,7 @@ function tableEditor(t) { return physicalTableEditor(t,state,{esc,field,select,f
 
 function renderWaitlist() {
   const rows = state.waitlist.filter(w => w.serviceId === serviceId),s=service();
-  $('#waitlist-content').innerHTML = `<p class="help">${esc(s?.name || 'Choose or create a service first.')} · arrival times use ${esc(zone())}</p>${renderQueue(rows,{order:data.queueOrder,esc,who,time,guest,canEdit:canEdit(),canSeat:canSeat(),canIntake:canIntake(),form,field,select,seatFields:()=>startField()+tableField()+field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"')})}${canIntake() && s?.status === 'published' && !s.closedAt ? `<details><summary>Add a waiting party</summary>${form('waitlist.add',serviceField()+personFields()+queueIntakeFields({field,timezone:zone()}),'Add to waitlist')}</details>` : ''}<div id="queue-management-link"></div>${canEdit()?intakeSettings(s,{esc,form}):''}${canEdit()&&s?.status==='published'?queueCloseForm(s,{esc,form,field,time}):''}`;
+  $('#waitlist-content').innerHTML = `<p class="help">${esc(s?.name || 'Choose or create a service first.')} · arrival times use ${esc(zone())}</p>${renderQueue(rows,{order:data.queueOrder,esc,who,time,guest,canReviewWait:canIntake()&&s?.status==='published'&&!s.closedAt&&Date.parse(s.endAt)>Date.now(),canEdit:canEdit(),canSeat:canSeat(),canIntake:canIntake(),form,field,select,seatFields:()=>startField()+tableField()+field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"')})}${canIntake() && s?.status === 'published' && !s.closedAt ? `<details><summary>Add a waiting party</summary>${form('waitlist.add',serviceField()+personFields()+queueIntakeFields({field,timezone:zone()}),'Add to waitlist')}</details>` : ''}<div id="queue-management-link"></div>${canEdit()?intakeSettings(s,{esc,form}):''}${canEdit()&&s?.status==='published'?queueCloseForm(s,{esc,form,field,time}):''}`;
 }
 
 function expandedGuests() {return [...document.querySelectorAll('#guest-results > details[open]')].map(card=>card.querySelector('[data-action=guest-review]')?.dataset.id);}
@@ -372,6 +372,10 @@ async function submitForm(el) {
       }
     }
   }
+  if(['waitlist.pace-quote','waitlist.pace-decline'].includes(command)){
+    await execute(command,payload);await loadStaff();
+    notice(command==='waitlist.pace-decline'?'Suggestion declined.':'Revised wait quote recorded.','success');return;
+  }
   let saved;
   try{saved=await execute(command,payload);}
   catch(error){pacingReviews.delete(el);el.querySelector('[data-pacing-warning]')?.remove();throw error;}
@@ -397,6 +401,13 @@ document.addEventListener('input', event => {
 document.addEventListener('click', event => {
   const el = event.target.closest('[data-action]'); if (!el) return;
   const action = el.dataset.action, id = el.dataset.id;
+  if(action==='live-wait'){
+    busy(async()=>{
+      const review=await api('/api/live-wait?'+new URLSearchParams({waitlistId:id}));
+      el.nextElementSibling.innerHTML=renderLiveWait(review,{esc,time,form});
+      notice('Live wait estimate ready for review.');
+    },'Checking service pace…');return;
+  }
   if(action==='device-clear-code'){$('#device-registration').textContent='';return;}
   if(action==='device-revoke'){busy(async()=>{await api('/api/hoststand/revoke',{deviceId:id});await loadStaff();notice('Host stand revoked.','success')});return;}
   if(action==='guest-review'){

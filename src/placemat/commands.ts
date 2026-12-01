@@ -34,6 +34,7 @@ import {executeServiceStatus} from './service-status'
 import {executeSchedule,approveSchedule} from './schedules'
 import {initializeQueue,queueCanSeat,markQueueSeated,executeQueue} from './queue'
 import {normalizeRules,checkBookingRules} from './booking-rules'
+import {canReviewLiveWait,reviewedWaitQuote} from './live-wait'
 import {setEmbedOrigins,bookingAttribution} from './embed'
 import {setAnalytics,removeAnalyticsKey,savedKeys} from './analytics'
 import { fail,id,text,number,type State,type Actor,type Booking } from './model'
@@ -58,7 +59,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(actor.deviceId)before.push(deviceFence(db,actor,Date.parse(now)))
  if(actor.agent&&command!=='proposal.prepare')fail(403,'Agents prepare proposals; a person must approve them.')
  const leadCommands=['booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','booking.walkin','waitlist.seat']
- const hostCommands=['booking.late','waitlist.quote','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party']
+ const hostCommands=['booking.late','waitlist.quote','waitlist.pace-quote','waitlist.pace-decline','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party']
  if(!actor.agent&&!['owner','admin'].includes(actor.role)&&!(actor.role==='lead'&&s.leadIds?.includes(actor.id)&&leadCommands.includes(command))&&!(actor.role==='host'&&s.hostIds?.includes(actor.id)&&(hostCommands.includes(command)||['booking.walkin','waitlist.seat'].includes(command)&&mayPace(s,actor))))fail(403,'A venue manager is required.')
  if(['experienceId','ticketClassId','experienceVersion'].some(key=>p[key]!==undefined))fail(400,'Experience reservations use the guest experience availability and booking doors. No reservation was made.')
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
@@ -225,6 +226,17 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'waitlist.status':case 'waitlist.priority':case 'waitlist.quote':case 'waitlist.followup':case 'service.close':{
   result=executeQueue(s,actor,p,command,now);
   if(command==='service.close'){const report=prepareCloseReport(db,s,actor,result.id,version,now);before.push(report.statement);result={...result,closeSnapshotId:report.snapshotId}}
+  break
+ }
+ case 'waitlist.pace-quote':case 'waitlist.pace-decline':{
+  if(!canReviewLiveWait(actor))fail(403,'A host or venue manager must review service pace.')
+  const waitlistId=text(p.waitlistId,'Waiting party')
+  if(command==='waitlist.pace-decline'){
+   if(!s.waitlist.some(w=>w.id===waitlistId))fail(404,'Waitlist entry not found.')
+   result={id:waitlistId};break
+  }
+  if(p.version!==version)fail(409,'The floor changed. Review the current suggestion before recording a quote.')
+  result=executeQueue(s,actor,{...reviewedWaitQuote(s,waitlistId,now,p.quoteKey),guestVisible:p.guestVisible},'waitlist.quote',now)
   break
  }
  case 'booking.stage':case 'booking.status':{

@@ -55,6 +55,17 @@ export function floorStage(s:State,b:Booking,now:string) {
   actor:consistent?(transition??events.at(-1))!.actor:null,needsBussing:snapshot.needsBussing}
 }
 
+/** A recorded course provides a planning floor for the remaining turn. */
+export function recordedCourse(s:State,b:Booking,now:string) {
+ const stage=floorStage(s,b,now)
+ const fraction={mains:1/3,dessert:1/6,'check-dropped':1/12} as const
+ if(stage.source!=='staff-recorded'||!stage.since||stage.since>now)return null
+ if(stage.status!=='mains'&&stage.status!=='dessert'&&stage.status!=='check-dropped')return null
+ const turn=Date.parse(b.endAt)-Date.parse(b.startAt)
+ const departure=Date.parse(stage.since)+Math.ceil(turn*fraction[stage.status]/60000)*60000
+ return {kind:'course' as const,stage:stage.status,at:stage.since,departure}
+}
+
 export function assertTablesReady(s:State,tableIds:string[],except?:string){
  if(s.bookings.some(b=>b.id!==except&&b.needsBussing&&b.tableIds.some(id=>tableIds.includes(id))))fail(409,'A selected table still needs bussing. Staff must record clearing and ready before seating another party.')
 }

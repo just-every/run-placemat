@@ -914,7 +914,7 @@
       "executable": false
     },
     "public/placemat-queue.js": {
-      "sha256": "17365cc7bdc105eb418046cb4940151117021f362f0a87fb6b0d5686dce22b09",
+      "sha256": "b4d8ba3fb6308179e5d7a6e275a22df7bbf7f3eda6ebd5823ee256a76a231f58",
       "executable": false
     },
     "public/placemat-relocation.js": {
@@ -994,7 +994,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b7de5c9d0e8e66b3bff97f83605ea6ee750f867ddf499da9986d4fb07b0371a5",
+      "sha256": "719a670d9b588c9331783806c7dece8d9f14cfbd6a9b7ffbbf6593444b9f69f1",
       "executable": false
     },
     "public/plan.css": {
@@ -4330,7 +4330,7 @@
       "executable": false
     },
     "src/placemat/allocation-advisor.ts": {
-      "sha256": "feffb60a4c286a863667be3ef54c4b4acf2d93d633d70072376fbc861bba1e03",
+      "sha256": "f16ed002ceb4719369016ba3a7304f7a4dacbf57c002a1031df6c09526fbf0e6",
       "executable": false
     },
     "src/placemat/analytics-events.ts": {
@@ -4450,7 +4450,7 @@
       "executable": false
     },
     "src/placemat/commands.ts": {
-      "sha256": "add19786317ad10b743048a7a4e6e99bf1657f3a71db5f2590ab91424d792841",
+      "sha256": "7a617b60039d8750dbbdeff7f1f56f53298f6afce8b0ccff0cc6c47ce8749854",
       "executable": false
     },
     "src/placemat/costs-archive.mjs": {
@@ -4642,7 +4642,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "f73b350904f97db82caddd1403230972c7bde058124afeb283cd3b431e45ab42",
+      "sha256": "2c4f133b4ea5d513e56fa5cb615f6bc4853d91297c80c1aab173e0f28fa841d4",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -4699,6 +4699,10 @@
     },
     "src/placemat/late-arrivals.ts": {
       "sha256": "1f79615d6e76c9e5f07eb0a5f684f9df54543505ed0f4c17be16275211b61a0f",
+      "executable": false
+    },
+    "src/placemat/live-wait.ts": {
+      "sha256": "e43a298dd58329677d3873839263bb7e44dea3dfe729dabae6a6db2edf3deedd",
       "executable": false
     },
     "src/placemat/local-time.ts": {
@@ -4990,7 +4994,7 @@
       "executable": false
     },
     "src/placemat/service-status.ts": {
-      "sha256": "c43221fc468cb71a754d750142a8df5956d9dc0251634f706ecdc43a2ebffe08",
+      "sha256": "9477211071e04fa84db108735d3575d42e7856bd80baa56b42ef09e93feb13b4",
       "executable": false
     },
     "src/placemat/shared-device-cookie.ts": {
@@ -5034,11 +5038,11 @@
       "executable": false
     },
     "src/placemat/timeline.ts": {
-      "sha256": "dd040a4b167e208a6ee2e1a97a4bb02c24afa10f5cee046f92fe550d41c89843",
+      "sha256": "5b739f48222429601849f23a6aed19f8cf9a98bf09285515d69a1b4ae5ef5c07",
       "executable": false
     },
     "src/placemat/turn-fit.ts": {
-      "sha256": "ea4d0fa08186e26b588760674967fbbdb3d62e669bc2213f39f3650b76625f11",
+      "sha256": "3173e9fdffed999c962374ba0bef8cd3a12fbfe810dfaa9ad7f6ede20369dd28",
       "executable": false
     },
     "src/placemat/turn-policy.ts": {
@@ -5641,6 +5645,10 @@
       "sha256": "e8c1b966839b2c57d908bbb6b0d2ca5dd73242de8804af951b88d9c1ccb4fc53",
       "executable": false
     },
+    "tests/live-wait-ui-journey.mjs": {
+      "sha256": "a9ca23be29bccfdcbc9e2ccec530d803bc6349d1088459a88473f1a64a4c6a09",
+      "executable": false
+    },
     "tests/message-templates-ui.mjs": {
       "sha256": "1b2b9fd24c0062f251056eef59fe2d1356f4dd4255c4f9f016ca87c90aa48ac2",
       "executable": false
@@ -5678,7 +5686,7 @@
       "executable": false
     },
     "tests/queue-ui.mjs": {
-      "sha256": "6c3942eea542acd0e163b26a22894ccafc04b01ebab95193ac93796070ced88c",
+      "sha256": "6feddb6d3c047f478ed47d9c1c1123df50751d483e5f968d17dffe2c752a18e3",
       "executable": false
     },
     "tests/refund-notices-ui.mjs": {

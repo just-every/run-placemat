@@ -48,6 +48,7 @@ import {publicCreateInquiry,publicReadInquiry,publicReplyInquiry} from './inquir
 import {adviseInventory} from './inventory-advisor'
 import {adviseShiftAdjustments} from './shift-advisor'
 import {adviseAllocations} from './allocation-advisor'
+import {canReviewLiveWait,liveWait} from './live-wait'
 import {noShowReport} from './no-show'
 import {pacingReport} from './pacing'
 import {seatingPreview,issuePacingReview} from './pacing-review'
@@ -87,6 +88,7 @@ import {reservationSearch} from './reservation-search'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const paths=new Set(['/api/booking-mail','/api/payments/ledger','/api/payments/ledger/payout','/api/payments/ledger/adjustment','/api/payments/guarantees','/api/payments/guarantees/issue','/api/payments/guarantees/end','/api/payments/merchant','/api/payments/merchant/connect','/api/payments/merchant/disconnect','/api/payments/merchant/collect','/api/payments/merchant/sync','/api/payments/fee-expiry','/api/payments/fee-recollection','/api/payments/fee-policy','/api/payments/fee-consent','/api/payments/fee-preview','/api/payments/fees','/finance','/api/finance','/api/onboarding','/api/onboarding/preview','/kitchen','/api/kitchen','/preshift','/api/preshift','/api/preshift.pdf','/api/audit','/api/audit.csv','/api/reports/closed','/api/reports/closed.csv','/api/reports/closed.pdf','/api/allocation-advice','/api/reports/no-show','/api/reports/performance','/api/pacing','/api/pacing/preview','/api/sections','/api/floor-version','/api/public/search','/api/public/analytics','/api/queue-qr','/api/timeline','/api/guests','/api/guests/merge-preview','/api/guests/merges','/api/guests/unmerge-preview','/api/reports/reservations','/api/reports/reservations.csv','/api/state','/api/commands','/api/public/services','/api/public/book','/api/reminders.csv','/api/agent-keys','/api/backup','/api/restore'])
 paths.add('/api/outage/review')
+paths.add('/api/live-wait')
 /** `defer` hands work to the runtime after the response (waitUntil); BOOK-002 analytics sends use it so a provider never delays a guest. */
 export async function placematResponse(request:Request,env:Bindings,defer:(work:Promise<unknown>)=>void):Promise<Response|null>{
  if(new URL(request.url).pathname==='/api/booking-mail/events')return bookingMailEvents(request,env)
@@ -353,6 +355,12 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const bookings=state.bookings.filter(b=>b.serviceId===serviceId)
    const now=new Date().toISOString()
    return json({...adviseAllocations(state,serviceId,now),inventory:adviseInventory(state,serviceId,now),shifts:adviseShiftAdjustments(state,serviceId,now),current:{bookedCovers:bookings.filter(b=>b.status==='booked').reduce((n,b)=>n+b.partySize,0),seatedCovers:bookings.filter(b=>b.status==='seated').reduce((n,b)=>n+b.partySize,0),physicalSeats:state.tables.filter(t=>!t.retiredAt&&t.inventoryKind!=='pool').reduce((n,t)=>n+t.seats,0)}})
+  }
+  if(path==='/api/live-wait'){
+   if(!canReviewLiveWait(actor!))fail(403,'A host or venue manager must review service pace.')
+   if(request.method!=='GET')return json({error:'Method not allowed'},405)
+   const {state,version}=await load(env.DB)
+   return json({...liveWait(state,text(url.searchParams.get('waitlistId'),'Waiting party'),new Date().toISOString()),version})
   }
   if(path==='/api/reports/closed'||path==='/api/reports/closed.csv'||path==='/api/reports/closed.pdf'){
    person(actor!)
