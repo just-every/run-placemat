@@ -67,9 +67,10 @@ function validateStaffing(s,tables){
 export default {
  product:'hospitality/placemat',
  // BOOK-002/DATA-003: analytics keys are write-only secrets and never leave the installation; a restore needs them entered again.
- excludeTables:['agent_door_relay','pm_group_guest_codes','pm_feedback_settings','pm_feedback_credentials','pm_diner_mail_limits','pm_diner_sessions','pm_diner_challenges','pm_payment_operation_custody','pm_report_schedules','pm_report_deliveries','pm_stripe_merchant','pm_stripe_collection_custody','pm_reservation_requests','pm_integration_keys','pm_integration_limits','pm_integration_audit','pm_integration_events','pm_integration_subscriptions','pm_integration_deliveries','pm_booking_holds','pm_fee_credentials','pm_booking_management','pm_group_invites','pm_group_links','pm_group_admins','pm_group_tokens','pm_group_home','pm_host_pins','pm_host_devices','pm_host_security_events','pm_agent_keys','pm_public_limits','pm_assertions','pm_analytics_keys','pm_analytics_results'],
+ excludeTables:['agent_door_relay','pm_group_guest_codes','pm_feedback_settings','pm_feedback_credentials','pm_diner_mail_limits','pm_diner_sessions','pm_diner_challenges','pm_payment_operation_custody','pm_report_schedules','pm_report_deliveries','pm_stripe_merchant','pm_stripe_collection_custody','pm_reservation_requests','pm_integration_keys','pm_integration_limits','pm_integration_audit','pm_integration_events','pm_integration_subscriptions','pm_integration_deliveries','pm_booking_holds','pm_guest_sms_links','pm_fee_credentials','pm_booking_management','pm_group_invites','pm_group_links','pm_group_admins','pm_group_tokens','pm_group_home','pm_host_pins','pm_host_devices','pm_host_security_events','pm_agent_keys','pm_public_limits','pm_assertions','pm_analytics_keys','pm_analytics_results'],
  exportRow(table,row){
   if(table==='pm_group_guests')return {...row,preferences:0,visits:0,rebooking:0}
+  if(table==='pm_guest_sms_permissions')return {...row,historical:1}
   if(table==='pm_booking_mail')return {...row,historical:1}
   if(table==='pm_reviews')return {...row,historical:1}
   if(table==='pm_state'){const state=portableFeedbackState(JSON.parse(row.data));if(state.serviceChanges)state.serviceChanges=portableServiceChanges(state.serviceChanges);for(const p of state.proposals??[])if(p.plan?.snapshot?.serviceChanges)p.plan.snapshot.serviceChanges=portableServiceChanges(p.plan.snapshot.serviceChanges);return {...row,data:JSON.stringify(state)}}
@@ -93,6 +94,14 @@ export default {
   await validateReviews(read,rows,guests)
   await validateBookingMail(read,rows,guests)
   const bookingContacts=await read('pm_booking_contacts')
+  const smsPermissions=await read('pm_guest_sms_permissions'),retainedGuests=new Set(guests.filter(row=>!JSON.parse(row.data).erased).map(row=>row.id))
+  const smsBookingIds=new Set((rows.length?JSON.parse(rows[0].data).bookings:[]).map(booking=>booking.id))
+  for(const permission of smsPermissions){
+   if(!retainedGuests.has(permission.guest_id)||!smsBookingIds.has(permission.booking_id)||!/^\+1[0-9]{10}$/.test(permission.phone)
+    ||permission.historical!==1||permission.policy!=='booking-sms-v1'||!['reservation','marketing'].includes(permission.purpose)
+    ||!Number.isFinite(Date.parse(permission.granted_at))
+    ||(permission.withdrawn_at===null?permission.withdrawal_source!==null:!Number.isFinite(Date.parse(permission.withdrawn_at))||!['guest-preferences','guest-merge'].includes(permission.withdrawal_source)))throw Error('Invalid guest SMS permission')
+  }
   for(const row of guests){const g=JSON.parse(row.data);if(g.id!==row.id||typeof g.name!=='string'||typeof g.email!=='string'||typeof g.notes!=='string')throw Error('Invalid guest')}
   if(!rows.length){if(reports.length||(await read('pm_guest_merges')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
   const s=JSON.parse(rows[0].data)

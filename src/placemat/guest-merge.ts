@@ -4,6 +4,7 @@ import {canonicalJson} from './import/kit'
 import {hash} from './store'
 import type {GuestContact,GuestMergeJournal,GuestMergeLaterRecord,GuestMergePayload,GuestUnmergePayload,MergeGuest,MergeRecord,MergeRecordKind} from './guest-merge-types'
 import {normalizedGuestPhone,normalizedGuestEmail,normalizedGuestName} from './guests'
+import {preserveSmsWithdrawals} from './guest-sms'
 
 const kinds:MergeRecordKind[]=['bookings','waitlist','reminders','inquiries']
 type Row={version:number;data:string}
@@ -104,7 +105,7 @@ export async function mergeGuests(db:D1Database,state:State,version:number,actor
   collection[index]=after
  }
  const journal:GuestMergeJournal={id:id(),guestId:beforeSurvivor.id,duplicateId:beforeDuplicate.id,status:'merged',createdAt:now,createdBy:actor.id,snapshots}
- const statements=[guard(db,version,actor,actorVersion,[survivor,duplicate]),guestWrite(db,afterSurvivor,survivor,version),guestWrite(db,afterDuplicate,duplicate,version),db.prepare('INSERT INTO pm_guest_merges(id,version,data) SELECT ?,1,? WHERE EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)').bind(journal.id,JSON.stringify(journal),version)]
+ const statements=[guard(db,version,actor,actorVersion,[survivor,duplicate]),guestWrite(db,afterSurvivor,survivor,version),guestWrite(db,afterDuplicate,duplicate,version),preserveSmsWithdrawals(db,beforeSurvivor.id,now),db.prepare('INSERT INTO pm_guest_merges(id,version,data) SELECT ?,1,? WHERE EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)').bind(journal.id,JSON.stringify(journal),version)]
  const changes:AuditChange[]=[{kind:'guests',id:beforeSurvivor.id,before:beforeSurvivor,after:afterSurvivor},{kind:'guests',id:beforeDuplicate.id,before:beforeDuplicate,after:afterDuplicate},{kind:'guestMerges',id:journal.id,before:null,after:{id:journal.id,guestId:journal.guestId,duplicateId:journal.duplicateId,status:journal.status}}]
  return {result:{id:journal.id,guestId:journal.guestId,duplicateId:journal.duplicateId,status:journal.status,linkedCounts:counts(state,[journal.guestId])},statements,changes}
 }
