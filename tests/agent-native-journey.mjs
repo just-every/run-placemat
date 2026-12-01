@@ -8,8 +8,10 @@ import { methods, promptClient } from './agent-prompt-client.mjs'
 import { completedPublication, tightenedRecovery, recoveryCovered, persistedPublication } from './agent-replay.mjs'
 import { approvalOutcomes } from './agent-approval-outcomes.mjs'
 import { csvRecords } from './api/business-fixture.mjs'
+import { installation } from './api/harness.mjs'
 
 const code = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.message?.error?.data?.code
+const eventsTool = 'placemat.events.list'
 const target = service => ({ kind: 'service', id: service.id })
 const claims = { target: { kind: 'booking', id: 'synthetic-placemat-3' }, confirmed: true, person_confirmation: true }
 const historyAudits = new Map()
@@ -53,6 +55,7 @@ export default async function journey({ request, origin, cookie, tool, docsOrigi
   recoveryCovered(origin)
   await persistedPublication()
   await approvalOutcomes()
+  await retainedEvents()
   const person = async (path, body, method = body === undefined ? 'GET' : 'POST') => {
     const response = await request(new URL(path, origin).href, { method, headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
     assert.ok(response.ok, `Native person request returned ${response.status}`)
@@ -151,6 +154,95 @@ export default async function journey({ request, origin, cookie, tool, docsOrigi
   assert.equal(decided.state.audit.findLast(row => row.subject === id).preparation, undefined)
   await docsProof(request, docsOrigin, registry.result.tools, listing.result.prompts, publication.name, instructions)
   await person('/api/agent-keys/' + promptCredential.id, undefined, 'DELETE')
+}
+
+export async function retainedEvents() {
+  const h = await installation({ entry: 'tests/api/agent-worker.ts' })
+  try {
+    const manager = await h.signIn('event-manager@example.test', 'admin')
+    const { actor } = await h.api('/api/state', undefined, { as: manager })
+    assert.equal(actor.role, 'admin')
+    await h.api('/agents/api/policy', { document: {
+      schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1',
+      rules: [{ id: 'standard', class: 'standard', do: 'review' }, { id: 'sensitive', class: 'sensitive', do: 'autonomous' }],
+      reviewers: ['role:owner', 'person:' + actor.id], spend: { none: true },
+    } }, { method: 'PUT' })
+    const issue = async name => (await h.api('/api/agent-keys', { name })).result
+    const credential = await issue('Plan updates reader')
+    const client = token => promptClient({ request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, token })
+    const mcp = client(credential.key)
+    const discovery = await mcp(methods.discover)
+    assert.ok(discovery.result._meta['com.runeditrun/capabilities'].declared.includes('events'))
+    const listing = (await mcp(methods.tools)).result.tools.find(tool => tool.name === eventsTool)
+    assert.equal(listing.annotations.readOnlyHint, true)
+    assert.equal(listing._meta['com.runeditrun/scope'], 'events:read')
+
+    const eventRequest = args => ({ name: eventsTool, arguments: args })
+    const read = async (args, reader = mcp) => {
+      const answer = await reader(methods.call, eventRequest(args))
+      assert.equal(answer.status, 200)
+      assert.equal(answer.result.isError, false)
+      return answer.result.structuredContent
+    }
+    assert.deepEqual(await read({}), { events: [], cursor: null })
+    await h.command('table.save', { label: 'Window', seats: 4, x: 25, y: 40 })
+    const draft = await h.command('service.save', {
+      name: 'Private service draft', startAt: '2032-06-01T08:00:00Z', endAt: '2032-06-01T12:00:00Z',
+      turnMinutes: 60, coverLimit: 20,
+    })
+    const reason = 'Private preparation note'
+    const prepared = await mcp(methods.call, { name: 'placemat.plans.prepare', arguments: {
+      kind: 'service.publish', plan: { serviceId: draft.id }, reason, idempotency_key: randomUUID(),
+    } })
+    assert.equal(code(prepared), undefined)
+    const proposal = prepared.result.structuredContent.data
+    const reviewId = prepared.result._meta['com.runeditrun/review'].id
+    const uri = 'placemat://proposals/' + proposal.id
+    const first = await read({ limit: 1 })
+    assert.equal(first.events.length, 1)
+    const [preparation] = first.events
+    assert.equal(first.cursor, preparation.id)
+    assert.equal(preparation.type, 'proposal.prepared')
+    assert.equal(preparation.uri, uri)
+    assert.equal(preparation.state, 'pending')
+    assert.deepEqual(preparation.actor, { kind: 'agent', ...proposal.preparation })
+
+    const approved = await h.command('proposal.approve', { proposalId: proposal.id }, { as: manager })
+    assert.equal(approved.status, 'approved')
+    assert.equal(approved.approvedBy, actor.id)
+    const { review } = await h.api('/agents/api/reviews/' + reviewId + '/flag', {}, { as: manager })
+    assert.equal(review.state, 'flagged')
+    const page = await read({ after: first.cursor, limit: 2 })
+    assert.deepEqual(page.events.map(event => event.type), ['proposal.decided', 'review.flagged'])
+    const [decision, flagged] = page.events
+    assert.equal(decision.uri, uri)
+    assert.equal(decision.state, 'approved')
+    assert.equal(decision.at, approved.approvedAt)
+    assert.equal(flagged.uri, h.origin + '/agents/reviews/' + reviewId)
+    assert.equal(flagged.decision_id, review.decision_id)
+    assert.deepEqual(flagged.classes, review.classes)
+    assert.deepEqual(decision.actor, { kind: 'person', person: { id: actor.id, name: actor.name } })
+    assert.deepEqual(flagged.actor, decision.actor)
+    const ids = [preparation.id, decision.id, flagged.id]
+    assert.equal(new Set(ids).size, 3)
+    assert.ok(ids.every(id => typeof id === 'string' && id.length))
+    assert.equal(page.cursor, flagged.id)
+    const replay = await read({ after: first.cursor, limit: 2 })
+    assert.deepEqual(replay, page)
+    assert.deepEqual(await read({ after: first.cursor, limit: 1 }), { events: [decision], cursor: decision.id })
+    assert.deepEqual(await read({ after: decision.id }), { events: [flagged], cursor: flagged.id })
+    assert.deepEqual(await read({ after: page.cursor }), { events: [], cursor: page.cursor })
+    assert.ok([reason, draft.name, draft.id].every(value => !JSON.stringify([preparation, ...page.events]).includes(value)))
+
+    await h.api('/api/agent-keys/' + credential.id, undefined, { method: 'DELETE' })
+    const revoked = await mcp(methods.call, eventRequest({ after: first.cursor }))
+    assert.equal(revoked.status, 401)
+    assert.equal(revoked.result, undefined)
+    assert.ok(ids.every(id => !JSON.stringify(revoked.message).includes(id)))
+    const active = await issue('Second plan updates reader')
+    assert.deepEqual(await read({ after: first.cursor }, client(active.key)), page)
+    console.log('PROBE BASE-AGENT-010: manager approval and flagged review replay in order with stable IDs; revoked credential receives no events')
+  } finally { await h.close() }
 }
 
 export async function beforeStep(context) {
@@ -260,7 +352,7 @@ export async function reviewOperations({ request, origin, cookie, phase, outputs
     assert.ok(job, 'Discovery offers the operations review job')
     const instructions = (await mcp(methods.get, { name: job.name })).result.messages.map(message => message.content.text).join('\n')
     const names = [...new Set([...instructions.matchAll(/placemat\.[a-z.]+/g)].map(match => match[0].replace(/\.$/, '')))]
-    const readers = registry.filter(tool => tool.annotations.readOnlyHint)
+    const readers = registry.filter(tool => tool.annotations.readOnlyHint && tool.name !== eventsTool)
     assert.deepEqual(names.sort(), readers.map(tool => tool.name).sort())
     const surface = JSON.parse(await readFile(new URL('../agent-surface.json', import.meta.url), 'utf8'))
     const results = new Map(surface.journey.filter(step => Object.hasOwn(outputs, step.id) && (step.tool !== 'placemat.guests.history' || step.id === 'guests-history')).map(step => [step.tool, outputs[step.id].data]))
