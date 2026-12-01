@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "4b831e34e9a25d2194a7f61e814d912aa9e37e2c344d9ef6473af6a7fe33d7aa",
+      "sha256": "2ca782476375f5a2e30a15465c431945ebc268f88d0579502d264bed43e5a161",
       "executable": false
     },
     "docs/deploy.md": {
@@ -322,7 +322,7 @@
       "executable": false
     },
     "docs/MOVE-IN.md": {
-      "sha256": "2c74d21a015d70e6819b20a80c86ff7bfe7b06f1c2f19f1f9958eab795b52333",
+      "sha256": "ebd5006f531fcc0e236429296ac8078db4f6ebec68bac10619eeef0fbb911ca8",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -4682,7 +4682,7 @@
       "executable": false
     },
     "src/placemat/import/opentable-csv.ts": {
-      "sha256": "6fb6da542cc8fe18d1a3a494cad9c375a5b178beb0d8ff8729db7479f07e9963",
+      "sha256": "e75da1dae9378b6b75bd8ece8b1df080242fca78dbc1046e2e6d311238e79b69",
       "executable": false
     },
     "src/placemat/import/opentable-guests.ts": {
@@ -4690,7 +4690,7 @@
       "executable": false
     },
     "src/placemat/import/opentable.ts": {
-      "sha256": "c1c6917efee66ffb51e9ce5ae3c9f3426563f6720241276dd2deacfedbb9283e",
+      "sha256": "f1d6cd42828936681fc4a9280c46848d97b9abc1b2a85ecf8090e98c4856a454",
       "executable": false
     },
     "src/placemat/import/plan.ts": {
@@ -4726,7 +4726,7 @@
       "executable": false
     },
     "src/placemat/model.ts": {
-      "sha256": "aab24755ad4f4f3878fd1cf4d285768961cca1a63acc5556e6f9d9d00c04e3af",
+      "sha256": "550eed89860286292f920aaea4281c00334ff8ba4c27a483fcb622f076314e63",
       "executable": false
     },
     "src/placemat/money-ledger-archive.d.mts": {
@@ -5450,7 +5450,7 @@
       "executable": false
     },
     "tests/api/opentable.test.mjs": {
-      "sha256": "4606a6d588160b3902aa73edbbe28b3556fdf1086a3a090570d5470da3ae78d3",
+      "sha256": "d1dc7f2e77357e8f4b3d75a9e37971b013b5ab118adaef96fdb26b089e63a6c4",
       "executable": false
     },
     "tests/api/pacing.test.mjs": {
@@ -5674,7 +5674,7 @@
       "executable": false
     },
     "tests/opentable-ui.mjs": {
-      "sha256": "036e69c8faa8dfbd833d75ba0088008026e4a2e24d03af6731848fcab450e838",
+      "sha256": "a68f4500b4178f8a2e956ee5cb6b1f0cac5608eab113fea46fdc034750b4cd2b",
       "executable": false
     },
     "tests/operations-ui-journey.mjs": {

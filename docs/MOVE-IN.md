@@ -24,7 +24,8 @@ The import accepts dates in YYYY-MM-DD or MM/DD/YYYY and
 times in HH:MM or h:mm AM/PM. Add a UTC Offset column for a repeated local time
 during the daylight saving change. Restaurant, Restaurant ID and Reservation
 Notes are optional. Keep a header-only reservation file when there are no
-bookings to import.
+bookings to import. Restaurant names and IDs check file scope when present. When
+the reports omit them, confirm both exports came from the same restaurant.
 
 ```csv
 Reservation ID,Guest ID,Date,Time,Service,Table,Covers,Status,Reservation Notes,Restaurant

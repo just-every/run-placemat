@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,service,publicGuest} from './harness.mjs'
 import {openTableFiles} from './opentable-fixture.mjs'
+import {csvRecords} from './business-fixture.mjs'
 
 const root='/api/import/opentable'
 const preview=async(h,input)=>(await h.api(root+'/dry-run',input)).result
@@ -59,6 +60,11 @@ test('MIG-002 previews, reconciles and atomically publishes exactly one OpenTabl
   ])
   assert.equal(imported[0].guestId,ada.id)
   assert.equal(imported[0].openTable.notes,'Anniversary')
+  const download=await h.request('/api/business-export/bookings.csv')
+  assert.equal(download.status,200)
+  const exported=csvRecords(await download.text()).find(row=>row.id===imported[0].id)
+  const provenance=JSON.parse(exported.openTable_json)
+  assert.deepEqual([provenance.sourceService,provenance.sourceTables,provenance.sourceStatus,provenance.timezone],['OT Dinner',['Window A'],'Confirmed','Australia/Brisbane'])
   assert.equal(imported[0].closureEmailConsent,undefined)
   assert.equal(imported[0].feedbackEmailConsent,undefined)
   assert.equal(after.state.bookings.find(b=>b.id===existing.id).guestId,ada.id)
@@ -118,6 +124,9 @@ test('MIG-002 gives physical CSV row numbers for conflicting guests, venue scope
   const mixedIds=await preview(h,{...input,reservations:reservations.split('\n').map((row,index)=>row+','+['Restaurant ID','venue-a','venue-b','venue-a'][index]).join('\n')})
   assert.equal(mixedIds.canApply,false)
   assert.ok(mixedIds.diagnostics.some(d=>d.code==='MULTIPLE_VENUES'&&d.location.row===3))
+  const repeatedTag=await preview(h,{...input,guestbook:guestbook.replace('Regular;Window','Regular;regular;Window')})
+  assert.deepEqual(repeatedTag.counts.tags,{exported:3,reconciled:2})
+  assert.ok(repeatedTag.diagnostics.some(d=>d.code==='DUPLICATE_TAGS'&&d.location.row===2))
   const ready=await preview(h,input)
   assert.equal(ready.canApply,true)
   const hold={requestId:randomUUID(),token:randomBytes(32).toString('hex'),booking:publicGuest(s,2)}

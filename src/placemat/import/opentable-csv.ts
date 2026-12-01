@@ -57,7 +57,7 @@ function readRows(csv:string,file:string,fields:Column[],required:Column[],repor
   const row={file,line}
   if(cells.length!==keys.length){report(row,'error','COLUMN_COUNT',`Expected ${keys.length} fields, found ${cells.length}. Check delimiters and quotes.`);return []}
   const populated=ignored.filter(({index})=>cells[index].trim()).map(({label})=>label)
-  if(populated.length)report(row,'warning','UNSUPPORTED_COLUMNS',`These columns will not be imported: ${populated.join(', ')}. Review the original export and reconcile any remaining details separately.`)
+  if(populated.length)report(row,'warning','UNSUPPORTED_COLUMNS',`This row has unsupported columns (${populated.join(', ')}). Reconcile them using the original export.`)
   return [{row,get:(field:Column)=>cells[indexes.get(field)??-1]?.trim()??''}]
  })
  return {rows:parsed,total:rows.length}
@@ -102,21 +102,23 @@ export function readOpenTableCsv(guestbook:string,reservations:string,report:Rep
   const sourceId=get('guestId'),name=get('name')||splitName
   if(get('name')&&splitName&&name!==splitName)report(row,'warning','NAME_COLUMNS_DIFFER','Name differs from the combined First Name and Last Name. The preview uses Name.')
   const email=get('email').toLowerCase(),phone=get('phone'),notes=get('guestNotes'),tags=parts(get('tags'))
+  const uniqueTags=new Set(tags.map(tag=>tag.toLowerCase())).size
+  if(uniqueTags<tags.length)report(row,'warning','DUPLICATE_TAGS','Repeated tags on this row are counted once on the guest profile.')
   const consentRaw=get('consent').toLowerCase(),consentStatus=consentValues.get(consentRaw)
   const visits=get('visits'),visitCount=visits?integer(visits):undefined
   if(consentRaw&&!consentStatus&&!['unknown','not recorded','n/a'].includes(consentRaw))report(row,'warning','UNKNOWN_CONSENT','Email opt-in value is unrecognized and will stay unknown.')
   const valid=validId(sourceId)&&Boolean(name)&&name.length<=200&&email.length<=254&&(!email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))&&phone.length<=40&&(!phone||/^[+()\d\s.-]+$/.test(phone)&&/\d/.test(phone))&&notes.length<=4000&&tags.length<=20&&tags.every(tag=>tag.length<=40)&&(visitCount===undefined||Number.isSafeInteger(visitCount))
   if(!valid)report(row,'error','INVALID_GUEST','Check the guest ID, name, contact details, notes, tags and visit count against the supported format.')
-  return {row,valid,sourceId,name,email,phone,notes,tags,consentStatus,visitCount}
+  return {row,valid,sourceId,name,email,phone,notes,tags,uniqueTags,consentStatus,visitCount}
  })
  const bookings=bookingRows.rows.map(({row,get})=>{
   recordVenue(venueNames,get('venue'),row)
   recordVenue(venueIds,get('venueId'),row)
-  const sourceId=get('bookingId'),guestId=get('guestId'),localDate=date(get('date')),localTime=time(get('time')),offset=get('offset'),covers=integer(get('covers')),service=get('service'),tables=parts(get('table')),status=get('status').toLowerCase(),notes=get('reservationNotes')
-  const bookable=active.has(status)
+  const sourceId=get('bookingId'),guestId=get('guestId'),localDate=date(get('date')),localTime=time(get('time')),offset=get('offset'),covers=integer(get('covers')),service=get('service'),tables=parts(get('table')),notes=get('reservationNotes')
+  const sourceStatus=get('status'),status=sourceStatus.toLowerCase(),bookable=active.has(status)
   const valid=validId(sourceId)&&validId(guestId)&&Number.isInteger(covers)&&covers>0&&covers<=500&&(bookable||inactive.has(status))&&service.length<=120&&tables.length<=8&&tables.every(table=>table.length<=120)&&notes.length<=1000
   if(!valid)report(row,'error','INVALID_RESERVATION','Check the reservation ID, guest ID, covers, status, service, tables and notes against the supported format.')
-  return {row,valid,sourceId,guestId,localDate,localTime,offset,covers,service,tables,bookable,status,notes}
+  return {row,valid,sourceId,guestId,localDate,localTime,offset,covers,service,tables,bookable,sourceStatus,notes}
  })
  const mixedVenueRows=new Set([venueNames,venueIds].filter(venues=>venues.size>1).flatMap(venues=>[...venues.values()].flat()))
  for(const row of mixedVenueRows)report(row,'error','MULTIPLE_VENUES','These files identify more than one restaurant. Export or filter both CSVs for one restaurant.')

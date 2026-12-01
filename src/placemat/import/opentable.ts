@@ -113,7 +113,9 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
   const sourceHash=sha256(canonicalJson([row.sourceId,row.guestId,row.localDate,row.localTime,row.offset,row.at,row.covers,row.notes,service.id,tableIds]))
   const existing=state.bookings.find(booking=>booking.id===bookingId)
   if(existing){
-   if(existing.openTable?.sourceHash!==sourceHash||existing.guestId!==guest.id)report(row.row,'error','RESERVATION_CHANGED','This reservation ID was already imported with different details. Review the existing reservation on the floor.')
+   const imported=existing.openTable
+   const sourceChanged=imported?.sourceService!==undefined&&(imported.sourceService!==row.service||imported.sourceStatus!==row.sourceStatus||JSON.stringify(imported.sourceTables)!==JSON.stringify(row.tables))
+   if(imported?.sourceHash!==sourceHash||sourceChanged||existing.guestId!==guest.id)report(row.row,'error','RESERVATION_CHANGED','This reservation ID was already imported with different details. Review the existing reservation on the floor.')
    else if(existing.status!=='booked'||existing.startAt!==row.at||existing.partySize!==row.covers||existing.serviceId!==service.id||!sameTables(existing.tableIds,tableIds))report(row.row,'error','RESERVATION_DIVERGED','The reservation was edited after import. Reconcile the existing booking on the floor and remove this row from the import.')
    else allocations.push({booking:existing,row:row.row,existing:true,guestName:guest.name})
    continue
@@ -125,7 +127,7 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
    if(rule.blockedStarts.includes(row.at))throw new Problem(409,'This arrival time is blocked. Review the service before importing.')
    const {tables:_,...slot}=fitAt(ledger,service,row.covers,row.at,tableIds,[],false,'opentable')
    const booking:Booking={id:bookingId,serviceId:service.id,guestId:guest.id,partySize:row.covers,...slot,tableIds,status:'booked',source:'opentable',createdAt:now,
-    openTable:{sourceId:row.sourceId,sourceHash,localDate:row.localDate,localTime:row.localTime,offset:row.offset,timezone,notes:row.notes}}
+    openTable:{sourceId:row.sourceId,sourceHash,localDate:row.localDate,localTime:row.localTime,offset:row.offset,timezone,sourceService:row.service,sourceTables:row.tables,sourceStatus:row.sourceStatus,notes:row.notes}}
    const [serving]=checkStaffing(ledger,[booking],now)
    recordServing(booking,serving,actor.id,now,action)
    ledger.bookings.push(booking)
@@ -144,7 +146,7 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
  const consent=(status:'opted-in'|'opted-out'|undefined)=>pair(source.guests.filter(row=>row.consentStatus===status).length,acceptedGuests.filter(row=>row.consentStatus===status).length)
  const counts={
   guests:pair(source.guestRows,people.size),reservations:pair(arrivals.length,accepted.length),covers:pair(sum(arrivals,row=>row.covers||0),sum(accepted,row=>row.covers)),
-  tags:pair(sum(source.guests,row=>row.tags.length),sum(acceptedGuests,row=>new Set(row.tags.map(tag=>tag.toLowerCase())).size)),
+  tags:pair(sum(source.guests,row=>row.tags.length),sum(acceptedGuests,row=>row.uniqueTags)),
   notes:pair(sum([...source.guests,...arrivals],row=>Number(Boolean(row.notes))),sum([...acceptedGuests,...accepted],row=>Number(Boolean(row.notes)))),
   optedIn:consent('opted-in'),optedOut:consent('opted-out'),unknown:consent(undefined),
  }
