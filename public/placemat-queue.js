@@ -32,7 +32,7 @@ export function queueIntakeFields({field,timezone}) {
 export function renderLiveWait(review,{esc,time,form}) {
  const {range,suggestion,sources}=review;
  const estimate=!range?'No seating time could be forecast in the remaining service.':range.maxMinutes===null
-  ?`At least ${range.minMinutes} minutes. No later seating fits if the floor runs slower.`
+  ?`At least ${range.minMinutes} minutes. No seating fits in the slower scenario.`
   :`Revised wait estimate: ${range.minMinutes}–${range.maxMinutes} minutes`;
  const signal=source=>{
   const records=[];
@@ -43,13 +43,13 @@ export function renderLiveWait(review,{esc,time,form}) {
   return `<li><strong>${esc(source.tables.join(', '))}</strong> · ${esc(records.join(' · '))}</li>`;
  };
  const hidden=(name,value)=>`<input type="hidden" name="${name}" value="${esc(value)}">`;
- const party=hidden('waitlistId',review.waitlistId);
+ const party=hidden('waitlistId',review.waitlistId)+hidden('version',review.version);
  return `<div class="card"><h5>Live service pace</h5><p><strong>${esc(estimate)}</strong></p>
  ${suggestion?`<p>Suggested seating: ${esc(time(suggestion.at))} at ${esc(suggestion.tables.join(', '))}. Check that the table is ready before seating.</p>`:''}
  <p class="help">Checked ${esc(time(review.generatedAt))}. The range checks recorded pace and a ${review.slotMinutes}-minute delay against table fit, queue order, staffing and kitchen limits.</p>
  ${sources.length?`<ul aria-label="Recorded service pace">${sources.map(signal).join('')}</ul>`:'<p class="help">The forecast uses the published schedule and currently recorded availability.</p>'}
- ${review.quoteKey?form('waitlist.pace-quote',party+hidden('version',review.version)+hidden('quoteKey',review.quoteKey)+'<label><input type="checkbox" name="guestVisible" value="true"> Share on the private guest status page</label>','Record revised quote'):''}
- ${suggestion?form('waitlist.pace-decline',party,'Decline suggestion'):''}</div>`;
+ ${review.quoteKey?form('waitlist.pace-quote',party+hidden('quoteKey',review.quoteKey)+'<label><input type="checkbox" name="guestVisible" value="true"> Share on the private guest status page</label>','Record revised quote'):''}
+ ${suggestion?form('waitlist.pace-decline',party+hidden('suggestionRef',review.suggestionRef),'Decline suggestion'):''}</div>`;
 }
 export function partyEditor(row,{esc,form,field}) {
  return form('waitlist.party',`<input type="hidden" name="waitlistId" value="${esc(row.id)}">`+field('Party size','partySize','number',row.partySize,'required min="1" max="500"'),'Update party size');

@@ -53,6 +53,8 @@ export async function liveWaitBrowserJourney(browser,transport){
   assert.equal(revised.sources[0].extendedAt,at(55))
   assert.deepEqual(revised.suggestion,{at:at(120),tables:[table.label],tableIds:[table.id]})
   await h.command('waitlist.pace-quote',{waitlistId:waiting.id,version:course.version,quoteKey:course.quoteKey},{...asHost,status:409})
+  await h.command('waitlist.pace-decline',{waitlistId:waiting.id,version:course.version,suggestionRef:course.suggestionRef},{...asHost,status:409})
+  await h.command('waitlist.pace-decline',{waitlistId:waiting.id,version:revised.version,suggestionRef:course.suggestionRef},{...asHost,status:409})
   const before=await h.api('/api/state'),guestBefore=await guestView(),messages=h.messages.length
   await hostPage.goto(h.origin+'/app#waitlist')
   const card=hostPage.locator('#waitlist-content article').filter({has:hostPage.getByRole('heading',{name:'Waiting six · 6 guests',exact:true})})
@@ -77,6 +79,39 @@ export async function liveWaitBrowserJourney(browser,transport){
   assert.equal((await guestView()).entry.quote.maxMinutes,65)
   assert.deepEqual(applied.state.bookings,before.state.bookings)
 
+  await advance(56)
+  const accidental=await h.command('booking.stage',{bookingId:six.id,floorStage:'dessert'},asHost)
+  await advance(57)
+  await h.command('booking.stage',{bookingId:six.id,correctsEventId:accidental.event.id,reason:'The mains are still on the table'},asHost)
+  const corrected=await read()
+  assert.deepEqual(corrected.sources[0].course,{stage:'mains',at:at(55)})
+  assert.deepEqual(corrected.range,{minMinutes:48,maxMinutes:63})
+
+  const commitment=(await h.api('/api/public/book',{serviceId:service.id,startAt:at(180),partySize:6,name:'Later reservation',email:'later@example.test'},{as:'',status:201})).result
+  const uncertain=await read()
+  assert.deepEqual(uncertain.range,{minMinutes:48,maxMinutes:null})
+  assert.equal(uncertain.suggestion,null)
+  assert.equal(uncertain.quoteKey,null)
+  await card.getByRole('button',{name:'Review live wait'}).click()
+  await card.getByText('At least 48 minutes. No seating fits in the slower scenario.',{exact:true}).waitFor()
+  assert.equal(await card.getByRole('button',{name:'Record revised quote'}).count(),0)
+  assert.equal(await card.getByRole('button',{name:'Decline suggestion'}).count(),0)
+  await h.command('booking.stage',{bookingId:commitment.id,stage:'cancelled'})
+
+  const peer=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now,origin:'https://other-venue.example.test'})
+  try{
+   await h.api(path,undefined,{as:peer.cookie,status:401})
+   await peer.api(path,undefined,{as:hostCookie,status:401})
+   await peer.api(path,undefined,{status:404})
+   const archive=await h.api('/api/backup'),original=(await h.api('/api/state')).state
+   await peer.api('/api/restore',{archive,confirm:'RESTORE'})
+   const restored=(await peer.api('/api/state')).state
+   for(const field of ['bookings','waitlist','serviceEvents','audit'])assert.deepEqual(restored[field],original[field],field)
+   const forecast=await peer.api(path)
+   assert.deepEqual(forecast.sources,corrected.sources)
+   assert.deepEqual(forecast.range,corrected.range)
+  }finally{await peer.close()}
+
   const smaller=await h.command('waitlist.add',{serviceId:service.id,name:'Waiting four',email:'smaller@example.test',partySize:4})
   const smallerReview=await h.api('/api/live-wait?waitlistId='+smaller.id,undefined,asHost)
   assert.ok(smallerReview.suggestion.at>=at(180),'A physically free table still waits for kitchen capacity and the earlier queued party.')
@@ -94,7 +129,7 @@ export async function liveWaitBrowserJourney(browser,transport){
   await h.command('booking.stage',{bookingId:early.id,stage:'seated'},asHost)
   assert.equal((await read()).suggestion,null,'An already seated table is occupied even before the reservation start.')
   assert.deepEqual(errors,[])
-  console.log('AGENT-003 host review, decline, revised quote and kitchen capacity passed')
+  console.log('AGENT-003 host review, stale decline refusal, revised quote, kitchen capacity, observation correction and isolated backup restore passed')
  }finally{
   for(const context of [ownerContext,hostContext]){await context.unrouteAll({behavior:'wait'});await context.close()}
   await h.close()

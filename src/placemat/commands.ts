@@ -34,7 +34,7 @@ import {executeServiceStatus} from './service-status'
 import {executeSchedule,approveSchedule} from './schedules'
 import {initializeQueue,queueCanSeat,markQueueSeated,executeQueue} from './queue'
 import {normalizeRules,checkBookingRules} from './booking-rules'
-import {canReviewLiveWait,reviewedWaitQuote} from './live-wait'
+import {canReviewLiveWait,liveWait,reviewedWaitQuote} from './live-wait'
 import {setEmbedOrigins,bookingAttribution} from './embed'
 import {setAnalytics,removeAnalyticsKey,savedKeys} from './analytics'
 import { fail,id,text,number,type State,type Actor,type Booking } from './model'
@@ -229,13 +229,14 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
   break
  }
  case 'waitlist.pace-quote':case 'waitlist.pace-decline':{
-  if(!canReviewLiveWait(actor))fail(403,'A host or venue manager must review service pace.')
+  if(!canReviewLiveWait(actor,s))fail(403,'A host or venue manager must review service pace.')
   const waitlistId=text(p.waitlistId,'Waiting party')
+  if(p.version!==version)fail(409,'The floor changed. Review the current suggestion again.')
   if(command==='waitlist.pace-decline'){
-   if(!s.waitlist.some(w=>w.id===waitlistId))fail(404,'Waitlist entry not found.')
+   const {suggestionRef}=liveWait(s,waitlistId,now)
+   if(!suggestionRef||suggestionRef!==p.suggestionRef)fail(409,'The seating suggestion changed. Review the current suggestion again.')
    result={id:waitlistId};break
   }
-  if(p.version!==version)fail(409,'The floor changed. Review the current suggestion before recording a quote.')
   result=executeQueue(s,actor,{...reviewedWaitQuote(s,waitlistId,now,p.quoteKey),guestVisible:p.guestVisible},'waitlist.quote',now)
   break
  }

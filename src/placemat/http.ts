@@ -357,9 +357,9 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    return json({...adviseAllocations(state,serviceId,now),inventory:adviseInventory(state,serviceId,now),shifts:adviseShiftAdjustments(state,serviceId,now),current:{bookedCovers:bookings.filter(b=>b.status==='booked').reduce((n,b)=>n+b.partySize,0),seatedCovers:bookings.filter(b=>b.status==='seated').reduce((n,b)=>n+b.partySize,0),physicalSeats:state.tables.filter(t=>!t.retiredAt&&t.inventoryKind!=='pool').reduce((n,t)=>n+t.seats,0)}})
   }
   if(path==='/api/live-wait'){
-   if(!canReviewLiveWait(actor!))fail(403,'A host or venue manager must review service pace.')
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
    const {state,version}=await load(env.DB)
+   if(!canReviewLiveWait(actor!,state))fail(403,'A host or venue manager must review service pace.')
    return json({...liveWait(state,text(url.searchParams.get('waitlistId'),'Waiting party'),new Date().toISOString()),version})
   }
   if(path==='/api/reports/closed'||path==='/api/reports/closed.csv'||path==='/api/reports/closed.pdf'){
