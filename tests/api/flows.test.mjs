@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {makePart,ContentVerifier,ArchiveVerifier} from '../../src/modules/portability/format.mjs'
 import {readFile} from 'node:fs/promises'
 import {installation,service,publicGuest} from './harness.mjs'
+import {csvRecords} from './business-fixture.mjs'
 
 test('BOOK-001: three public reservations and a race for the last fitting combination return one real confirmation and current availability',async()=>{
  const h=await installation();try{
@@ -701,11 +702,11 @@ test('DIST-004: staff referral sources are validated, immutable and retained thr
  const h=await installation();let restored
  try{
   const {service:s}=await service(h)
-  const intake=source=>({source,contactPreference:'none',confirmationConsent:false})
+  const intake=source=>({source,contactPreference:'email',confirmationConsent:true})
   const referrals=[]
+  await h.command('booking.phone',{...publicGuest(s,0),staffIntake:intake('website')},{status:400})
   for(const [index,source] of ['google','instagram'].entries()){
    const payload={...publicGuest(s,index),staffIntake:intake(source)}
-   await h.command('booking.phone',{...payload,staffIntake:intake('website')},{status:400})
    const booking=await h.command('booking.phone',payload)
    assert.equal(booking.source,'phone')
    assert.deepEqual(booking.staffIntake,intake(source))
@@ -718,8 +719,21 @@ test('DIST-004: staff referral sources are validated, immutable and retained thr
    assert.deepEqual(changed.staffIntake,booking.staffIntake)
    referrals.push(changed)
   }
+  const download=async venue=>{
+   const response=await venue.request('/api/business-export/bookings.csv')
+   assert.equal(response.status,200)
+   return csvRecords(await response.text())
+  }
+  const exported=await download(h)
+  for(const {id,staffIntake} of referrals){
+   const row=exported.find(row=>row.id===id)
+   assert.equal(row.source,'phone')
+   assert.deepEqual(JSON.parse(row.staffIntake_json),staffIntake)
+  }
   const archive=await h.api('/api/backup')
-  restored=await installation()
+  restored=await installation({origin:'https://other-venue.example.test'})
+  await restored.api('/api/state',undefined,{as:h.cookie,status:401})
+  assert.deepEqual(await download(restored),[])
   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
   const {state}=await restored.api('/api/state')
   for(const {id,startAt,staffIntake} of referrals){
@@ -727,6 +741,7 @@ test('DIST-004: staff referral sources are validated, immutable and retained thr
    assert.equal(booking.startAt,startAt)
    assert.deepEqual(booking.staffIntake,staffIntake)
   }
+  assert.deepEqual(await download(restored),exported)
  }finally{if(restored)await restored.close();await h.close()}
 })
 
