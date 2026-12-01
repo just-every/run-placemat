@@ -42,6 +42,7 @@ import { guestFor,guestInsert,guestGuard } from './guests'
 import { load,save,guests,hash } from './store'
 import { updateGuestProfile } from './profiles'
 import {mergeGuests,unmergeGuests} from './guest-merge'
+import {saveGuestSegment} from './guest-segments'
 import {searchTables} from './reservation-search'
 import {saveCombination} from './combinations'
 import {executeStaffing} from './staffing'
@@ -64,6 +65,10 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
  switch(command){
  case 'message-template.save':{result=saveMessageTemplate(s,actor,p,now);break}
+ case 'guest.segment.save':{
+  if(actor.deviceId)fail(403,'Use your personal manager session.')
+  result=saveGuestSegment(s,p,now);break
+ }
  case 'experience.save':case 'experience.publish':case 'experience.withdraw':{result=executeExperience(s,actor,command,p,now);break}
  case 'booking.late':{result=executeLate(s,actor,p,now);break}
  case 'booking.needs':{result=executeNeeds(s,actor,p,now);break}
@@ -252,7 +257,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  for(const entry of s.audit)if(entry.at===now&&entry.actor===actor.id){entry.source=actor.companyAgent?'company-agent':actor.agent?'preparation-key':'person';if(actor.deviceId&&!priorAuditIds.has(entry.id))entry.deviceId=actor.deviceId}
  if(guestChange)s.audit.at(-1)!.changes=[guestChange]
  if(mergeChanges.length)s.audit.at(-1)!.changes=mergeChanges
- if(['message-template.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
+ if(['message-template.save','guest.segment.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
  try{await save(db,s,version,before)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}

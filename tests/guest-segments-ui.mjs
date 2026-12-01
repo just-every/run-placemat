@@ -48,9 +48,16 @@ for(const width of [1440,390]){
   await expect(results).toContainText('2 matches · 1 excluded')
   await expect(panel.getByLabel('Guest tag')).toHaveValue('Patio')
 
-  await h.command('booking.status',{bookingId:booking.id,status:'seated'})
-  await h.command('booking.status',{bookingId:booking.id,status:'completed'})
-  await h.command('guest.erase',{guestId:toErase.id,confirm:'ERASE'})
+  await page.route('**/api/guests/segments/preview?id=*',async route=>{
+   // Refresh the floor while the preview is in flight, then let it read the new snapshot.
+   const oldSearch=await page.locator('#guest-search').elementHandle()
+   await h.command('booking.status',{bookingId:booking.id,status:'seated'})
+   await h.command('booking.status',{bookingId:booking.id,status:'completed'})
+   await h.command('guest.erase',{guestId:toErase.id,confirm:'ERASE'})
+   await page.getByRole('button',{name:'Refresh',exact:true}).click()
+   await page.waitForFunction(input=>!input.isConnected,oldSearch)
+   await route.continue()
+  },{times:1})
   await panel.getByRole('button',{name:'Run saved segment'}).click()
   await expect(results).toContainText('0 matches · 2 excluded')
   await results.getByText('Why guests were excluded').click()

@@ -30,6 +30,18 @@ function validateMessageTemplates(s){
   if(!s.bookings.some(b=>b.id===m.bookingId)||!['en','es'].includes(m.language)||typeof m.message!=='string'||!Number.isSafeInteger(m.templateVersion)||m.templateVersion<0||!(m.templateVersion===0?m.templateId==='reminder-'+m.language:templates.some(t=>t.id===m.templateId&&t.language===m.language&&t.version===m.templateVersion))||!Array.isArray(m.policies)||m.policies.some(p=>!p||!['fee','experience'].includes(p.source)||typeof p.id!=='string'||!Number.isSafeInteger(p.version)||p.version<1||typeof p.terms!=='string'||!p.terms.trim()))throw Error('Invalid reviewed reminder')
  }
 }
+function validateGuestSegments(segments){
+ if(segments===undefined)return
+ if(!Array.isArray(segments))throw Error('Invalid guest segments')
+ const ids=new Set()
+ for(const segment of segments){
+  if(!segment||typeof segment.id!=='string'||!segment.id.trim()||segment.id.length>80||ids.has(segment.id)||
+     typeof segment.name!=='string'||!segment.name.trim()||segment.name.length>80||
+     typeof segment.createdAt!=='string'||!Number.isFinite(Date.parse(segment.createdAt))||
+     !validSegmentCriteria(segment.criteria))throw Error('Invalid guest segment')
+  ids.add(segment.id)
+ }
+}
 function validatePacing(s){
  for(const service of s.services){
   const p=service.pacing;if(p===undefined)continue
@@ -80,13 +92,8 @@ export default {
   return table==='pm_refunds'?{...row,processing_until:0}:row
  },
  requiredConfiguration:['OWNER_EMAIL','SESSION_SECRET','SETUP_TOKEN','AUTH_ORIGIN','MAIL_PROVIDER','MAIL_FROM'],
- async validateStaged({read,tables:stagedTables}) {
+ async validateStaged({read}) {
   const rows=await read('pm_state'),guests=await read('pm_guests'),reports=await read('pm_performance_reports')
-  if(stagedTables.pm_guest_segments){
-   for(const row of await read('pm_guest_segments')){
-    if(!row.id||!row.name?.trim()||row.name.length>80||!Number.isFinite(Date.parse(row.created_at))||!validSegmentCriteria(JSON.parse(row.criteria)))throw Error('Invalid guest segment')
-   }
-  }
   await validateMoneyLedger(read,rows)
   await validatePaymentOperations(read,rows,guests)
   await validateMerchantCollections(read,guests,rows)
@@ -105,6 +112,7 @@ export default {
   validateGuestMerges(guests,await read('pm_guest_merges'),s)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
   validateOnboarding(s)
+  validateGuestSegments(s.guestSegments)
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')
   if(s.reportScopes!==undefined&&(!s.reportScopes||typeof s.reportScopes!=='object'||Array.isArray(s.reportScopes)||Object.entries(s.reportScopes).some(([id,ids])=>!id||!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!s.services.some(service=>service.id===id)))))throw Error('Invalid report scope')

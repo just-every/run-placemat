@@ -288,7 +288,7 @@ A personal owner or manager session can list saved definitions with `GET /api/gu
 
 Criteria combine with AND. Use at least one of `minDaysSinceVisit`, `maxDaysSinceVisit`, `minVisits`, `source` (`online`, `phone`, `walk-in`, `waitlist`), `vipLevel` (`none`, `regular`, `vip`) or `tag` (case-insensitive exact match). Recency uses inclusive venue calendar days from the latest completed visit. Native visits use the recorded completion date when available and the reservation date otherwise. Frequency counts all completed native and imported visits. Source requires a completed native booking through that channel. Imported history has no recorded booking source.
 
-Previews return matching and excluded profiles with reasons and counts. Erased and merged-away profiles are omitted from both lists and their counts. Marketing consent and POS spend are unknown, represented by null. Service contact permissions and reservation payments do not supply either value. Only definitions are saved and exported. Each run recomputes membership from current venue data.
+Previews return matching and excluded profiles with reasons and counts, plus the floor `version` of the snapshot. Erased and merged-away profiles are omitted from both lists and their counts. Marketing consent and POS spend are unknown, represented by null. Service contact permissions and reservation payments do not supply either value. Only definitions are saved and exported. Each run recomputes membership from current venue data. Service observation corrections preserve the original departure date if the completion is reinstated.
 
 ### Counter seats and unassigned cover pools
 

@@ -15,8 +15,8 @@ export function mountGuestSegments(root,{api,esc,field,select}) {
  root.innerHTML='<details><summary>Saved guest segments</summary><div data-segment-builder></div><p role="status" data-segment-status></p><div data-segment-results></div></details>';
  const details=root.querySelector('details'),builder=root.querySelector('[data-segment-builder]');
  const status=root.querySelector('[data-segment-status]'),results=root.querySelector('[data-segment-results]');
- let version,segments=[],loading=false;
- const clear=()=>results.replaceChildren();
+ let floorVersion,resultsVersion,segments=[],loading=false;
+ const clear=()=>{results.replaceChildren();resultsVersion=undefined;};
  const options=(picker,selected='')=>{
   picker.innerHTML=`<option value="">${segments.length?'Choose a segment':'No saved segments'}</option>`+
    segments.map(segment=>`<option value="${esc(segment.id)}">${esc(segment.name)}</option>`).join('');
@@ -54,7 +54,6 @@ export function mountGuestSegments(root,{api,esc,field,select}) {
     const criteria=Object.fromEntries(Object.entries(values).filter(([,value])=>value!=='').map(([key,value])=>
      [key,draft.elements[key].type==='number'?Number(value):value]));
     if(save&&!name.trim()){status.textContent='Enter a name for this segment.';draft.elements.name.focus();return;}
-    const atVersion=version;
     clear();loading=true;builder.inert=true;status.textContent=save?'Saving segment…':'Checking current visits…';
     try {
      if(save){
@@ -64,8 +63,9 @@ export function mountGuestSegments(root,{api,esc,field,select}) {
      }else{
       const preview=isSaved?await api(endpoint+'/preview?id='+encodeURIComponent(picker.value)):await api(endpoint+'/preview',{criteria});
       if(isSaved)for(const input of draft.elements)if(input.name)input.value=input.name==='name'?preview.segment.name:preview.criteria[input.name]??'';
-      if(atVersion!==version){status.textContent='Guest records changed. Run the preview again.';return;}
+      if(preview.version<floorVersion){status.textContent='Guest records changed. Run the preview again.';return;}
       results.innerHTML=segmentResults(preview,esc);
+      resultsVersion=preview.version;
       status.textContent=`${preview.counts.matched} guests matched.`;
      }
     }catch(error){status.textContent=error.message;}
@@ -74,11 +74,11 @@ export function mountGuestSegments(root,{api,esc,field,select}) {
   }catch(error){status.textContent=`${error.message} Close and reopen saved segments to retry.`;}
   finally{loading=false;}
  });
- return floorVersion=>{
-  if(version!==floorVersion&&results.hasChildNodes()){
+ return version=>{
+  floorVersion=version;
+  if(resultsVersion!==undefined&&version>resultsVersion){
    clear();status.textContent='Guest records changed. Run the preview again.';
   }
-  version=floorVersion;
  };
 }
 

@@ -3,8 +3,7 @@ import {segmentSources,segmentVipLevels,validSegmentCriteria,type SegmentCriteri
 import {observedTimes} from './timeline'
 import type {ServiceEvent} from './service-status'
 
-type SegmentRow = {id:string;name:string;criteria:string;created_at:string}
-const segment = (row:SegmentRow) => ({id:row.id,name:row.name,criteria:JSON.parse(row.criteria) as SegmentCriteria,createdAt:row.created_at})
+export type GuestSegment = {id:string;name:string;criteria:SegmentCriteria;createdAt:string}
 const dayMs = 86_400_000
 
 function parseCriteria(value:unknown):SegmentCriteria {
@@ -16,16 +15,17 @@ function parseCriteria(value:unknown):SegmentCriteria {
 }
 
 export async function listGuestSegments(db:D1Database) {
- const rows = await db.prepare('SELECT * FROM pm_guest_segments ORDER BY name COLLATE NOCASE,id').all<SegmentRow>()
- return {segments:rows.results.map(segment),sources:segmentSources,vipLevels:segmentVipLevels}
+ const floor = await db.prepare('SELECT data FROM pm_state WHERE id=1').first<{data:string}>()
+ const state:State = floor ? JSON.parse(floor.data) : emptyState()
+ const segments = (state.guestSegments ?? []).sort((a,b)=>a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+ return {segments,sources:segmentSources,vipLevels:segmentVipLevels}
 }
 
-export async function saveGuestSegment(db:D1Database,input:{name?:unknown;criteria?:unknown}) {
+export function saveGuestSegment(state:State,input:{name?:unknown;criteria?:unknown},createdAt:string):GuestSegment {
  const name = text(input.name,'Segment name',80),criteria = parseCriteria(input.criteria)
- const row = {id:id(),name,criteria:JSON.stringify(criteria),created_at:new Date().toISOString()}
- await db.prepare('INSERT INTO pm_guest_segments (id,name,criteria,created_at) VALUES (?,?,?,?)')
-  .bind(row.id,row.name,row.criteria,row.created_at).run()
- return {segment:segment(row)}
+ const segment = {id:id(),name,criteria,createdAt}
+ ;(state.guestSegments ??= []).push(segment)
+ return segment
 }
 
 type Visits = {count:number;latestDay:number|null;sources:Set<Booking['source']>}
@@ -102,15 +102,15 @@ export async function previewGuestSegment(db:D1Database,input:{criteria?:unknown
  // Read the definition, live booking history and profiles in a single snapshot.
  const saved = 'id' in input
  const draft = saved ? null : parseCriteria(input.criteria)
- const [floor,people,definitions] = await db.batch<{data:string}&SegmentRow>([
-  db.prepare('SELECT data FROM pm_state WHERE id=1'),
+ const [floor,people] = await db.batch<{data:string;version:number}>([
+  db.prepare('SELECT data,version FROM pm_state WHERE id=1'),
   db.prepare(`SELECT data FROM pm_guests
    WHERE COALESCE(json_extract(data,'$.erased'),0)=0 AND json_extract(data,'$.mergedInto') IS NULL ORDER BY id`),
-  ...(saved ? [db.prepare('SELECT * FROM pm_guest_segments WHERE id=?').bind(input.id)] : []),
  ])
- const definition = saved ? segment(definitions.results[0] ?? fail(404,'Saved segment not found.')) : null
+ const row = floor.results[0]
+ const state:State = row ? JSON.parse(row.data) : emptyState()
+ const definition = saved ? (state.guestSegments?.find(segment=>segment.id === input.id) ?? fail(404,'Saved segment not found.')) : null
  const criteria = definition?.criteria ?? draft!
- const state:State = floor.results.length ? JSON.parse(floor.results[0].data) : emptyState()
  const guests:Guest[] = people.results.map(row=>JSON.parse(row.data))
- return {segment:definition,criteria,...evaluate(state,guests,criteria,new Date())}
+ return {segment:definition,criteria,version:row?.version ?? 0,...evaluate(state,guests,criteria,new Date())}
 }

@@ -1,9 +1,9 @@
 import type {Actor,State} from './model'
 
-/** Snapshots and the identity-change journal remain manager-only on every reader. */
-export function filterMergeAudit(state:State,actor:Actor):State {
- if(!actor.agent&&['owner','admin'].includes(actor.role))return state
- state.audit=state.audit.filter(event=>!['guest.merge','guest.unmerge'].includes(event.action))
+/** Guest identity changes and saved segment definitions stay manager-only in audit views. */
+export function filterPrivateGuestAudit(state:State,actor:Actor):State {
+ if(!actor.agent&&!actor.deviceId&&['owner','admin'].includes(actor.role))return state
+ state.audit=state.audit.filter(event=>!['guest.merge','guest.unmerge','guest.segment.save'].includes(event.action))
  return state
 }
 export async function readMergeJournal(db:D1Database,guestId:string){

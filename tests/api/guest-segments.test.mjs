@@ -20,6 +20,8 @@ test('CRM-001: managers save visit segments whose live previews track a returnin
    await h.api(preview,lapsedRegulars,opts)
   }
   await h.api(segments,lapsedRegulars,{as:manager,headers:{origin:other.origin},status:403})
+  await h.api(preview,lapsedRegulars,{as:manager,headers:{origin:other.origin},status:403})
+  await h.api('/api/commands',{command:'guest.segment.save',payload:lapsedRegulars},{as:member,status:403})
   for(const criteria of [{},{minVisits:0},{minVisits:'2'},{minVisits:1.5},{minDaysSinceVisit:70,maxDaysSinceVisit:45},{source:'imported'},{source:['online']},{vipLevel:'inferred'},{tag:' '},{minVisits:2,guestIds:[returning.id]}]){
    await h.api(preview,{criteria},{as:manager,status:400})
   }
@@ -39,14 +41,22 @@ test('CRM-001: managers save visit segments whose live previews track a returnin
   const {segment}=await h.api(segments,lapsedRegulars,{as:manager,status:201})
   const saved=preview+'?id='+segment.id
   assert.deepEqual((await h.api(segments)).segments,[segment])
+  assert.ok(!JSON.stringify(await h.api('/api/state',undefined,{as:member})).includes(segment.name))
+  assert.deepEqual((await h.api('/api/audit?action=guest.segment.save',undefined,{as:member})).rows,[])
+  const {rows:[savedEvent]}=await h.api('/api/audit?action=guest.segment.save',undefined,{as:manager})
+  assert.equal(savedEvent.subject,segment.id)
+  assert.deepEqual(savedEvent.changes.find(change=>change.id===segment.id).after,segment)
+  assert.equal((await h.request('/api/business-export/guest-segments.csv',{as:manager})).status,403)
   assert.deepEqual((await h.api(saved)).matches,draft.matches)
   assert.deepEqual((await other.api(segments)).segments,[])
+  await other.api(segments,undefined,{as:manager,status:401})
   await other.api(saved,undefined,{status:404})
 
   await h.command('booking.status',{bookingId:booking.id,status:'seated'})
   assert.deepEqual((await h.api(saved)).matches,draft.matches,'A seated reservation has yet to become a completed visit')
   await h.command('booking.status',{bookingId:booking.id,status:'completed'})
   const live=await h.api(saved)
+  assert.ok(live.version>draft.version)
   assert.deepEqual(live.matches.map(g=>g.guestId),[toErase.id])
   const lapsed=live.excluded.find(g=>g.guestId===returning.id)
   assert.equal(lapsed.completedVisits,3)
@@ -67,11 +77,31 @@ test('CRM-001: managers save visit segments whose live previews track a returnin
   const exported=csvRecords(await (await h.request('/api/business-export/guest-segments.csv')).text())
   assert.equal(exported.length,1)
   assert.equal(exported[0].id,segment.id)
+  assert.equal(exported[0].name,segment.name)
+  assert.equal(exported[0].createdAt,segment.createdAt)
   assert.deepEqual(JSON.parse(exported[0].criteria_json),segment.criteria)
+  assert.deepEqual(JSON.parse(exported[0].data_json),segment)
   const archive=await h.api('/api/backup')
   await other.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual((await other.api(segments)).segments,[segment])
   assert.deepEqual(await other.api(saved),erased)
  }finally{await h.close();await other.close()}
+})
+
+test('CRM-001: a backup without segment definitions restores existing guest history',async()=>{
+ const h=await installation(),restored=await installation({origin:'https://restored-venue.example.test'})
+ try{
+  const {returning}=await guestSegmentsFixture(h)
+  const archive=await h.api('/api/backup')
+  const rows=archive.filter(line=>line.kind==='part').flatMap(part=>part.items)
+  const floor=rows.find(item=>item.kind==='row'&&item.table==='pm_state')
+  assert.ok(floor,'The backup includes the venue state')
+  assert.doesNotMatch(JSON.stringify(floor),/guestSegments/)
+  await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual((await restored.api(segments)).segments,[])
+  const draft=await restored.api(preview,{criteria:lapsedRegulars.criteria})
+  assert.ok(draft.matches.some(guest=>guest.guestId===returning.id))
+ }finally{await h.close();await restored.close()}
 })
 
 test('CRM-001: correcting a correction restores the original visit date',async()=>{
