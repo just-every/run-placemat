@@ -11,6 +11,11 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   let venue, response, query, selected, page = 0, working = false;
   let areas = [], accessTags = [], experiences = [], menus = new Map();
   let contact = {name: '', email: '', phone: ''}, requests, experienceCart, closureEmailConsent=false, feedbackEmailConsent=false;
+  const smsOptions = {
+    reservationSmsConsent: 'Text me updates about my reservations.',
+    marketingSmsConsent: 'Text me offers and news from this restaurant.',
+  };
+  let smsChoices = {};
   const find = selector => root.querySelector(selector);
   const action = (label, value, disabled = false) => `<button type="button" class="secondary" data-public-action="${value}"${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
   const fullTime = value => new Intl.DateTimeFormat('en-US', {
@@ -28,6 +33,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const values = new FormData(form);
     closureEmailConsent=values.has('closureEmailConsent');
     feedbackEmailConsent=values.has('feedbackEmailConsent');
+    smsChoices = Object.fromEntries(Object.keys(smsOptions).map(name => [name, values.has(name)]));
     experienceCart=selected?.experienceId?readCart(form):undefined;
     requests={...readRequests(form),preorders:readPreorders(form,menus.get(selected?.serviceId))};
     contact = Object.fromEntries(['name', 'email', 'phone'].map(name => [name, String(values.get(name) || '')]));
@@ -105,7 +111,9 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     if (!selected) { target.innerHTML = ''; return; }
     const experience=selected.experienceId?experiences.find(entry=>entry.id===selected.experienceId):undefined;
     if(selected.experienceId&&(!experience||!experience.bookingAvailable||experience.kind!=='free')){target.innerHTML='<p role="alert">This experience is not available for online booking. Search again or contact the venue. No booking has been made.</p>';return;}
-    target.innerHTML = `<article class="card"><h2>Your selected visit</h2><p>${esc(slotLabel(selected))}</p><p>${esc(constraints())}</p><p class="help">Availability is checked again when you confirm.</p><form data-public-command="book"><fieldset><div class="form-grid">${field('Your name', 'name', 'text', contact.name, 'required maxlength="200" autocomplete="name"')}${field('Email', 'email', 'email', contact.email, 'required autocomplete="email"')}${field('Phone (optional)', 'phone', 'tel', contact.phone, 'autocomplete="tel"')}<label class="wide"><input type="checkbox" name="closureEmailConsent"${closureEmailConsent?' checked':''}>Email me about a closure or proposed relocation for this reservation.</label><label class="wide"><input type="checkbox" name="feedbackEmailConsent"${feedbackEmailConsent?' checked':''}>Email me a survey after this visit, an optional public review invitation, and replies about my feedback. I can withdraw this permission in the survey.</label>${counterSeats()}${requestFields(field,requests?.requests,response?.inventoryOptions?.some(i=>i.name===query.area))}${preorderFields(menus.get(selected.serviceId),{esc,field})}${experience?cartFields(experience,query.partySize,experienceCart,esc,selected.serviceId)+experienceDisclosure(experience):''}<div class="wide"><button type="submit">Confirm booking</button><button type="button" class="secondary" data-public-action="hold">Hold and review</button></div></div></fieldset></form></article>`;
+    const smsFields = Object.entries(smsOptions).map(([name, label]) =>
+      `<label><input type="checkbox" name="${name}"${smsChoices[name] ? ' checked' : ''}> ${label}</label>`).join('');
+    target.innerHTML = `<article class="card"><h2>Your selected visit</h2><p>${esc(slotLabel(selected))}</p><p>${esc(constraints())}</p><p class="help">Availability is checked again when you confirm.</p><form data-public-command="book"><fieldset><div class="form-grid">${field('Your name', 'name', 'text', contact.name, 'required maxlength="200" autocomplete="name"')}${field('Email', 'email', 'email', contact.email, 'required autocomplete="email"')}${field('Phone (optional)', 'phone', 'tel', contact.phone, 'autocomplete="tel"')}<fieldset class="wide"><legend>Text preferences (optional)</legend>${smsFields}<p class="help">Use a US mobile number for texts. Booking does not require either choice.</p></fieldset><label class="wide"><input type="checkbox" name="closureEmailConsent"${closureEmailConsent?' checked':''}>Email me about a closure or proposed relocation for this reservation.</label><label class="wide"><input type="checkbox" name="feedbackEmailConsent"${feedbackEmailConsent?' checked':''}>Email me a survey after this visit, an optional public review invitation, and replies about my feedback. I can withdraw this permission in the survey.</label>${counterSeats()}${requestFields(field,requests?.requests,response?.inventoryOptions?.some(i=>i.name===query.area))}${preorderFields(menus.get(selected.serviceId),{esc,field})}${experience?cartFields(experience,query.partySize,experienceCart,esc,selected.serviceId)+experienceDisclosure(experience):''}<div class="wide"><button type="submit">Confirm booking</button><button type="button" class="secondary" data-public-action="hold">Hold and review</button></div></div></fieldset></form></article>`;
   }
   function counterSeats(){
     const inventory=response?.inventoryOptions?.find(i=>i.name===query.area&&i.kind==='counter');
@@ -141,7 +149,15 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     if(selected.experienceId&&!find('[name="acknowledgedExperienceTerms"]')?.checked)throw new Error('Read and agree to the experience terms before confirming.');
     const form=find('[data-public-command=book]');
     const embedOrigin = document.body.dataset.embedOrigin;
-    const payload = {...contact,...requests, closureEmailConsent:find('[name="closureEmailConsent"]')?.checked===true, feedbackEmailConsent:find('[name="feedbackEmailConsent"]')?.checked===true, ...(embedOrigin ? {embedOrigin} : {}), ...analytics.bookingFields(), partySize: query.partySize, area: query.area,
+    const phone = contact.phone.trim();
+    const digits = phone.replace(/\D/g, '');
+    const usNumber = /^\+?[\d(). -]+$/.test(phone) &&
+      /^[2-9][0-9]{2}[2-9][0-9]{6}$/.test(digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits) &&
+      (!phone.startsWith('+') || digits.length === 11);
+    if (Object.values(smsChoices).some(Boolean) && !usNumber) {
+      throw new Error('Enter a valid US phone number for texts, or clear the text choices.');
+    }
+    const payload = {...contact,...requests,...smsChoices, closureEmailConsent:find('[name="closureEmailConsent"]')?.checked===true, feedbackEmailConsent:find('[name="feedbackEmailConsent"]')?.checked===true, ...(embedOrigin ? {embedOrigin} : {}), ...analytics.bookingFields(), partySize: query.partySize, area: query.area,
       ...(find('[name="counterSeats"]')?.value?{tableIds:find('[name="counterSeats"]').value.split(',')} : {}),
       requiredAccessTags: [...query.requiredAccessTags], serviceId: selected.serviceId, startAt: selected.startAt,
       ...(selected.experienceId?{experienceId:selected.experienceId,ticketClassId:selected.ticketClassId,experienceVersion:selected.experienceVersion,acknowledgedExperienceTerms:true,experienceCart:readCart(form)}:{})};
@@ -166,12 +182,15 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   function confirmed(result){
     venue??={timezone:result.timezone};
     const partySize=result.partySize;query={...(query||{}),partySize,area:result.area||'',requiredAccessTags:result.requiredAccessTags||[],experienceId:result.experienceId||'',ticketClassId:result.ticketClassId||''};
+    const smsLink = result.smsPreferencesUrl
+      ? `<p><a href="${esc(result.smsPreferencesUrl)}"${document.body.dataset.embedOrigin ? ' target="_blank" rel="noopener noreferrer"' : ''}>Manage text preferences</a>. Save this private link to change your choices later.</p>`
+      : '';
     if(result.experienceCancellation){
-      root.innerHTML=`<article class="booking-confirmation"><h2>Reservation cancelled</h2><p>The venue cancelled your seating for ${esc(result.experienceCancellation.name)}.</p><p>${partySize} guests · ${esc(fullTime(result.startAt))}</p><p>Booking reference<br><code>${esc(result.id)}</code></p><p>Contact the venue with questions about your reservation.</p>${recoveryOnly?'':action('Make another booking', 'another')}</article>`;
+      root.innerHTML=`<article class="booking-confirmation"><h2>Reservation cancelled</h2><p>The venue cancelled your seating for ${esc(result.experienceCancellation.name)}.</p><p>${partySize} guests · ${esc(fullTime(result.startAt))}</p><p>Booking reference<br><code>${esc(result.id)}</code></p><p>Contact the venue with questions about your reservation.</p>${recoveryOnly?'':action('Make another booking', 'another')}${smsLink}</article>`;
       notice('Your reservation is cancelled.');
       return;
     }
-    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p></article>`;
+    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p>${smsLink}</article>`;
     notice('Your booking is confirmed.', 'success');
   }
   async function run(work, message) {
@@ -200,7 +219,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     document.querySelector('#venue-line').textContent = `${venue.name} · All times in ${venue.timezone}`;
     menus = new Map(bootstrap.services.map(s=>[s.id,s.preorderItems||[]]));
     analytics.offer(bootstrap.analytics, venue);
-    contact = {name: '', email: '', phone: ''};requests=undefined;closureEmailConsent=false;feedbackEmailConsent=false;
+    contact = {name: '', email: '', phone: ''};requests=undefined;closureEmailConsent=false;feedbackEmailConsent=false;smsChoices={};
     query??={date:today(),partySize:2,area:'',requiredAccessTags:[],experienceId:'',ticketClassId:''};
     if(await checkout.recover())return true;
     await search({date: today(), partySize: 2, area: '', requiredAccessTags: [],experienceId:'',ticketClassId:''});
@@ -217,6 +236,12 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
       if (nextQuery) { await search(nextQuery); analytics.track('search', query.partySize); notice('Availability updated. Choose an arrival time.'); }
       else await book();
     }, nextQuery ? 'Checking availability…' : 'Confirming booking…');
+  });
+  root.addEventListener('input', event => {
+    if (event.target.name !== 'phone') return;
+    const form = event.target.closest('[data-public-command="book"]');
+    if (!form) return;
+    for (const name of Object.keys(smsOptions)) form.elements.namedItem(name).checked = false;
   });
   root.addEventListener('change', event => {
     if (working) return;

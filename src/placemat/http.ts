@@ -21,6 +21,8 @@ import {refundWebhook,refundFollowups} from './refund-events'
 import {sendRefundNotice,refundNotices,refundNoticeAudit} from './refund-notices'
 import {readManagement,previewManagement,commitManagement} from './booking-management'
 import {managementPage} from './booking-management-view'
+import {guestSmsSummaries,smsPreferences} from './guest-sms'
+import {smsPreferencesPage} from './guest-sms-view'
 import {sendServiceOutreach,guestRelocation} from './service-outreach'
 import {relocationPage} from './service-relocation-view'
 import {bookingMailEvents} from './booking-management-mail-events'
@@ -94,6 +96,7 @@ paths.add('/api/outage/review')
 paths.add('/api/live-wait')
 paths.add('/api/guests/segments')
 paths.add('/api/guests/segments/preview')
+for(const path of ['/sms-preferences','/api/public/sms-preferences/status','/api/public/sms-preferences/withdraw'])paths.add(path)
 /** `defer` hands work to the runtime after the response (waitUntil); BOOK-002 analytics sends use it so a provider never delays a guest. */
 export async function placematResponse(request:Request,env:Bindings,defer:(work:Promise<unknown>)=>void):Promise<Response|null>{
  if(new URL(request.url).pathname==='/api/booking-mail/events')return bookingMailEvents(request,env)
@@ -143,6 +146,15 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/v1/owner-reservations')return await ownerReservationResponse(request,env)
   const integration=await integrationResponse(request,env);if(integration)return integration
   const shared=await sharedDeviceResponse(request,env);if(shared)return shared
+  if(path==='/sms-preferences'){
+   if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
+   return smsPreferencesPage(request)
+  }
+  if(path.startsWith('/api/public/sms-preferences/')){
+   if(request.method!=='POST')return json({error:'Method not allowed'},405)
+   originCheck(request,env)
+   return json(await smsPreferences(env.DB,await jsonBody(request),path.endsWith('/withdraw')))
+  }
   if(path==='/manage-booking'){if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);return managementPage(request)}
   if(path.startsWith('/api/public/booking-management/')){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
@@ -430,11 +442,19 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   }
   if(path==='/api/guests'&&request.method==='GET'){
    const people=await guests(env.DB),review=url.searchParams.get('review')
-   if(review!==null)return json({review:duplicateReview(people,(await load(env.DB)).state,review)})
+   const canReviewSms=!actor!.agent&&!actor!.deviceId&&['owner','admin'].includes(actor!.role)
+   if(review!==null){
+    const result=duplicateReview(people,(await load(env.DB)).state,review)
+    if(!canReviewSms)return json({review:result})
+    const summaries=await guestSmsSummaries(env.DB,[result.selected,...result.candidates,...result.households].map(entry=>entry.guest.id))
+    const withSms=<T extends {guest:{id:string}}>(entry:T)=>({...entry,smsPermissions:summaries.get(entry.guest.id)})
+    return json({review:{...result,selected:withSms(result.selected),candidates:result.candidates.map(withSms),households:result.households.map(withSms)}})
+   }
    const matches=searchGuests(people,url.searchParams.get('search')??'')
-   const history=!actor!.agent&&!actor!.deviceId&&['owner','admin'].includes(actor!.role)
-    ?await returnOfferHistory(env.DB,actor!,matches.map(g=>g.id)):undefined
-   return json({guests:matches,returnOfferHistory:history})
+   if(!canReviewSms)return json({guests:matches})
+   const summaries=await guestSmsSummaries(env.DB,matches.map(guest=>guest.id))
+   const history=await returnOfferHistory(env.DB,actor!,matches.map(guest=>guest.id))
+   return json({guests:matches.map(guest=>({...guest,smsPermissions:summaries.get(guest.id)})),returnOfferHistory:history})
   }
   if(path==='/api/queue-qr'&&request.method==='GET'){
    const {state}=await load(env.DB),service=state.services.find(s=>s.id===url.searchParams.get('serviceId'))??fail(404,'Service not found.')

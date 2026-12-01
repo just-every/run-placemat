@@ -18,6 +18,8 @@ Placemat checks the file's integrity and that it fits together before restoring 
 
 Instagram and Facebook profile links keep their IDs, campaigns and revocation status. Reservation attribution still refers to the original link. If the venue changes its domain, copy active links from Settings and update them on the social profiles.
 
+Settings restores require a compatible Placemat schema. For an older archive, use the Placemat version that created it or run `rer import` on a fresh local installation to check whether it can apply the intervening migrations safely.
+
 ## Erased guests and older backups
 
 When you erase a guest, Placemat refuses to restore an older backup it knows still holds that guest. When restoring an older backup somewhere new, also choose a later backup in **Trusted later backup for erasure journal**, so the new installation learns of erasures made since.

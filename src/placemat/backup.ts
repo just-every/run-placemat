@@ -1,7 +1,7 @@
 import { createPortability,readArchive,PortabilityError,type Manifest,type Part,type Closing } from '../modules/portability/index.mjs'
 import deploymentSpec from '../../management/integration/deployment-spec.json'
 import policy from './archive-policy.mjs'
-import {returnOfferMigration} from './return-offers-archive.mjs'
+import {additiveArchiveMigration} from './archive-migrations.mjs'
 import { fail,Problem } from './model'
 export const portability=(db:D1Database)=>createPortability({db,policy})
 
@@ -22,6 +22,8 @@ function refusal(error:unknown):unknown{
  if(code.startsWith('target_not_empty:'))return new Problem(status,'Nothing was restored. This installation already holds venue data, and a backup only restores into an empty installation so it can never overwrite a venue in use. Start a fresh Placemat and finish its setup, then restore there.')
  if(code==='erasure_epoch'||code.startsWith('erased_row:'))return new Problem(status,erasedGuest)
  if(['part_checksum','content_checksum','archive_checksum','part_missing','parts_missing'].includes(code))return new Problem(status,damaged)
+ if(code==='guest_sms_permission')return new Problem(status,'Nothing was restored. The backup contains invalid guest text permission evidence. Download a fresh backup from the original installation and try again.')
+ if(code.startsWith('schema_mismatch'))return new Problem(status,'Nothing was restored. This backup uses a different Placemat schema. Restore on its original version, or use rer import to check whether the migrations can be applied safely.')
  if(code==='later_journal')return new Problem(status,'Nothing was restored. The later backup chosen for the erasure journal does not come from the same venue as this backup. Choose a newer backup downloaded from the installation that made it.')
  if(code.startsWith('schema_mismatch'))return new Problem(status,'Nothing was restored. This backup has a different database schema. For an older backup, use the migration-aware rer import command.')
  return error
@@ -34,13 +36,14 @@ export async function restore(db:D1Database,archive:any,actor:string,journal?:an
  const manifest=archive[0] as Manifest,closing=archive.at(-1) as Closing
  const later=journal?.[0]
  if(journal!==undefined&&(!Array.isArray(journal)||later?.product!=='hospitality/placemat'||later?.kind!=='manifest'))fail(400,'Choose a trusted later Placemat backup for the erasure journal.')
- const migrations=Array.isArray(manifest.tables)&&!manifest.tables.some(table=>table?.name==='pm_return_offers')
-  ?()=>returnOfferMigration(db,policy,deploymentSpec.migrations.filter(file=>file.binding==='DB')):undefined
+ const migrations=Array.isArray(manifest.tables)&&['pm_return_offers','pm_guest_sms_permissions'].some(name=>!manifest.tables.some(table=>table?.name===name))
+  ?()=>additiveArchiveMigration(db,policy,deploymentSpec.migrations.filter(file=>file.binding==='DB')):undefined
  const service=await createPortability({db,policy,migrations})
- const id=await service.imports.create(manifest,actor).catch(error=>{throw refusal(error)})
+ let id:string|undefined
  try{
+  id=await service.imports.create(manifest,actor)
   for(const part of archive.slice(1,-1) as Part[])await service.imports.uploadPart(id,part.index,part)
   return await service.imports.finalize(id,{archiveHash:closing.archiveHash,contentHash:closing.contentHash,...(later?{laterJournal:{sourceIdentity:later.sourceIdentity,epoch:later.epoch,journal:later.journal}}:{})})
- }catch(error){await service.imports.abort(id).catch(()=>{});throw refusal(error)}
+ }catch(error){if(id)await service.imports.abort(id).catch(()=>{});throw refusal(error)}
 }
 export async function erasureCheckpoint(db:D1Database){const service=await portability(db);await db.batch([...await service.redactionStatements(),...await service.invalidateTransfersStatements()])}

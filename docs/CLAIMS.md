@@ -63,7 +63,7 @@ Inventory: 56 done, 53 partial, 39 missing; 148 total.
 | MSG-005 | partial | `src/placemat/commands.ts`; `src/placemat/downloads.ts`; `tests/api/flows.test.mjs` |
 | MSG-006 | missing |  |
 | MSG-007 | missing |  |
-| MSG-008 | partial | `src/placemat/wait-join.ts`; `src/placemat/guest-state-erasure.ts`; `tests/api/wait-join.test.mjs`; `tests/api/audit.test.mjs`; `tests/api/guests.test.mjs` |
+| MSG-008 | partial | `tests/api/guest-sms.test.mjs`; `tests/search-ui.mjs`; `src/placemat/guest-sms.ts`; `tests/api/wait-join.test.mjs` |
 | MSG-009 | partial | `tests/api/message-templates.test.mjs`; `tests/message-templates-ui.mjs`; `tests/api/demo.test.mjs`; `tests/api/reminders.test.mjs` |
 | MSG-010 | missing |  |
 | MSG-011 | missing |  |

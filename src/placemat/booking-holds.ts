@@ -7,6 +7,7 @@ import {servingFor} from './staffing-capacity'
 import {socialBookingAttribution} from './social-booking-links'
 import {fail,id,number,type CombinationSnapshot,type ServingAssignment} from './model'
 import {hash,load} from './store'
+import {recoveredSmsLink} from './guest-sms'
 
 /** An allocation commitment, never a booking or guest identity. Exclude from projections. */
 export type HoldAllocation=Partial<ServingAssignment>&{
@@ -27,7 +28,7 @@ function canonical(value:unknown):string{
 async function identity(p:HoldInput,withPayload=false){
  if(typeof p.requestId!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(p.requestId)||typeof p.token!=='string'||!randomPattern.test(p.token))return fail(400,'Keep a stable checkout request identity and a random 32-byte capability.')
  if(withPayload&&(!p.booking||typeof p.booking!=='object'||Array.isArray(p.booking)))fail(400,'Send the exact booking payload reserved by this checkout.')
- return {requestHash:await hash(p.requestId),tokenHash:await hash(p.token),payloadHash:withPayload?await hash(p.token+':'+canonical(p.booking)):undefined}
+ return {token:p.token,requestHash:await hash(p.requestId),tokenHash:await hash(p.token),payloadHash:withPayload?await hash(p.token+':'+canonical(p.booking)):undefined}
 }
 async function find(db:D1Database,requestHash:string){return db.prepare('SELECT * FROM pm_booking_holds WHERE request_hash=?').bind(requestHash).first<HoldRow>()}
 function authorize(row:HoldRow|null,tokenHash:string,payloadHash?:string):HoldRow{
@@ -35,7 +36,7 @@ function authorize(row:HoldRow|null,tokenHash:string,payloadHash?:string):HoldRo
  if(payloadHash!==undefined&&row.payload_hash!==payloadHash)fail(409,'This checkout identity already belongs to different booking details. Start a new checkout.')
  return row
 }
-async function recoveredResult(db:D1Database,row:HoldRow){
+async function recoveredResult(db:D1Database,row:HoldRow,token:string){
  const booking=await db.prepare(`SELECT CASE WHEN json_extract(b.value,'$.status')='cancelled' AND EXISTS(
   SELECT 1 FROM json_each(s.data,'$.experiences') e,
    json_each(e.value,'$.seatingCancellations') c, json_each(c.value,'$.followUps') task
@@ -47,6 +48,8 @@ async function recoveredResult(db:D1Database,row:HoldRow){
  WHERE s.id=1 AND json_extract(b.value,'$.id')=? AND COALESCE(json_extract(g.data,'$.erased'),0)=0`).bind(row.booking_id).first<{cancelled_experience:string|null}>()
  if(!booking)return fail(404,'Checkout recovery is no longer available for this reservation.')
  const result:Record<string,unknown>=JSON.parse(row.result!)
+ const smsPreferencesUrl=await recoveredSmsLink(db,row.booking_id!,token)
+ if(smsPreferencesUrl)result.smsPreferencesUrl=smsPreferencesUrl
  if(booking.cancelled_experience){
   result.status='cancelled'
   result.experienceCancellation={name:booking.cancelled_experience}
@@ -54,8 +57,8 @@ async function recoveredResult(db:D1Database,row:HoldRow){
  }
  return result
 }
-async function view(db:D1Database,row:HoldRow){
- return {hold:JSON.parse(row.allocation) as HoldAllocation,status:row.state==='active'&&row.expires_at<=new Date().toISOString()?'expired':row.state,...row.state==='completed'?{result:await recoveredResult(db,row)}:{}}
+async function view(db:D1Database,row:HoldRow,token:string){
+ return {hold:JSON.parse(row.allocation) as HoldAllocation,status:row.state==='active'&&row.expires_at<=new Date().toISOString()?'expired':row.state,...row.state==='completed'?{result:await recoveredResult(db,row,token)}:{}}
 }
 const stateFence=(db:D1Database,version:number)=>db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(version)
 function conflict(error:unknown):never{
@@ -69,12 +72,12 @@ export async function readActiveHolds(db:D1Database):Promise<HoldAllocation[]>{
 }
 /** Create/reload uses the same client-owned capability; only its digest is retained. */
 export async function createHold(db:D1Database,p:HoldInput){
- const {requestHash,tokenHash,payloadHash}=await identity(p,true),previous=await find(db,requestHash)
+ const {token,requestHash,tokenHash,payloadHash}=await identity(p,true),previous=await find(db,requestHash)
  const existing=previous&&authorize(previous,tokenHash,payloadHash),booking=p.booking!
- if(existing&&(existing.state==='completed'||booking.socialLinkId===undefined))return view(db,existing)
+ if(existing&&(existing.state==='completed'||booking.socialLinkId===undefined))return view(db,existing,token)
  const {state:s,version}=await load(db)
  const attribution=socialBookingAttribution(s,booking.socialLinkId,booking.embedOrigin)
- if(existing)return view(db,existing)
+ if(existing)return view(db,existing,token)
  const service=serviceBy(s,booking.serviceId)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
  const partySize=number(booking.partySize,'Party size',1,500),startAt=instant(booking.startAt,'Arrival')
@@ -92,10 +95,10 @@ export async function createHold(db:D1Database,p:HoldInput){
  try{await db.batch([stateFence(db,version),db.prepare("INSERT INTO pm_booking_holds(request_hash,id,token_hash,payload_hash,allocation,created_at,expires_at,state) VALUES(?,?,?,?,?,?,?,'active')").bind(requestHash,allocation.id,tokenHash,payloadHash,JSON.stringify(allocation),createdAt,expiresAt),db.prepare('DELETE FROM pm_assertions'),db.prepare('UPDATE pm_state SET version=version+1 WHERE id=1 AND version=?').bind(version)])}
  catch(error){
   const raced=await find(db,requestHash)
-  if(raced)return view(db,authorize(raced,tokenHash,payloadHash))
+  if(raced)return view(db,authorize(raced,tokenHash,payloadHash),token)
   conflict(error)
  }
- return view(db,(await find(db,requestHash))!)
+ return view(db,(await find(db,requestHash))!,token)
 }
 /** Release only unconfirmed checkouts for the revoked link, in the same state write. */
 export function abandonSocialLinkHolds(db:D1Database,linkId:string){
@@ -103,20 +106,20 @@ export function abandonSocialLinkHolds(db:D1Database,linkId:string){
 }
 export async function readHold(db:D1Database,p:HoldInput){
  const key=await identity(p)
- return view(db,authorize(await find(db,key.requestHash),key.tokenHash))
+ return view(db,authorize(await find(db,key.requestHash),key.tokenHash),key.token)
 }
 export async function abandonHold(db:D1Database,p:HoldInput){
  const key=await identity(p),row=authorize(await find(db,key.requestHash),key.tokenHash)
- if(row.state!=='active')return view(db,row)
+ if(row.state!=='active')return view(db,row,key.token)
  const {version}=await load(db)
  try{await db.batch([stateFence(db,version),db.prepare("UPDATE pm_booking_holds SET state='abandoned' WHERE request_hash=? AND token_hash=? AND state='active'").bind(key.requestHash,key.tokenHash),db.prepare('DELETE FROM pm_assertions'),db.prepare('UPDATE pm_state SET version=version+1 WHERE id=1 AND version=?').bind(version)])}catch(error){conflict(error)}
- return view(db,authorize(await find(db,key.requestHash),key.tokenHash))
+ return view(db,authorize(await find(db,key.requestHash),key.tokenHash),key.token)
 }
 /** Call before allocation. Return replay immediately; otherwise exclude this hold only,
  * pin its table IDs, revalidate its full slot, and atomically save the real booking. */
 export async function holdForCompletion(db:D1Database,p:HoldInput):Promise<HoldCompletion>{
  const key=await identity(p,true),row=authorize(await find(db,key.requestHash),key.tokenHash,key.payloadHash)
- if(row.state==='completed')return {hold:JSON.parse(row.allocation),requestHash:key.requestHash,tokenHash:key.tokenHash,payloadHash:key.payloadHash!,replay:await recoveredResult(db,row)}
+ if(row.state==='completed')return {hold:JSON.parse(row.allocation),requestHash:key.requestHash,tokenHash:key.tokenHash,payloadHash:key.payloadHash!,replay:await recoveredResult(db,row,key.token)}
  if(row.state==='abandoned'&&p.booking?.socialLinkId!==undefined)socialBookingAttribution((await load(db)).state,p.booking.socialLinkId,p.booking.embedOrigin)
  if(row.state!=='active'||row.expires_at<=new Date().toISOString())fail(409,'This checkout hold expired or was abandoned. No booking or payment was made by this request.')
  return {hold:JSON.parse(row.allocation),requestHash:key.requestHash,tokenHash:key.tokenHash,payloadHash:key.payloadHash!}

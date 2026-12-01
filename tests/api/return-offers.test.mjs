@@ -187,11 +187,12 @@ test('CRM-006 restores a backup from before the additive return-offer migration'
  try{
   const {migrations}=JSON.parse(await readFile('management/integration/deployment-spec.json','utf8'))
   const names=migrations.filter(file=>file.binding==='DB').map(file=>file.name)
-  assert.equal(names.at(-1),'0059_return_offers.sql')
-  const earlier=names.slice(0,-1)
-  // Migration 0059 only creates the table and its index. Dropping it gives the
-  // fixture the previous schema while exercising the production backup door.
-  await source.db.prepare('DROP TABLE pm_return_offers').run()
+  const returnOffersMigration=names.indexOf('0059_return_offers.sql')
+  assert.ok(returnOffersMigration>0)
+  const earlier=names.slice(0,returnOffersMigration)
+  // Drop each empty additive table to reproduce the schema before the wave.
+  for(const table of ['pm_return_offers','pm_guest_sms_permissions','pm_guest_sms_links'])
+   await source.db.prepare('DROP TABLE '+table).run()
   for(const [installation,applied] of [[source,earlier],[destination,names]]){
    await installation.db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)').run()
    await installation.db.prepare("INSERT INTO d1_migrations SELECT key+1,value,'2026-01-01' FROM json_each(?)").bind(JSON.stringify(applied)).run()
@@ -202,7 +203,7 @@ test('CRM-006 restores a backup from before the additive return-offer migration'
   assert.deepEqual(archive[0].migrations,earlier)
   assert.ok(!archive[0].tables.some(table=>table.name==='pm_return_offers'))
   const {result}=await destination.api('/api/restore',{archive,confirm:'RESTORE'})
-  assert.deepEqual(result.bridged.tables,['pm_return_offers'])
+  assert.deepEqual(result.bridged.tables.toSorted(),['pm_guest_sms_permissions','pm_return_offers'])
   assert.deepEqual((await destination.api('/api/state')).state.bookings,(await source.api('/api/state')).state.bookings)
   const {guestId}=(await destination.api('/api/state')).state.bookings.find(b=>b.id===booking.id)
   assert.deepEqual((await history(destination,guestId)).offers,[])

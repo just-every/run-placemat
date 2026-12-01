@@ -1,0 +1,8 @@
+import {fontHead} from '../base/font-head'
+import {themeFrame} from '../base/theme-frame'
+import branding from '../branding.json'
+
+export async function smsPreferencesPage(request:Request){
+ const frame=await themeFrame({href:'/rer-theme.css',productName:branding.name,accentColor:branding.primaryColor})
+ return new Response(request.method==='HEAD'?null:`<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Text preferences</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css"><script type="module" src="/placemat-sms-preferences.js"></script></head><body><main class="booking-shell">${frame.brand}<h1>Text preferences</h1><p id="sms-phone"></p><p id="notice" role="status" aria-live="polite">Opening your preferences…</p><div id="sms-choices" hidden><section class="card"><h2>Reservation updates</h2><p data-sms-status="reservation"></p><button type="button" data-withdraw="reservation" hidden>Stop reservation texts</button></section><section class="card"><h2>Marketing</h2><p data-sms-status="marketing"></p><button type="button" data-withdraw="marketing" hidden>Stop marketing texts</button></section></div><noscript><p>Enable JavaScript to manage text preferences.</p></noscript></main></body></html>`,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','content-security-policy':`default-src 'self'; script-src 'self'; ${frame.policy}; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`}})
+}

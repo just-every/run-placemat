@@ -330,6 +330,12 @@
       "name": "0059_return_offers.sql",
       "sha256": "45631c112b4cd572902da199e549043a96d5866875d9c446e14f739e593bb8d1",
       "sql": "CREATE TABLE pm_return_offers (\n id TEXT PRIMARY KEY,\n guest_id TEXT NOT NULL REFERENCES pm_guests(id) ON DELETE CASCADE,\n perk TEXT NOT NULL CHECK(length(trim(perk)) BETWEEN 1 AND 500),\n expires_on TEXT NOT NULL,\n timezone TEXT NOT NULL,\n recovery_id TEXT REFERENCES pm_feedback_visits(id) ON DELETE CASCADE,\n issued_at TEXT NOT NULL,\n issued_by TEXT NOT NULL,\n booking_id TEXT,\n visit_at TEXT,\n redeemed_at TEXT,\n redeemed_by TEXT,\n CHECK((booking_id IS NULL AND visit_at IS NULL AND redeemed_at IS NULL AND redeemed_by IS NULL)\n    OR (booking_id IS NOT NULL AND visit_at IS NOT NULL AND redeemed_at IS NOT NULL AND redeemed_by IS NOT NULL))\n);\nCREATE INDEX pm_return_offers_guest ON pm_return_offers(guest_id,issued_at,id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0060_guest_sms_permissions.sql",
+      "sha256": "4bf9e3e5bae49a1010e276da5429c4cc7251673aa289a4eca9a83cd6a170ef72",
+      "sql": "CREATE TABLE pm_guest_sms_permissions (\n guest_id TEXT NOT NULL REFERENCES pm_guests(id),\n phone TEXT NOT NULL,\n purpose TEXT NOT NULL CHECK(purpose IN ('reservation', 'marketing')),\n booking_id TEXT NOT NULL,\n granted_at TEXT NOT NULL,\n policy TEXT NOT NULL CHECK(policy='booking-sms-v1'),\n withdrawn_at TEXT,\n withdrawal_source TEXT CHECK(withdrawal_source IN ('guest-preferences', 'guest-merge')),\n historical INTEGER NOT NULL DEFAULT 0 CHECK(historical IN (0, 1)),\n CHECK((withdrawn_at IS NULL) = (withdrawal_source IS NULL)),\n PRIMARY KEY (guest_id, phone, purpose)\n);\n\nCREATE TABLE pm_guest_sms_links (\n token_hash TEXT PRIMARY KEY,\n booking_id TEXT NOT NULL UNIQUE,\n guest_id TEXT NOT NULL REFERENCES pm_guests(id),\n phone TEXT NOT NULL\n);\nCREATE INDEX pm_guest_sms_links_guest ON pm_guest_sms_links(guest_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

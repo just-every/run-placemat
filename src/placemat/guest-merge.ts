@@ -4,6 +4,7 @@ import {canonicalJson} from './import/kit'
 import {hash} from './store'
 import type {GuestContact,GuestMergeJournal,GuestMergeLaterRecord,GuestMergePayload,GuestUnmergePayload,MergeGuest,MergeRecord,MergeRecordKind} from './guest-merge-types'
 import {normalizedGuestPhone,normalizedGuestEmail,normalizedGuestName} from './guests'
+import {guardSmsMerge,preserveSmsWithdrawals,smsMergeReview} from './guest-sms'
 
 const kinds:MergeRecordKind[]=['bookings','waitlist','reminders','inquiries']
 type Row={version:number;data:string}
@@ -62,12 +63,15 @@ function conflicts(a:MergeGuest,b:MergeGuest){
  const left=facts(a),right=facts(b)
  return (Object.keys(left) as Array<keyof typeof left>).filter(field=>!same(left[field],right[field])).map(field=>({field,selected:left[field],candidate:right[field]}))
 }
-async function mergeToken(state:State,survivor:GuestRow,duplicate:GuestRow){
- return hash(canonicalJson({survivor:{version:survivor.version,guest:survivor.guest},duplicate:{version:duplicate.version,guest:duplicate.guest},records:linked(state,[survivor.guest.id,duplicate.guest.id])}))
+async function mergeContext(db:D1Database,state:State,guestId:string,duplicateId:string){
+ const {survivor,duplicate}=await pair(db,guestId,duplicateId)
+ const sms=await smsMergeReview(db,guestId,duplicateId)
+ const review=await hash(canonicalJson({survivor:{version:survivor.version,guest:survivor.guest},duplicate:{version:duplicate.version,guest:duplicate.guest},records:linked(state,[guestId,duplicateId]),sms:sms.snapshot}))
+ return {survivor,duplicate,sms,review}
 }
 export async function mergeReview(db:D1Database,state:State,guestId:string,duplicateId:string){
- const {survivor,duplicate}=await pair(db,guestId,duplicateId)
- return {guestId,duplicateId,review:await mergeToken(state,survivor,duplicate),survivor:survivor.guest,duplicate:duplicate.guest,conflicts:conflicts(survivor.guest,duplicate.guest),linkedCounts:counts(state,[guestId,duplicateId]),permissions:permissionPlan(state,survivor.guest,duplicate.guest),notice:'Selected profile values stay selected. Both originals, notes, provenance and history are retained in the private merge journal. Contact permissions stay with their original contact; restrictive or unrecorded consent is never promoted. No message is sent.'}
+ const {survivor,duplicate,sms,review}=await mergeContext(db,state,guestId,duplicateId)
+ return {guestId,duplicateId,review,survivor:survivor.guest,duplicate:duplicate.guest,conflicts:conflicts(survivor.guest,duplicate.guest),linkedCounts:counts(state,[guestId,duplicateId]),permissions:permissionPlan(state,survivor.guest,duplicate.guest),smsPermissions:sms.permissions,notice:'Selected profile values stay selected. Both originals, notes, provenance and history are retained in the private merge journal. Contact permissions stay with their original contact; restrictive or unrecorded consent is never promoted. No message is sent.'}
 }
 function contacts(guest:MergeGuest):GuestContact[]{
  const entries:GuestContact[]=[...(guest.contacts??[]),...(['email','phone'] as const).filter(kind=>!!guest[kind]).map(kind=>({kind,value:guest[kind],sourceGuestId:guest.id,...guest.provenance?.[kind]?{provenance:guest.provenance[kind]}:{}}))]
@@ -77,8 +81,8 @@ function contacts(guest:MergeGuest):GuestContact[]{
 export async function mergeGuests(db:D1Database,state:State,version:number,actor:Actor,payload:GuestMergePayload,now:string){
  const actorVersion=await manager(db,actor)
  if(payload?.confirm!=='MERGE')fail(400,'Explicitly confirm MERGE after reviewing both profiles.')
- const {survivor,duplicate}=await pair(db,payload.guestId,payload.duplicateId)
- if(payload.review!==await mergeToken(state,survivor,duplicate))fail(409,'A guest or linked record changed. Review the merge again.')
+ const {survivor,duplicate,sms,review}=await mergeContext(db,state,payload.guestId,payload.duplicateId)
+ if(payload.review!==review)fail(409,'A guest, linked record or contact permission changed. Review the merge again.')
  const beforeSurvivor=survivor.guest,beforeDuplicate=duplicate.guest
  const afterSurvivor:MergeGuest={...structuredClone(beforeSurvivor),contacts:[...contacts(beforeSurvivor),...contacts(beforeDuplicate)],history:[...(beforeSurvivor.history??[]),...(beforeDuplicate.history??[])]}
  const afterDuplicate:MergeGuest={...structuredClone(beforeDuplicate),mergedInto:beforeSurvivor.id}
@@ -104,7 +108,7 @@ export async function mergeGuests(db:D1Database,state:State,version:number,actor
   collection[index]=after
  }
  const journal:GuestMergeJournal={id:id(),guestId:beforeSurvivor.id,duplicateId:beforeDuplicate.id,status:'merged',createdAt:now,createdBy:actor.id,snapshots}
- const statements=[guard(db,version,actor,actorVersion,[survivor,duplicate]),guestWrite(db,afterSurvivor,survivor,version),guestWrite(db,afterDuplicate,duplicate,version),db.prepare('INSERT INTO pm_guest_merges(id,version,data) SELECT ?,1,? WHERE EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)').bind(journal.id,JSON.stringify(journal),version)]
+ const statements=[guard(db,version,actor,actorVersion,[survivor,duplicate]),guardSmsMerge(db,beforeSurvivor.id,beforeDuplicate.id,sms.snapshot),guestWrite(db,afterSurvivor,survivor,version),guestWrite(db,afterDuplicate,duplicate,version),preserveSmsWithdrawals(db,beforeSurvivor.id,now),db.prepare('INSERT INTO pm_guest_merges(id,version,data) SELECT ?,1,? WHERE EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)').bind(journal.id,JSON.stringify(journal),version)]
  const changes:AuditChange[]=[{kind:'guests',id:beforeSurvivor.id,before:beforeSurvivor,after:afterSurvivor},{kind:'guests',id:beforeDuplicate.id,before:beforeDuplicate,after:afterDuplicate},{kind:'guestMerges',id:journal.id,before:null,after:{id:journal.id,guestId:journal.guestId,duplicateId:journal.duplicateId,status:journal.status}}]
  return {result:{id:journal.id,guestId:journal.guestId,duplicateId:journal.duplicateId,status:journal.status,linkedCounts:counts(state,[journal.guestId])},statements,changes}
 }

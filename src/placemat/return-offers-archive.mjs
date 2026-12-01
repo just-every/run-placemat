@@ -1,30 +1,7 @@
-import { policy as archiveConfig, schemaIdentity } from '../modules/portability/catalogue.mjs'
-import { destinationLedger, matchMigrationLedger } from '../modules/portability/ledgers.mjs'
-import { PortabilityError } from '../modules/portability/storage.mjs'
-
 const invalid=()=>{throw Object.assign(new Error('Invalid return offer history. Nothing was restored.'),{status:400})}
 const text=(value,max=100)=>typeof value==='string'&&value.length<=max&&value.trim().length>0
 const instant=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&instant(value+'T00:00:00.000Z')
-
-/** The immediately previous archive schema differed by one empty-on-upgrade table. */
-export async function returnOfferMigration(db,policy,migrations){
- const files=new Map(migrations.map(file=>[file.name,file]))
- const ledger=await destinationLedger(db)
- const names=ledger?matchMigrationLedger(ledger,migrations):[]
- if(names.at(-1)!=='0059_return_offers.sql'||names.some((name,index)=>name!==migrations[index].name))
-  throw new PortabilityError('schema_mismatch')
- const prior=archiveConfig({...policy,excludeTables:[...policy.excludeTables,'pm_return_offers']})
- const identities=new Map([
-  [JSON.stringify(names),await schemaIdentity(db,archiveConfig(policy))],
-  [JSON.stringify(names.slice(0,-1)),await schemaIdentity(db,prior)],
- ])
- return {
-  names,sha256:name=>files.get(name)?.sha256,statements:name=>[files.get(name).sql],
-  async schemaAfter(history){return identities.get(JSON.stringify(history))??''},
-  async rowImages(){return new Map()},
- }
-}
 
 export async function validateReturnOffers(read,state,guests){
  const offers=await read('pm_return_offers')

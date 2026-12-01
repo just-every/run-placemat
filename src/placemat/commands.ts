@@ -42,6 +42,7 @@ import {setAnalytics,removeAnalyticsKey,savedKeys} from './analytics'
 import { fail,id,text,number,type State,type Actor,type Booking } from './model'
 import { instant,bookingFit,serviceBy } from './availability'
 import { guestFor,guestInsert,guestGuard } from './guests'
+import {bookingSmsChoices} from './guest-sms'
 import { load,save,guests,hash } from './store'
 import { updateGuestProfile } from './profiles'
 import {prepareReturnOffer} from './return-offers'
@@ -327,8 +328,9 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
  recordServing(b,servingFor(s,service.id,b.tableIds),'guest',b.createdAt,'booking.online')
  s.bookings.push(b);s.audit.push({id:id(),at:b.createdAt,actor:'guest',action:'booking.online',subject:b.id})
  const result={...(experienceCart?{experienceCart:{...experienceCart,dietaryChoices:[]}}:{}),...(experience.experience?{experienceId:experience.experience.id,ticketClassId:experience.experience.classId,experienceName:experience.experience.name,className:experience.experience.className}:{}),assignment:tables.map(t=>t.label).join(', '),id:b.id,startAt:b.startAt,endAt:b.endAt,cleanupEndAt:b.cleanupEndAt,partySize,preorders,area:requiredArea??null,requiredAccessTags,...requests?{requests,requestTerms:requestTerms(requests)}:{},confirmation:tables[0].inventoryKind==='pool'?`Your unassigned pool covers at ${s.venue.name} are reserved. Physical seats are assigned by the host on arrival.`:tables[0].inventoryKind==='counter'?`Your counter seats at ${s.venue.name} are booked.`:`Your table at ${s.venue.name} is booked.`,timezone:s.venue.timezone}
+ const sms=await bookingSmsChoices(db,p,b,entry.contactGuestId,checkout?.token)
  const response=held?completionResult(result):result
- try{await save(db,s,version,[guestGuard(db,entry),...(entry.fresh?[guestInsert(db,entry.guest,version)]:[]),...(held?completionStatements(db,held,response,version):[])])}
+ try{await save(db,s,version,[guestGuard(db,entry),...(entry.fresh?[guestInsert(db,entry.guest,version)]:[]),...sms.statements,...(held?completionStatements(db,held,response,version):[])])}
  catch(error){if(held){const recovered=await holdForCompletion(db,{...checkout,booking:p});if(recovered.replay)return Object.defineProperty(recovered.replay,'checkoutReplay',{value:true}) as {partySize:number;[key:string]:any}}throw error}
- return response as {partySize:number;[key:string]:any}
+ return {...response,...sms.url?{smsPreferencesUrl:sms.url}:{}} as {partySize:number;[key:string]:any}
 }
