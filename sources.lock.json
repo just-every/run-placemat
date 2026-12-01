@@ -1090,7 +1090,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "1edbd68d279673293e30eb65a16a46a09bd137c28d415ecafdec52ccbe4d88ff",
+      "sha256": "d4b1d617e12919e23d99468d5849d138d1e7a3902bbaa89fa1cc489f289c94c4",
       "executable": false
     },
     "RELEASE.json": {
@@ -1895,6 +1895,10 @@
     },
     "scripts/test-api-shard.mjs": {
       "sha256": "443f9db1e222070cef03a3a1746957b8bfb9deb1262af86638c4d8c7c06e6b43",
+      "executable": false
+    },
+    "scripts/test-budget.mjs": {
+      "sha256": "30d01ae8ed4b6983b0aac340c8ad00134476a1843353232b29e4bd5c6fc05bd0",
       "executable": false
     },
     "scripts/verify-app.mjs": {
@@ -5189,6 +5193,10 @@
       "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "2e579fe522d09fb512e13c799f7d00ef1b0f49e80d96a7f5aa3b4b8f22a9e55a",
+      "executable": false
+    },
     "tests/agent-approval-outcomes.mjs": {
       "sha256": "44b479a296afc7760fb50055639960deb2ecdd91a8aeb3d761f3ceddbd9a919b",
       "executable": false
@@ -5230,7 +5238,7 @@
       "executable": false
     },
     "tests/api/agent-prompts.test.mjs": {
-      "sha256": "ac061a6aa0c42298a07b2a0ce93524f7911d7a9893a18ee5dc4edb4fa0c8486a",
+      "sha256": "f2bf217b783c07e4aecd3a8f5fa6419b90973749e81998b7ed9469f1f7b58d21",
       "executable": false
     },
     "tests/api/agent-refusals.test.mjs": {
@@ -5478,7 +5486,7 @@
       "executable": false
     },
     "tests/api/reports.test.mjs": {
-      "sha256": "faef382da7a69f9f10c0efe106523123786e3bfec49fa1138d07f5fef59855c9",
+      "sha256": "bab6a8453a39610972ad7b766e3232f951d889c5697a7c737394849abbcae878",
       "executable": false
     },
     "tests/api/reservation-api.test.mjs": {
@@ -5738,11 +5746,11 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "0e357263491714e21be0ba348bd3894ee19048f2706a37d3cb1e0039c3a8e6b5",
+      "sha256": "e581a8c8a04db0d7cddac0e582713c98dcaef69c62a38709fd853a6d714d0b2b",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "07c15a236092821407135323c3e25a68809c2fdc2eed01baaa0a3adb27fda5f4",
+      "sha256": "4916cfe2b8339ae337d8a402ee58d0178fa1a66af000af88e1753584af47fcfa",
       "executable": false
     },
     "vite.config.ts": {

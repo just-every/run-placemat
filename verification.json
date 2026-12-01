@@ -5,6 +5,7 @@
       "browser": false,
       "hosted": false,
       "commands": [
+        "node scripts/test-budget.mjs",
         "pnpm run check --profile first-party",
         "node scripts/contract-docs.mjs check REPORT-008 REPORT-005 CRM-005"
       ]
@@ -106,6 +107,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
+        "pnpm run build --site",
         "pnpm run test:install"
       ]
     }

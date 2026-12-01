@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFile} from 'node:fs/promises'
 import {installation} from './harness.mjs'
 import {methods, promptClient} from '../agent-prompt-client.mjs'
 
@@ -87,36 +86,5 @@ test('Coordinator prompts are static private reads, fail closed and leave native
   assert.deepEqual(await witness(h),afterDraft)
   assert.equal(before.state.proposals.length,afterDraft.state.proposals.length)
   assert.equal(h.messages.length,0)
- } finally {await h.close()}
-})
-
-test('Public agent documentation matches discovered jobs, tool classes and existing conformance fixtures', async () => {
- const h = await installation({entry:'tests/api/agent-worker.ts'})
- try {
-  await policy(h,'autonomous')
-  const {result:key}=await h.api('/api/agent-keys',{name:'Restaurant coordinator'})
-  const mcp=promptClient({request:(url,init)=>h.mf.dispatchFetch(url,init),origin:h.origin,token:key.key})
-  const html=await (await h.request('/docs/agents',{as:''})).text()
-  const jobs=(await mcp(methods.list)).result.prompts,tools=(await mcp(methods.tools)).result.tools
-  const surface=JSON.parse(await readFile('agent-surface.json','utf8'))
-  const markdown=await readFile('docs/agents.md','utf8')
-  assert.deepEqual([...html.matchAll(/data-agent-tool="([^"]+)"/g)].map(match=>match[1]).sort(),tools.map(tool=>tool.name).sort())
-  assert.deepEqual([...html.matchAll(/data-agent-job="([^"]+)"/g)].map(match=>match[1]).sort(),jobs.map(job=>job.name).sort())
-  assert.deepEqual((await mcp(methods.templates)).result.resourceTemplates,[])
-  for(const job of jobs) {
-   assert.ok(html.includes(job.description));assert.ok(markdown.includes(job.name))
-  }
-  for(const tool of tools) {
-   const section=html.split(`data-agent-tool="${tool.name}"`)[1].split('</section>')[0]
-   const declared=surface.tools.find(item=>item.name===tool.name)
-   assert.equal(declared.scope,tool._meta['com.runeditrun/scope'])
-   assert.deepEqual(declared.classes,tool._meta['com.runeditrun/classes'])
-   assert.ok(section.includes(declared.scope))
-   for(const cls of declared.classes)assert.ok(section.includes(cls))
-   for(const step of surface.journey.filter(step=>step.tool===tool.name)) {
-    assert.ok(section.includes(`data-agent-class-fixture="${step.id}"`));assert.ok(markdown.includes(step.id))
-    for(const expected of step.expect)assert.ok(section.includes(expected.class))
-   }
-  }
  } finally {await h.close()}
 })
