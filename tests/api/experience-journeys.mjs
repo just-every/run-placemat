@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,publicGuest} from './harness.mjs'
+import {csvRecords} from './business-fixture.mjs'
+import {call as diner,verify as verifyDiner} from './diner-client.mjs'
 
 const choice=entry=>({experienceId:entry.id,ticketClassId:entry.ticketClasses[0].id,experienceVersion:entry.version,acknowledgedExperienceTerms:true})
 const search=(h,s,entry,extra='')=>h.api('/api/public/search?'+new URLSearchParams({date:s.startAt.slice(0,10),partySize:'2',experienceId:entry.id,ticketClassId:entry.ticketClasses[0].id})+extra,undefined,{as:''})
@@ -151,8 +153,13 @@ test('EXP-004 cancels one reviewed free seating, releases held and booked capaci
   const command=(action,payload,options)=>h.command('experience.seating.'+action,{...scope,...payload},{as:manager,...options})
   const guestToken=new URLSearchParams(f.link.hash.slice(1)).get('token')
   const manage=(action,body,options)=>h.api('/api/public/booking-management/'+action,{token:guestToken,...body},{as:'',...options})
+  const {token:dinerToken}=await verifyDiner(h,f.affected,f.affectedCheckout.email)
+  const dinerReservation=(action,body,options)=>diner(h,'management/'+action,{token:dinerToken,bookingId:f.affected.id,...body},options)
+  const recover=(action,body=f.affectedCheckout.checkout,options)=>h.api('/api/public/booking-holds/'+action,body,{as:'',...options})
   assert.equal((await manage('status')).booking.status,'booked')
+  assert.deepEqual((await recover('status')).result,f.affected)
   await command('preview',{}, {as:reader,status:403})
+  await command('preview',{}, {as:'',status:401})
   await command('cancel',{confirm:true},{status:409})
   const first=await command('preview')
   assert.deepEqual(first.bookings.map(b=>b.id),[f.affected.id]);assert.equal(first.bookings[0].purchaser.name,'Sam Patel');assert.equal(first.holds,1)
@@ -163,13 +170,26 @@ test('EXP-004 cancels one reviewed free seating, releases held and booked capaci
   const review=await command('preview')
   assert.deepEqual(review.bookings.map(b=>b.id),[f.affected.id,additional.id])
   const pending=await manage('preview',{action:'reconfirm'})
+  const dinerPending=await dinerReservation('preview',{action:'reconfirm'})
   const messages=h.messages.length,result=await command('cancel',{review:review.review,confirm:true})
   assert.deepEqual(result.cancellation.followUps.map(row=>row.status),['pending','pending'])
   const state=(await h.api('/api/state')).state
   assert.deepEqual(state.bookings.map(b=>[b.id,b.status]),[[f.affected.id,'cancelled'],[f.ordinary.id,'booked'],[f.otherExperience.id,'booked'],[f.otherDate.id,'booked'],[additional.id,'cancelled']])
   assert.equal(state.serviceEvents.find(event=>event.bookingId===f.affected.id).after.status,'cancelled')
-  const guestView=await manage('status');assert.equal(guestView.booking.status,'cancelled');assert.equal(guestView.booking.experienceCancellation.name,f.entry.name);assert.equal(guestView.booking.experienceCancellation.followUps,undefined)
+  await manage('status',{}, {status:404})
   await manage('commit',{previewId:pending.previewId,acknowledged:true},{status:404})
+  await dinerReservation('commit',{previewId:dinerPending.previewId,acknowledged:true},{status:404})
+  const guestView=await dinerReservation('status')
+  assert.equal(guestView.booking.status,'cancelled')
+  const cancellationNotice={name:f.entry.name}
+  assert.deepEqual(guestView.booking.experienceCancellation,cancellationNotice)
+  const account=await diner(h,'account',{token:dinerToken})
+  assert.deepEqual(account.bookings.map(row=>[row.id,row.experienceCancellation]),[[f.affected.id,cancellationNotice]])
+  const receipt={...f.affected,status:'cancelled',experienceCancellation:cancellationNotice,confirmation:'The venue cancelled this seating.'}
+  assert.deepEqual((await recover('status')).result,receipt)
+  assert.deepEqual((await recover('abandon')).result,receipt)
+  assert.deepEqual(await f.book(f.affectedCheckout),receipt)
+  await recover('status',{...f.affectedCheckout.checkout,token:f.stale.checkout.token},{status:404})
   await h.api('/api/public/book',f.stale,{as:'',status:409})
   assert.equal((await h.api('/api/public/booking-holds/status',f.stale.checkout,{as:''})).status,'abandoned')
   assert.equal((await h.api('/api/public/book',f.valid,{as:'',status:201})).result.experienceId,f.entry.id)
@@ -188,13 +208,27 @@ test('EXP-004 cancels one reviewed free seating, releases held and booked capaci
   const changed=await command('followup',outcome);assert.equal(changed.followUp.status,'contacted');assert.equal(changed.followUp.updatedBy,result.cancellation.actor)
   await command('followup',outcome,{status:409})
   assert.equal(h.messages.length,messages)
-  const exported=await (await h.request('/api/business-export/experiences.csv')).text();assert.match(exported,/seatingCancellations_json/);assert.match(exported,/contacted/);assert.ok(!exported.includes('guest1@example.test'))
-  const archive=await h.api('/api/backup'),copy=await installation()
+  const exportPath='/api/business-export/experiences.csv'
+  const exported=await (await h.request(exportPath)).text()
+  const exportedExperience=csvRecords(exported).find(row=>row.id===f.entry.id)
+  const persistedExperience=(await h.api('/api/state')).state.experiences.find(row=>row.id===f.entry.id)
+  assert.deepEqual(JSON.parse(exportedExperience.seatingCancellations_json),persistedExperience.seatingCancellations)
+  assert.ok(!exported.includes(f.affectedCheckout.email))
+  const archive=await h.api('/api/backup'),copy=await installation({origin:'https://other-venue.example.test'})
   try{
+   await copy.command('experience.seating.preview',scope,{as:manager,status:401})
+   await copy.command('experience.seating.preview',scope,{status:404})
+   await copy.api('/api/public/booking-holds/status',f.affectedCheckout.checkout,{as:'',status:404})
    await copy.api('/api/restore',{archive,confirm:'RESTORE'})
-   assert.equal((await copy.api('/api/state')).state.experiences.find(row=>row.id===f.entry.id).seatingCancellations[0].followUps[0].status,'contacted')
+   assert.deepEqual((await copy.api('/api/state')).state.experiences.find(row=>row.id===f.entry.id),persistedExperience)
+   assert.equal(await (await copy.request(exportPath)).text(),exported)
+   await copy.api('/api/public/booking-holds/status',f.affectedCheckout.checkout,{as:'',status:404})
    await copy.api('/api/public/book',f.input(f.service,10,f.entry),{as:'',status:409})
   }finally{await copy.close()}
+  const guestId=state.bookings.find(row=>row.id===f.affected.id).guestId
+  await h.command('guest.erase',{guestId,confirm:'ERASE'})
+  await recover('status',f.affectedCheckout.checkout,{status:404})
+  await diner(h,'account',{token:dinerToken},{status:404})
  }finally{await h.close()}
 })
 

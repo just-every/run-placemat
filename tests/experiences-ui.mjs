@@ -80,6 +80,10 @@ try{for(const width of [1440,390]){
  try{
   const manager=await staff.newPage(),visit=await purchaser.newPage(),errors=[]
   for(const page of [manager,visit])page.on('pageerror',error=>errors.push(error.message))
+  await visit.goto(http.origin+'/book')
+  await visit.evaluate(checkout=>sessionStorage.setItem('placemat-checkout',JSON.stringify(checkout)),seating.affectedCheckout.checkout)
+  await visit.reload()
+  await visit.getByRole('heading',{name:'Booking confirmed'}).waitFor()
   await staff.addCookies(cancellation.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:http.origin,secure:true,sameSite:'Lax'}}))
   await manager.goto(http.origin+'/setup');await manager.getByRole('checkbox').check();await manager.getByRole('button',{name:'Finish setup',exact:true}).click();await manager.locator('.app-main[aria-busy=false]').waitFor()
   await manager.getByRole('link',{name:'Services & tables',exact:true}).click()
@@ -100,9 +104,10 @@ try{for(const width of [1440,390]){
   await entry.getByText('Orchard tasting · Published',{exact:true}).click()
   assert.equal(await task.getByLabel('Contact outcome').inputValue(),'failed-contact')
   assert.equal(await entry.getByLabel('Seating to cancel').inputValue(),seating.later.id)
-  await visit.goto(http.origin+seating.link.pathname+seating.link.hash)
+  await visit.reload()
+  await visit.getByRole('heading',{name:'Reservation cancelled'}).waitFor()
   await visit.getByText('The venue cancelled your seating for Orchard tasting.',{exact:false}).waitFor()
-  assert.equal(await visit.getByRole('button',{name:'Review reconfirmation'}).count(),0)
+  assert.equal(await visit.getByRole('heading',{name:'Booking confirmed'}).count(),0)
   await cancellation.api('/api/public/book',seating.stale,{as:'',status:409})
   const list=(await cancellation.api('/api/state')).state.bookings
   for(const reservation of [seating.ordinary,seating.otherExperience,seating.otherDate])assert.equal(list.find(b=>b.id===reservation.id).status,'booked')

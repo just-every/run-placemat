@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b6c0d6bcbc24072b9b0ed45352c95706a5c314b885aba62222f85ae6db224af9",
+      "sha256": "157118afdf7ebdd37279fa50fbbca44a7d5b2aab1cba8727f7e4e1962cfbe2bd",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "60787bd8d249bd4878de5685cd894787c4424cd19aafc72b65648f4f4fb39da4",
+      "sha256": "ee38d3adead88985dfbf35b5bfde5130eb8b6c8e8474728c3a4a352b9b4b6478",
       "executable": false
     },
     "deploy-demo.json": {
@@ -294,7 +294,7 @@
       "executable": false
     },
     "docs/experiences.md": {
-      "sha256": "90f2bd2cd42c7de470bbf94dbd53a32a1a6c40114d3b92eb70555aff92f221c4",
+      "sha256": "ab0dc78f57132328d4de443b637f6057b083cf283f9b9a708aaad4fc5e090c35",
       "executable": false
     },
     "docs/floor-and-bookings.md": {
@@ -318,7 +318,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "34a1d1f3096e77d68a947c1803b20d305df53bfa89165fb4903b8be3dfbbb93e",
+      "sha256": "972efb6a7c9857bc086a80dd1e47ae638968f82a032f8ee715067c5e6d2bd9d1",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -770,7 +770,7 @@
       "executable": false
     },
     "public/placemat-diner.js": {
-      "sha256": "655e3fc9d3ea4a6bf768e4ab1bfafa2af9aba4404841ee9e063a11ea2beb4377",
+      "sha256": "29fc89a9dc937e8f42214752833bee5d3da3f68db54f4cb48feeab41692f5b57",
       "executable": false
     },
     "public/placemat-embed.js": {
@@ -954,7 +954,7 @@
       "executable": false
     },
     "public/placemat-search.js": {
-      "sha256": "83d70112a4476a78c681ced5a8daea6f4e53dacfb2f546d0895294cc9607e902",
+      "sha256": "0b22bf9814792c214cbb2df5672082e33f570983a456235bfd015dce94eb3898",
       "executable": false
     },
     "public/placemat-service-changes.js": {
@@ -4382,7 +4382,7 @@
       "executable": false
     },
     "src/placemat/booking-holds.ts": {
-      "sha256": "b332684d024164900f767ca213d184cc24a36f34b5c1670bc8b35451036fb8b5",
+      "sha256": "22442793bbb6c7b1e54d75cf9fc1a3178660d2189da0c7799361d761d0ac9de1",
       "executable": false
     },
     "src/placemat/booking-management-mail-archive.mjs": {
@@ -4410,7 +4410,7 @@
       "executable": false
     },
     "src/placemat/booking-management.ts": {
-      "sha256": "cd822cdd70bc96b0cd64f29d2187e90aaac31818c1e750ae0480e6801afc42b3",
+      "sha256": "db4e9b4be597364533e10c171e869b1d9f3b2c1905979a0213f7b4010d2fada5",
       "executable": false
     },
     "src/placemat/booking-requests.ts": {
@@ -4490,7 +4490,7 @@
       "executable": false
     },
     "src/placemat/diner-accounts.ts": {
-      "sha256": "56e3347c2783f25ce8f43ce898c8b735059f92710cea5c6cef322d581e14986f",
+      "sha256": "c475f4ecead14cb288da2e339c7120e7d5c2b5054739c003610c1b4fb0f29a0b",
       "executable": false
     },
     "src/placemat/diner-archive.mjs": {
@@ -4518,7 +4518,7 @@
       "executable": false
     },
     "src/placemat/experience-fit.ts": {
-      "sha256": "f49a8b99dd5f212687108d49c8d74416755b702275f37cefa5b62762c3325436",
+      "sha256": "33d70a3affccf22e0a8b470901b17edcad16c48b1174ffa93a77a72cf73016f9",
       "executable": false
     },
     "src/placemat/experience-kitchen.ts": {
@@ -4530,7 +4530,7 @@
       "executable": false
     },
     "src/placemat/experiences.ts": {
-      "sha256": "3641f8a9566c6bd0cc67b13b81c8fa066e3820bfee967f9641ecccd2a8f08701",
+      "sha256": "301d715c7c8478c078bd50ccf88ffd3d2e24a96420efcd80999bb673a7486c26",
       "executable": false
     },
     "src/placemat/fee-archive.mjs": {
@@ -5330,11 +5330,11 @@
       "executable": false
     },
     "tests/api/experience-fixture.mjs": {
-      "sha256": "ccf475b44d653cdbf29ae9f585b83de3cb35231be4240d7b32b02d50a7141726",
+      "sha256": "d8817fe14415f975fef1f525972245e384f35b47d6896ea0fdc50660286be77c",
       "executable": false
     },
     "tests/api/experience-journeys.mjs": {
-      "sha256": "59966eec405bfaa08029bf42a747378ffd3157bbb3307392e25736e64d6529f8",
+      "sha256": "0747a1c03540d0d5502db69030781d228e5980796f439d219e23b0eee7fa1b0f",
       "executable": false
     },
     "tests/api/fee-expiry-journeys.mjs": {
@@ -5598,7 +5598,7 @@
       "executable": false
     },
     "tests/experiences-ui.mjs": {
-      "sha256": "62461b0716bb69d8227b0efd1231dfafb415a44b33ae82c3590f4369edbc72ad",
+      "sha256": "340058c9fc157cde7d7cc432b8908e35d3e2c489f4d8645622d2f6c8ef3fb0b9",
       "executable": false
     },
     "tests/feedback-ui.mjs": {

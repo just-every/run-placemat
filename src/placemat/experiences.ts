@@ -4,7 +4,7 @@ import {instant} from './availability'
 import {normalizeTurnPolicy} from './turn-policy'
 import type {ExperienceCart} from './experience-cart'
 import {executeServiceStatus} from './service-status'
-import {hasBookingPayment,bookingPaymentFence,preserveCancellationLinks} from './booking-management'
+import {hasBookingPayment,bookingPaymentFence} from './booking-management'
 import {hash} from './store'
 
 export type ExperienceAddOn={id:string;name:string;unitAmountCents:0;quantityLimit:number}
@@ -149,14 +149,17 @@ export async function cancelExperienceSeating(db:D1Database,s:State,actor:Actor,
  if(p.confirm!==true)fail(400,'Explicitly confirm cancellation of this seating.')
  if(p.review!==review)fail(409,'Availability or reservations changed. Preview this seating again before cancelling.')
  const bookingIds=bookings.map(row=>row.id),holdIds=holds.map(row=>row.id)
- const prepareLinks=await preserveCancellationLinks(db,s,service,bookings,now)
  for(const booking of bookings)executeServiceStatus(s,actor,{bookingId:booking.id,stage:'cancelled',reason:'Experience seating cancelled'},now)
  const cancellation:SeatingCancellation={serviceId:service.id,at:now,actor:actor.id,followUps:bookingIds.map(bookingId=>({bookingId,status:'pending',updatedAt:now,updatedBy:actor.id}))}
  ;(entry.seatingCancellations??=[]).push(cancellation)
  // The state version fences both the booking ledger and the checked-out inventory.
  // The experience terms revision stays valid for holds on its other dates.
  s.holds=s.holds?.filter(row=>!holdIds.includes(row.id))
- before.push(bookingPaymentFence(db,bookingIds),db.prepare("UPDATE pm_booking_holds SET state='abandoned' WHERE state='active' AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(holdIds)),...await prepareLinks())
+ before.push(
+  bookingPaymentFence(db,bookingIds),
+  db.prepare("UPDATE pm_booking_holds SET state='abandoned' WHERE state='active' AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(holdIds)),
+  db.prepare('DELETE FROM pm_booking_management WHERE booking_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(bookingIds)),
+ )
  return {id:entry.id,cancellation}
 }
 

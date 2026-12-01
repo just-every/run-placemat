@@ -163,6 +163,11 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
   }
   function confirmed(result){
     const partySize=result.partySize;query={...(query||{}),partySize,area:result.area||'',requiredAccessTags:result.requiredAccessTags||[],experienceId:result.experienceId||'',ticketClassId:result.ticketClassId||''};
+    if(result.experienceCancellation){
+      root.innerHTML=`<article class="booking-confirmation"><h2>Reservation cancelled</h2><p>The venue cancelled your seating for ${esc(result.experienceCancellation.name)}.</p><p>${partySize} guests · ${esc(fullTime(result.startAt))}</p><p>Booking reference<br><code>${esc(result.id)}</code></p><p>Contact the venue with questions about your reservation.</p>${action('Make another booking', 'another')}</article>`;
+      notice('Your reservation is cancelled.');
+      return;
+    }
     root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p></article>`;
     notice('Your booking is confirmed.', 'success');
   }

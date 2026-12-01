@@ -4,6 +4,12 @@ import {tableTurn} from './turn-policy'
 export type ExperienceCommitment=Pick<Experience,'id'|'version'|'name'|'menu'|'kind'|'amountCents'|'currency'|'serviceIds'|'areas'|'turnMinutes'|'cleanupMinutes'|'lastSeatingAt'|'cancellationRules'|'addOns'|'dietaryChoices'>&{classId:string;className:string;quantityLimit:number}
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 export const seatingCancellation=(entry:Experience|undefined,serviceId:unknown)=>entry?.seatingCancellations?.find(row=>row.serviceId===serviceId)
+export function bookingExperienceCancellation(s:State,b:Booking){
+ const experience=b.experience
+ if(b.status!=='cancelled'||!experience)return
+ const entry=s.experiences?.find(row=>row.id===experience.id)
+ if(seatingCancellation(entry,b.serviceId)?.followUps.some(row=>row.bookingId===b.id))return {name:experience.name}
+}
 export function experienceService(service:Service,entry:Pick<Experience,'turnMinutes'|'cleanupMinutes'|'lastSeatingAt'>):Service{
  const policy=service.turnPolicy,minimum=entry.turnMinutes
  const at=entry.lastSeatingAt[service.id]

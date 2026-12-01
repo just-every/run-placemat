@@ -24,7 +24,8 @@ export async function experienceCancellationFixture(h){
   await h.api('/api/public/booking-holds',{...checkout,booking,ttlSeconds:300},{as:''})
   return {...booking,checkout}
  }
- const affected=await book(input(f.service,1,entry,{tableIds:[f.floor[0].id]}))
+ const affectedCheckout=await hold(input(f.service,1,entry,{tableIds:[f.floor[0].id]}))
+ const affected=await book(affectedCheckout)
  const ordinary=await book(input(f.service,2,undefined,{tableIds:[f.floor[1].id]}))
  const otherExperience=await book(input(f.service,3,patio,{tableIds:[f.floor[2].id]}))
  const otherDate=await book(input(later,4,entry,{tableIds:[f.floor[1].id]}))
@@ -32,5 +33,5 @@ export async function experienceCancellationFixture(h){
  const valid=await hold(input(later,6,entry,{tableIds:[f.floor[0].id]}))
  await h.command('booking.management.send',{bookingId:affected.id,acknowledged:true})
  const link=new URL(h.messages.at(-1).text.match(/https:\/\/[^\s]+\/manage-booking#[^\s]+/)[0])
- return {...f,later,entry,patio,affected,ordinary,otherExperience,otherDate,stale,valid,link,input,book}
+ return {...f,later,entry,patio,affected,affectedCheckout,ordinary,otherExperience,otherDate,stale,valid,link,input,book}
 }
