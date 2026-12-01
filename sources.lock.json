@@ -242,7 +242,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "fa5a66395110f00295c2bd33e0d487877eed92ac39e9d5e255dc8c05d3ac4d78",
+      "sha256": "9fb2f76e8cb7a1db5d75043429aa16f008bb4b7868c5ffc096bd915c60e39557",
       "executable": false
     },
     "base-copies.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "12b6671b3a9ee0230120333a7debd61ab33ff8b5d3825fa471f9f54e1cbeb2bb",
+      "sha256": "93301b0c173621fb2991ae7cde8f173714511b615a677af508fee3606c91ac01",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -370,7 +370,7 @@
       "executable": false
     },
     "examples/kettle-and-crumb/README.md": {
-      "sha256": "b03d4813ef9b5b94e34e97f0aea5b2b67502e24204c1846d22a1f727952c88bc",
+      "sha256": "4299b8c519721543919b8a2686819c028fb0213af4119ef998d6bbb59f55947b",
       "executable": false
     },
     "examples/kettle-and-crumb/scenario.json": {
@@ -1106,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "391597fb50462e73b10052540095fd64bc9e537bab6aee448523abd3853ff9c1",
+      "sha256": "766fd6c3e03d4e6a88a6a5970f127af35525162d5d9f72430f7cce277fdba71d",
       "executable": false
     },
     "RELEASE.json": {
@@ -1122,7 +1122,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "986f9af6e77e54a4b9356c6d743351091db25e2d70e39d74faced83715317147",
+      "sha256": "a3d4e52585e1e2183be78e666e8ef44758617a06e9bc6289550f2ad2bd60ed14",
       "executable": false
     },
     "scripts/booking-management-sandbox.mjs": {

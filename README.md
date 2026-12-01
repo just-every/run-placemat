@@ -23,7 +23,9 @@ The installer adds rer for you alone, with its own Node if you have no Node 22 o
 
 To start it again later, run `cd run-placemat && rer dev`.
 
-The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Keep `RER_OPEN` private: it signs you in. Local development sends no email. A fresh installation is empty.
+If you already cloned Placemat to edit it, run `rer dev` from the checkout root to start the branch you are working on. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) if a runtime download fails.
+
+The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. The runner can print the same private sign-in link twice. Keep both copies private. Local development sends no email. A fresh installation is empty.
 
 If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
 
@@ -34,7 +36,7 @@ To change the seed for your own business, follow [Adapt Placemat](ADAPTING.md). 
 ## Run Friday dinner
 
 1. In **Settings**, save the venue name and an IANA timezone, for example `America/New_York`. The app displays and accepts venue time even when your computer uses another timezone. Set it before creating a service.
-2. In **Services & tables**, add four two-seat tables, T1–T4, at distinct floor positions such as 15%, 38%, 61% and 84% across, 40% down. Create a future **Friday dinner**, 6:00 PM–10:00 PM, 90-minute turns and eight covers. Click **Prepare publication**, follow **Approvals & reminders**, expand **Exact plan**, and **Approve plan**. A draft is private until approved.
+2. In **Services & tables**, add an indoor room such as **Dining room**. Add four two-seat tables, T1–T4, select that room as their **Area**, and set distinct floor positions such as 15%, 38%, 61% and 84% across, 40% down. Create a future **Friday dinner**, 6:00 PM–10:00 PM, 90-minute turns and eight covers. Click **Prepare publication**, follow **Approvals & reminders**, expand **Exact plan**, and **Approve plan**. A draft is private until approved.
 3. Open **Guest booking page** (`/book`) in a private browser window. Book three parties of two at 6:00 PM with distinct guest emails. Each success displays its booking reference. The page lists only available 15-minute starts that fit a complete turn. Staff click **Refresh** to see new bookings.
 4. In **Floor & bookings**, expand **Add a walk-in** and seat a fourth party of two at 6:00 PM. Leave Tables empty for automatic assignment. The floor shows booked and seated tables at the selected time. Table combinations are automatic when one table cannot fit a party; table clashes and the service's cumulative cover limit cannot be overridden.
 5. In **Waitlist**, add the next party. In the bookings list change one booked party to **no-show**. Seat the waiting party at 6:00 PM. The no-show stays in guest history and its freed capacity is available. Staff can mark a booked guest seated, then completed; cancelled and no-show bookings remain in history.
@@ -94,10 +96,11 @@ The dry run builds and validates without provider calls. The real deploy prints 
 
 ```sh
 rer dev --stop
+SEED_VERIFY_SHARD=source pnpm run verify:app
 pnpm test:api
 rer verify
 ```
 
-The six HTTP integration tests run the real workerd/D1 implementation, with only the paid mail boundary faked. They cover the Friday flow, direct auth and CSRF, person approvals, concurrent table claims, import/undo, erasure and restore. The emitted-Worker smoke check and the run site check (`pnpm test:site`: `rer build --site`, the homepage's Run Placemat opens `/run`, every guide in `docs/site.json` is published) also run on pushes. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel; installer journeys run on release tags and nightly. No tests run during build or deploy. The suite remains below the 200-test budget.
+The source shard checks the first-party seed and generated contract docs. The HTTP suite exercises workerd and D1 with fixture provider edges. To run just the bakery journey, use `node --test tests/api/adaptation.test.mjs`. Install Chromium with `pnpm exec playwright install chromium` for browser checks. See [verification.json](verification.json) and [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) for the checks in each shard.
 
-Pinned RER: **0.2.42**. Foundation: [`runeditrun/base@c7cb0613`](https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd). Reuse and known shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).
+The checkout's RER pin is the `@runeditrun/rer` version in [package.json](package.json). The foundation revision and shared modules are documented in [SOURCES.md](docs/SOURCES.md).

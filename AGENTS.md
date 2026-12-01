@@ -23,13 +23,14 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) if automatic
+runtime downloads fail. Keep both printed copies of the sign-in link private.
 
 ## Run it locally
 
-This guide ships with a composed, runnable foundation edition. To install for a
-real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+To install Placemat for a real owner, run the verbs from the checkout root.
+The launcher delegates project work to the checkout's `@runeditrun/rer` pin
+in `package.json`.
 
 ```sh
 rer install
@@ -99,9 +100,11 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Choose and verify the edition UX before changing product functionality.
+Placemat's booking domain lives in `src/placemat`. Browser modules are in
+`public/placemat*.js`, D1 migrations in `migrations/core` and Worker tests in
+`tests/api`. See [Adapt Placemat](ADAPTING.md) for the worked example and
+[Development checks](README.md#development-checks) for quick source verification.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

@@ -17,9 +17,9 @@ Open the private owner link and finish setup. Open `/book` signed out to see **K
 ## Configure the tasting calendar
 
 1. In **Settings**, set **Venue name** to `Kettle & Crumb` and **Venue timezone** to `Pacific/Auckland`, then **Save venue** before creating services. Use the basic venue form. The full restaurant onboarding form expects US contact details and USD. This example uses free tasting appointments.
-2. In **Services & tables**, add two two-seat tables called **Tasting bench 1** and **Tasting bench 2**. Pick distinct floor positions.
+2. In **Services & tables → Rooms**, choose **Add room** and save an indoor room named **Tasting room**. Add two two-seat tables called **Tasting bench 1** and **Tasting bench 2** in that area, at 25% and 65% across and 40% down.
 3. Under **Recurring shifts & seasons**, create a breakfast template named **Wholesale bakery tasting**. Pick a future season covering at least two weeks, select Tue–Fri, set **Starts** to 09:00, **Ends** to 11:00, **Turn duration** to 30, **Cover limit** to 8 and **Online lead time** to 2880 minutes.
-4. **Preview generated services** for up to 31 days. Check that the exact plan shows 2880 minutes of online lead time, then approve it in **Approvals & reminders**. Open `/book` signed out. A tasting under 48 hours away has no online slot. Book one more than 48 hours away under the invented name **Morgan Reed, Fernline Café**, using `morgan@fernline.example.test`.
+4. **Preview generated services** for up to 31 days. Check that the exact plan shows 2880 minutes of online lead time, then approve it in **Approvals & reminders**. Open `/book` signed out. If the batch includes a tasting less than 48 hours away, that tasting has no online slot. Book one more than 48 hours away under the invented name **Morgan Reed, Fernline Café**, using `morgan@fernline.example.test`.
 
 ## Classify and carry the guest record forward
 

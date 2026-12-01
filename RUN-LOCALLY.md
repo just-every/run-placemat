@@ -47,6 +47,23 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a local launch
+
+If automatic Node or pnpm downloads fail but the npm registry is reachable,
+run this from the checkout root. The versions match `package.json`.
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.144 -- rer dev
+```
+
+Use the same prefix for later RER verbs, such as `rer dev --stop`. If another
+local process holds the checkout, wait for that command to finish before
+retrying. Stop the app before running verification.
+
+RER can print the same private sign-in URL in prose and on the `RER_OPEN`
+line. Keep both out of shared logs. Use the plain `RER_READY` address for
+signed-out checks.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
