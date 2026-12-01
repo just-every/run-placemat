@@ -1,9 +1,11 @@
 import {fail,id,type Booking,type Service,type ServingAssignment,type State} from './model'
+import type {HoldAllocation} from './booking-holds'
 
-export type DiningParty=Pick<Booking,'serviceId'|'partySize'|'startAt'|'endAt'|'tableIds'>&Partial<Pick<Booking,'id'|'expectedEndAt'|'serverId'|'sectionId'|'status'>>&{kind?:'hold';expiresAt?:string}
+export type DiningParty=Pick<Booking,'serviceId'|'partySize'|'startAt'|'endAt'|'tableIds'>&Partial<Pick<Booking,'id'|'expectedEndAt'|'serverId'|'sectionId'|'status'>>&Partial<Pick<HoldAllocation,'kind'|'expiresAt'|'channel'>>
 export const diningActive=(b:{status?:string;kind?:'hold'})=>b.kind==='hold'||b.status==='booked'||b.status==='seated'
-/** Holds remain allocation commitments, separate from the booking and reporting ledger. */
-export const activeHolds=(s:State,now=new Date().toISOString())=>(s.holds??[]).filter(h=>Date.parse(h.expiresAt)>Date.parse(now))
+// Queue holds in a loaded floor version stay allocated until their handoff commits.
+const holdCounts=(h:Pick<DiningParty,'kind'|'expiresAt'|'channel'>,now:string)=>h.kind!=='hold'||h.channel==='waitlist'||Boolean(h.expiresAt&&h.expiresAt>now)
+export const activeHolds=(s:State,now=new Date().toISOString())=>(s.holds??[]).filter(hold=>holdCounts(hold,now))
 export function servingFor(s:State,serviceId:string,tableIds:string[]):ServingAssignment|null {
  const staffing=s.services.find(v=>v.id===serviceId)?.staffing
  if(!staffing?.sections.length)return null
@@ -18,7 +20,7 @@ export function diningInterval(b:DiningParty,now:string){
 /** The sweep uses half-open dining intervals; setup and cleanup consume physical tables only. */
 export function concurrentCovers(parties:DiningParty[],now:string,window?:{start:number;end:number}){
  const events:Array<{at:number;delta:number}>=[]
- for(const b of parties.filter(b=>diningActive(b)&&(b.kind!=='hold'||Boolean(b.expiresAt)&&Date.parse(b.expiresAt!)>Date.parse(now)))){
+ for(const b of parties.filter(b=>diningActive(b)&&holdCounts(b,now))){
   const interval=diningInterval(b,now),start=Math.max(interval.start,window?.start??-Infinity),end=Math.min(interval.end,window?.end??Infinity)
   if(start<end)events.push({at:start,delta:b.partySize},{at:end,delta:-b.partySize})
  }

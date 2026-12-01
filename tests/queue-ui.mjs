@@ -10,7 +10,7 @@ const shots=process.env.PLACEMAT_SCREENSHOTS
 if(shots)await mkdir(shots,{recursive:true})
 // Pin both sides of the public door across New York's 1 November DST change.
 // 5 PM is 22:00Z on this fixture day; the assertion below retains that contract.
-const now=Date.parse('2026-10-31T12:00:00Z'),day='2026-11-01'
+const initialTime=Date.parse('2026-10-31T12:00:00Z'),day='2026-11-01'
 const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
 async function transport(context,h,cookie=''){
  if(cookie)await context.addCookies(cookie.split('; ').map(v=>{const i=v.indexOf('=');return {name:v.slice(0,i),value:v.slice(i+1),url:h.origin,secure:true,sameSite:'Lax'}}))
@@ -24,6 +24,7 @@ async function transport(context,h,cookie=''){
 }
 try{
  for(const width of [1440,390]){
+  let now=initialTime
   const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now}),options={viewport:{width,height:1000},extraHTTPHeaders:{'x-placemat-test-clock':String(now)}},ownerContext=await browser.newContext(options),guestContext=await browser.newContext(options),hostContext=await browser.newContext(options)
   try{
    for(const context of [ownerContext,guestContext,hostContext])await context.clock.setFixedTime(new Date(now))
@@ -35,6 +36,7 @@ try{
    const preferredAt=`${local.year}-${local.month}-${local.day}T${local.hour}:${local.minute}`
    const plan=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:service.id},reason:'Public queue ready'});await h.command('proposal.approve',{proposalId:plan.id})
    const hostCookie=await h.signIn('queue-host@example.test'),host=(await h.api('/auth/operators')).find(p=>p.email==='queue-host@example.test');await h.command('team.host',{operatorId:host.id,enabled:true})
+   await h.command('team.pacing',{operatorId:host.id,enabled:true})
    await transport(ownerContext,h,h.cookie);await transport(guestContext,h);await transport(hostContext,h,hostCookie)
    const owner=await ownerContext.newPage(),guest=await guestContext.newPage(),hostPage=await hostContext.newPage(),errors=[]
    for(const page of [owner,guest,hostPage])page.on('pageerror',error=>errors.push(error.message))
@@ -57,12 +59,39 @@ try{
    if(shots)await owner.locator('#waitlist-content').screenshot({path:resolve(shots,`WAIT-002-paused-${width}.png`)})
    const paused=await guestContext.newPage();await paused.goto(decoded.data);await paused.getByRole('button',{name:'Join queue',exact:true}).waitFor();assert.equal(await paused.getByRole('button',{name:'Join queue',exact:true}).isDisabled(),true);if(shots)await paused.screenshot({path:resolve(shots,`WAIT-002-public-paused-${width}.png`),fullPage:true});await paused.close()
    await hostPage.goto(h.origin+'/app');await hostPage.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await hostPage.locator('#waitlist-content summary').filter({hasText:'Add a waiting party'}).click()
-   const intake=hostPage.locator('#waitlist-content form[data-command="waitlist.add"]');await intake.locator('[name=name]').fill('Walk-up friends');await intake.locator('[name=email]').fill('friends@example.test');await intake.locator('[name=partySize]').fill('2');await intake.locator('[name=preferredAt]').fill(preferredAt);await intake.locator('[name=preferredArea]').fill('Dining');await intake.getByRole('button',{name:'Add to waitlist'}).click();await hostPage.getByRole('status').filter({hasText:'Saved successfully'}).waitFor();assert.ok(await hostPage.locator('#queue-management-link input').inputValue());assert.equal((await h.api('/api/state')).state.waitlist.find(row=>row.source==='staff').preferredAt,service.startAt)
+   const intake=hostPage.locator('#waitlist-content form[data-command="waitlist.add"]');await intake.locator('[name=name]').fill('Walk-up friends');await intake.locator('[name=email]').fill('friends@example.test');await intake.locator('[name=partySize]').fill('2');await intake.locator('[name=preferredAt]').fill(preferredAt);await intake.locator('[name=preferredArea]').fill('Dining');await intake.getByRole('button',{name:'Add to waitlist'}).click();await hostPage.getByRole('status').filter({hasText:'Saved successfully'}).waitFor();const friendsLink=await hostPage.locator('#queue-management-link input').inputValue();assert.ok(friendsLink);assert.equal((await h.api('/api/state')).state.waitlist.find(row=>row.source==='staff').preferredAt,service.startAt)
    if(shots)await hostPage.locator('#waitlist-content').screenshot({path:resolve(shots,`WAIT-002-host-intake-${width}.png`)})
    await hostPage.getByRole('button',{name:'Refresh',exact:true}).click();await hostPage.getByRole('status').filter({hasText:'Venue refreshed'}).waitFor();assert.equal(await hostPage.locator('#queue-management-link input').count(),0)
    await guest.getByRole('button',{name:'Leave queue',exact:true}).click();await guest.getByRole('status').filter({hasText:'Your party left the queue'}).waitFor();assert.match(await guest.locator('.booking-confirmation').innerText(),/declined/);assert.equal(await guest.getByRole('button',{name:'Replace private link',exact:true}).count(),0)
    if(shots)await guest.screenshot({path:resolve(shots,`WAIT-002-left-${width}.png`),fullPage:true})
    assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);console.log(`WAIT-002 QR, guest management and host intake passed at ${width}`)
+
+   now=Date.parse(service.startAt)
+   for(const context of [guestContext,hostContext]){
+    await context.setExtraHTTPHeaders({'x-placemat-test-clock':String(now)})
+    await context.clock.setFixedTime(new Date(now))
+   }
+   await hostPage.getByRole('button',{name:'Refresh',exact:true}).click()
+   await hostPage.getByText('Offer a freed table',{exact:true}).click()
+   const offer=hostPage.locator('#waitlist-content form[data-command="waitlist.offer"]')
+   await offer.locator('[name=tableIds]').selectOption({label:'Dining 4 · 4 seats'})
+   await offer.getByRole('button',{name:'Post table-ready offer'}).click()
+   await hostPage.locator('[data-held-offer]').waitFor()
+   assert.match(await hostPage.locator('[data-held-offer]').innerText(),/Dining 4.*5:10 PM/)
+   await guest.goto(friendsLink)
+   await guest.getByRole('heading',{name:'Your table is ready'}).waitFor()
+   assert.match(await guest.getByRole('region',{name:'Table offer'}).innerText(),/Reply and check in with the host by.*5:10 PM/)
+   await guest.getByRole('button',{name:'Accept table',exact:true}).click()
+   await guest.getByRole('heading',{name:'Table offer accepted'}).waitFor()
+   await hostPage.getByRole('button',{name:'Refresh',exact:true}).click()
+   await hostPage.locator('#waitlist-content').getByText('Seat waiting party',{exact:true}).click()
+   await hostPage.getByRole('button',{name:'Seat accepted offer',exact:true}).click()
+   await hostPage.getByRole('status').filter({hasText:'Saved successfully'}).waitFor()
+   await guest.getByRole('button',{name:'Refresh status',exact:true}).click()
+   await guest.getByText('seated',{exact:true}).waitFor()
+   assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+   assert.deepEqual(errors,[])
+   console.log(`WAIT-004 host offer, guest deadline and accepted seating passed at ${width}`)
   }finally{for(const context of [ownerContext,guestContext,hostContext])await context.unrouteAll({behavior:'wait'});await ownerContext.close();await guestContext.close();await hostContext.close();await h.close()}
  }
  await operationsBrowserJourney(browser)

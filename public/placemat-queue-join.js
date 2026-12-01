@@ -5,6 +5,8 @@ const content = document.querySelector('#queue-content');
 const notice = document.querySelector('#notice');
 let data, entry, token = location.hash.slice(1), working = false, refreshAfterWork = false;
 const selectedId = new URL(location.href).searchParams.get('serviceId');
+const joinNote = document.querySelector('#queue-join-note');
+joinNote.hidden = Boolean(token);
 
 function announce(message, error = false) {
   notice.textContent = message;
@@ -45,6 +47,7 @@ function saveToken(nextToken) {
 
 function render() {
   document.querySelector('h1').textContent = token ? 'Your queue status' : 'Join the queue';
+  joinNote.hidden = Boolean(token);
   document.querySelector('#venue-line').textContent = `${data.venue.name} · All times in ${data.venue.timezone}`;
   content.innerHTML = token ? renderQueueEntry(entry, data, location.href) : renderQueueJoin(data, selectedId);
 }

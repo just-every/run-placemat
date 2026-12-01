@@ -12,8 +12,8 @@ const expiryActor:Actor={id:'queue-clock',name:'Queue expiry',role:'system'}
 const hasOffer=(row:QueueEntry):row is QueueEntry & {offer:HoldAllocation} =>
  !!row.offer&&['offered','accepted'].includes(row.status)
 
-export function queueOfferHolds(state:State,now:string){
- return state.waitlist.filter(hasOffer).map(row=>row.offer).filter(hold=>hold.expiresAt>now)
+export function queueOfferHolds(state:State){
+ return state.waitlist.filter(hasOffer).map(row=>row.offer)
 }
 
 function offerNext(state:State,service:Service,tableIds:string[],now:string,actor:Actor){
@@ -64,8 +64,8 @@ export function advanceQueueOffers(state:State,now:string){
 }
 
 export function queueOfferForSeating(row:QueueEntry,now:string){
- if(row.offer&&(row.status==='expired'||row.offer.expiresAt<=now))fail(409,'This table offer expired. It can no longer be seated.')
  if(!row.offer)return
- if(row.status!=='accepted')fail(409,'The guest must accept this table offer before seating.')
- return row.offer
+ if(row.status==='expired'||hasOffer(row)&&row.offer.expiresAt<=now)fail(409,'This table offer expired. It can no longer be seated.')
+ if(row.status==='offered')fail(409,'The guest must accept this table offer before seating.')
+ if(row.status==='accepted')return row.offer
 }

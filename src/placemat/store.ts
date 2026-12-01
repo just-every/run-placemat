@@ -15,7 +15,7 @@ export async function load(db:D1Database):Promise<{state:State;version:number}> 
   const {version}=row!,state:State=JSON.parse(row!.data)
   state.combinations??=[]
   const checkoutHolds=await readActiveHolds(db),now=new Date().toISOString()
-  state.holds=[...checkoutHolds,...queueOfferHolds(state,now)]
+  state.holds=[...checkoutHolds,...queueOfferHolds(state).filter(hold=>hold.expiresAt>now)]
   if(!advanceQueueOffers(state,now))return {state,version}
   try{await save(db,state,version);return {state,version:version+1}}
   catch(error){if(attempt>=3||!(error instanceof Problem)||error.status!==409)throw error}
@@ -25,14 +25,14 @@ export async function guests(db:D1Database):Promise<Guest[]> {return (await db.p
 export async function save(db:D1Database,state:State,version:number,before:D1PreparedStatement[]=[],checkCommit?:()=>void) {
  const previous=await db.prepare('SELECT data FROM pm_state WHERE id=1 AND version=?').bind(version).first<{data:string}>()
  if(!previous)fail(409,'The floor changed. Refresh and review the current availability.')
- const prior:State=JSON.parse(previous!.data),checkoutHolds=await readActiveHolds(db),now=new Date().toISOString()
- prior.holds=[...checkoutHolds,...queueOfferHolds(prior,now)]
+ const prior:State=JSON.parse(previous!.data),checkoutHolds=await readActiveHolds(db)
+ prior.holds=[...checkoutHolds,...queueOfferHolds(prior)]
  const releases=prior.bookings.filter(b=>['booked','seated'].includes(b.status)).filter(b=>!state.bookings.some(n=>n.id===b.id&&['booked','seated'].includes(n.status))).map(b=>b.id)
  const releaseFence=releases.length?await assertPaymentReleaseAllowed(db,releases):undefined
  assertExperienceCommitments(prior,state)
  assertExperienceCarts(prior,state)
  assertClosureCommitments(prior,state)
- assertHeldConfiguration(prior,{...state,holds:[...(state.holds??[]).filter(h=>h.channel!=='waitlist'),...queueOfferHolds(state,now)]})
+ assertHeldConfiguration(prior,{...state,holds:[...(state.holds??[]).filter(h=>h.channel!=='waitlist'),...queueOfferHolds(state)]})
  const {holds,...persisted}=state
  captureAudit(prior,persisted)
  const fence=db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(version)
