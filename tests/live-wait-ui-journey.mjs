@@ -85,6 +85,14 @@ export async function liveWaitBrowserJourney(browser,transport){
   assert.equal(overdue.range,null)
   assert.equal(overdue.suggestion,null)
   assert.equal(overdue.sources[0].departureAt,null)
+
+  await h.command('booking.stage',{bookingId:six.id,floorStage:'needs-bussing'},asHost)
+  await h.command('booking.stage',{bookingId:six.id,floorStage:'ready'},asHost)
+  assert.equal((await read()).suggestion.at,at(120))
+  await h.command('kitchen.save',{serviceId:service.id,area:'Dining',coverCap:12})
+  const early=(await h.api('/api/public/book',{serviceId:service.id,startAt:at(210),partySize:6,name:'Early arrival',email:'early@example.test'},{as:'',status:201})).result
+  await h.command('booking.stage',{bookingId:early.id,stage:'seated'},asHost)
+  assert.equal((await read()).suggestion,null,'An already seated table is occupied even before the reservation start.')
   assert.deepEqual(errors,[])
   console.log('AGENT-003 host review, decline, revised quote and kitchen capacity passed')
  }finally{

@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "07f909a6034f731de1099dec71adb972c19c8a387bb40b49871a3ea8266472d5",
+      "sha256": "cb3e1579b70df760886ddac089135285f4e31a1bd39c49f17f44866a3876dca7",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5bd08f4a60b3c7043861f62e76486814fbe276b6b6eb5ccea9ba6ab6dfa885b0",
+      "sha256": "21fd608ed291b39b5cbb5f66c770793b726cc0e24be49a06cf310920f6e58e9b",
       "executable": false
     },
     "deploy-demo.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f7c81824a8308c29849ee62d60177b7fdf06a125d9d253e464d405dd1c9d9ffb",
+      "sha256": "8428911ca9caf340649c9af7da4639ca7449fd17611f519ff1e6dcc4d063bbee",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -4330,7 +4330,7 @@
       "executable": false
     },
     "src/placemat/allocation-advisor.ts": {
-      "sha256": "f16ed002ceb4719369016ba3a7304f7a4dacbf57c002a1031df6c09526fbf0e6",
+      "sha256": "7fc8156471568e32cf45463bb4754baa786fe63e437316e4559479800d02e380",
       "executable": false
     },
     "src/placemat/analytics-events.ts": {
@@ -4702,7 +4702,7 @@
       "executable": false
     },
     "src/placemat/live-wait.ts": {
-      "sha256": "e43a298dd58329677d3873839263bb7e44dea3dfe729dabae6a6db2edf3deedd",
+      "sha256": "bee0a8542ff9723c3dfba6ea7357cdbefd1839477a8f343dc5d3fe11d44bf029",
       "executable": false
     },
     "src/placemat/local-time.ts": {
@@ -4994,7 +4994,7 @@
       "executable": false
     },
     "src/placemat/service-status.ts": {
-      "sha256": "9477211071e04fa84db108735d3575d42e7856bd80baa56b42ef09e93feb13b4",
+      "sha256": "e3bf6fadcd9f863f3baf3ff1b3076fa62035a44ad1b5b8607b23de6205854cad",
       "executable": false
     },
     "src/placemat/shared-device-cookie.ts": {
@@ -5646,7 +5646,7 @@
       "executable": false
     },
     "tests/live-wait-ui-journey.mjs": {
-      "sha256": "a9ca23be29bccfdcbc9e2ccec530d803bc6349d1088459a88473f1a64a4c6a09",
+      "sha256": "46d40404446fa1002980d19abc7ba2f0605f54a84efa1785c567e819979c63ef",
       "executable": false
     },
     "tests/message-templates-ui.mjs": {

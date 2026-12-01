@@ -639,8 +639,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 45 | 47 | 133 |
-| All | 56 | 45 | 47 | 148 |
+| Target and push further | 41 | 46 | 46 | 133 |
+| All | 56 | 46 | 46 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -773,7 +773,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `SITE-002` | Hosted demo restaurant | target | partial | `src/site/landing/hero.ts`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/demo.ts`; `tests/api/demo.test.mjs` | The demo is deployed and its homepage link is live at 1440 and 390 widths, but its start page is behind a human check that automation cannot pass, so the sample restaurant, booking page, host stand, waitlist, guest history, per-visitor privacy, idle deletion and no-send items are unproven on the live host (the sample venue and its no-send behavior are covered only by `tests/api/demo.test.mjs`). The link is a fixed href in `hero.ts`, not tied to the demo being live, so taking the demo down leaves the link until that line is removed. |
 | `AGENT-001` | Live voice and message booking agent | push-further | missing |  | No implementation of this journey exists. |
 | `AGENT-002` | Cancellation refill through completed conversations | push-further | partial | `src/placemat/commands.ts`; `src/placemat/availability.ts`; `tests/api/flows.test.mjs` | Staff can release capacity and seat waitlisted guests; no agent, offer conversation, expiry or recovered-cover attribution exists. |
-| `AGENT-003` | Honest waits from actual service pace | push-further | missing |  | No implementation of this journey exists. |
+| `AGENT-003` | Honest waits from actual service pace | push-further | partial | `src/placemat/live-wait.ts`; `public/placemat-queue.js`; `tests/live-wait-ui-journey.mjs` | The host queue forecasts a wait range and a named seating slot using staff-recorded courses and turn extensions. The host can decline or record and optionally share the revised quote. POS signals, table holds, scheduled seating and bar offers remain open. |
 | `AGENT-004` | Feasible seating and booking improvements | push-further | done | `src/placemat/allocation-advisor.ts`; `src/placemat/inventory-advisor.ts`; `src/placemat/shift-advisor.ts`; `src/placemat/direct-inventory.ts`; `public/placemat-allocation.js`; `public/placemat-allocation-policy.js`; `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs` |  |
 | `AGENT-005` | No-show risk and reconfirmation assistance | push-further | done | `src/placemat/no-show.ts`; `public/placemat-risk.js`; `tests/api/risk.test.mjs`; `tests/risk-ui.mjs` | All acceptance points asserted through native HTTP and 1440/390 manager journeys. |
 | `AGENT-006` | Evidence-based guest recovery | push-further | missing |  | No implementation of this journey exists. |

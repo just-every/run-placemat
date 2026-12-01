@@ -63,7 +63,7 @@ export function recordedCourse(s:State,b:Booking,now:string) {
  if(stage.status!=='mains'&&stage.status!=='dessert'&&stage.status!=='check-dropped')return null
  const turn=Date.parse(b.endAt)-Date.parse(b.startAt)
  const departure=Date.parse(stage.since)+Math.ceil(turn*fraction[stage.status]/60000)*60000
- return {kind:'course' as const,stage:stage.status,at:stage.since,departure}
+ return {stage:stage.status,at:stage.since,departure}
 }
 
 export function assertTablesReady(s:State,tableIds:string[],except?:string){

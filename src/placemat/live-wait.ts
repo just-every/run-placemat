@@ -30,9 +30,9 @@ export function liveWait(s:State,waitlistId:string,now:string){
   const forecast=forecasts.get(b.id)
   if(!forecast)return b
   // Future fit can assume reset after a forecast. Real seating still requires a ready table.
-  return forecast.departure===null
-   ?{...b,needsBussing:true,expectedEndAt:service.endAt}
-   :{...b,needsBussing:false,expectedEndAt:iso(forecast.departure+extraMinutes*minute)}
+  const plannedSetup=b.setupStartAt??b.startAt
+  const expectedEndAt=forecast.departure===null?service.endAt:iso(forecast.departure+extraMinutes*minute)
+  return {...b,setupStartAt:plannedSetup>now?now:plannedSetup,needsBussing:forecast.departure===null,expectedEndAt}
  })})
  const find=(state:State,target:typeof row)=>{
   for(const placement of queuePlacements(state,service,[...ahead,target],now,true)){
