@@ -1,0 +1,72 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {installation} from './harness.mjs'
+import {guestSegmentsFixture,lapsedRegulars} from './guest-segments-fixture.mjs'
+import {csvRecords} from './business-fixture.mjs'
+
+const segments='/api/guests/segments',preview=segments+'/preview'
+
+test('CRM-001: managers save visit segments whose live previews track a returning diner and omit erasures',async()=>{
+ const h=await installation(),other=await installation({origin:'https://other-venue.example.test'})
+ try{
+  const {returning,toErase,occasional,booking}=await guestSegmentsFixture(h)
+  const manager=await h.signIn('segment-manager@example.test','admin'),member=await h.signIn('segment-member@example.test')
+  const key=(await h.api('/api/agent-keys',{name:'Preparation assistant'})).result
+  const refused=[{as:'',status:401},{as:member,status:403},{as:'',headers:{authorization:'Bearer '+key.key},status:403}]
+  for(const opts of refused){
+   await h.api(segments,undefined,opts)
+   await h.api(segments,lapsedRegulars,opts)
+   await h.api(preview+'?id=absent',undefined,opts)
+   await h.api(preview,lapsedRegulars,opts)
+  }
+  await h.api(segments,lapsedRegulars,{as:manager,headers:{origin:other.origin},status:403})
+  for(const criteria of [{},{minVisits:0},{minVisits:'2'},{minVisits:1.5},{minDaysSinceVisit:70,maxDaysSinceVisit:45},{source:'imported'},{source:['online']},{vipLevel:'inferred'},{tag:' '},{minVisits:2,guestIds:[returning.id]}]){
+   await h.api(preview,{criteria},{as:manager,status:400})
+  }
+  assert.deepEqual((await h.api(segments)).segments,[])
+  const draft=await h.api(preview,{criteria:lapsedRegulars.criteria},{as:manager})
+  assert.equal(draft.segment,null)
+  assert.deepEqual(draft.counts,{matched:2,excluded:1,unknownConsent:2,unknownSpend:2})
+  assert.deepEqual(draft.matches.map(g=>g.guestId).sort(),[returning.id,toErase.id].sort())
+  const match=draft.matches.find(g=>g.guestId===returning.id)
+  assert.equal(match.reasons.length,4)
+  assert.match(match.reasons.join(' '),/completed visits.*VIP level.*“Patio”/)
+  assert.equal(match.marketingConsent,null)
+  assert.equal(match.spend,null)
+  assert.equal(draft.excluded[0].guestId,occasional.id)
+  assert.match(draft.excluded[0].reasons.join(' '),/requires at least 2/)
+  assert.doesNotMatch(JSON.stringify(draft),/example\.test|Private fixture note/)
+  const {segment}=await h.api(segments,lapsedRegulars,{as:manager,status:201})
+  const saved=preview+'?id='+segment.id
+  assert.deepEqual((await h.api(segments)).segments,[segment])
+  assert.deepEqual((await h.api(saved)).matches,draft.matches)
+  assert.deepEqual((await other.api(segments)).segments,[])
+  await other.api(saved,undefined,{status:404})
+
+  await h.command('booking.status',{bookingId:booking.id,status:'seated'})
+  assert.deepEqual((await h.api(saved)).matches,draft.matches,'A seated reservation has yet to become a completed visit')
+  await h.command('booking.status',{bookingId:booking.id,status:'completed'})
+  const live=await h.api(saved)
+  assert.deepEqual(live.matches.map(g=>g.guestId),[toErase.id])
+  const lapsed=live.excluded.find(g=>g.guestId===returning.id)
+  assert.equal(lapsed.completedVisits,3)
+  assert.match(lapsed.reasons.join(' '),/0 days ago/)
+  const recent=await h.api(preview,{criteria:{source:'online',maxDaysSinceVisit:0,minVisits:3}})
+  assert.deepEqual(recent.matches.map(g=>g.guestId),[returning.id])
+  assert.match(recent.matches[0].reasons.join(' '),/booked through Online/)
+  assert.match(recent.excluded.find(g=>g.guestId===toErase.id).reasons.join(' '),/No booking source is recorded/)
+  await h.command('guest.erase',{guestId:toErase.id,confirm:'ERASE'})
+  const erased=await h.api(saved)
+  assert.deepEqual(erased.counts,{matched:0,excluded:2,unknownConsent:0,unknownSpend:0})
+  assert.ok(!JSON.stringify(erased).includes(toErase.id))
+  assert.ok(!JSON.stringify(erased).includes(toErase.name))
+  assert.ok(!JSON.stringify(await h.api(preview,{criteria:{tag:'patio'}})).includes(toErase.id))
+  const exported=csvRecords(await (await h.request('/api/business-export/guest-segments.csv')).text())
+  assert.equal(exported.length,1)
+  assert.equal(exported[0].id,segment.id)
+  assert.deepEqual(JSON.parse(exported[0].criteria_json),segment.criteria)
+  const archive=await h.api('/api/backup')
+  await other.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual(await other.api(saved),erased)
+ }finally{await h.close();await other.close()}
+})

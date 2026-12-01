@@ -282,6 +282,14 @@ Native owner/admin only: `GET /api/guests/merge-preview?guestId=<survivor>&dupli
 `guest-merges.csv` and structured backup cover journals, original snapshots, pending assignments and contact bindings; restore validates relationships. Owner erasure of an active merged identity includes its reviewed aliases, purges all related journal snapshots and blocks reversal. Previously unmerged profiles stay separate when fully restored; an edited profile still carrying the reviewed identity pending assignment remains in its erasure scope. Shared historical journal snapshots are purged. Reverse later merges before earlier merges; a profile with existing aliases must remain the selected survivor. Existing erasure/restore fences apply to all original identities. Member, host and preparation-key readers never receive merge journal snapshots through state or audit.
 
 
+## CRM-001 saved guest segments
+
+A personal owner or manager session can list saved definitions with `GET /api/guests/segments` and save `{name,criteria}` with `POST /api/guests/segments`. Preview draft criteria with `POST /api/guests/segments/preview` and `{criteria}`. Run a saved definition with `GET /api/guests/segments/preview?id=ID`. POST requests require the venue origin.
+
+Criteria combine with AND. Use at least one of `minDaysSinceVisit`, `maxDaysSinceVisit`, `minVisits`, `source` (`online`, `phone`, `walk-in`, `waitlist`), `vipLevel` (`none`, `regular`, `vip`) or `tag` (case-insensitive exact match). Recency uses inclusive venue calendar days from the latest completed visit. Native visits use the recorded completion date when available and the reservation date otherwise. Frequency counts all completed native and imported visits. Source requires a completed native booking through that channel. Imported history has no recorded booking source.
+
+Previews return matching and excluded profiles with reasons and counts. Erased and merged-away profiles are omitted from both lists and their counts. Marketing consent and POS spend are unknown, represented by null. Service contact permissions and reservation payments do not supply either value. Only definitions are saved and exported. Each run recomputes membership from current venue data.
+
 ### Counter seats and unassigned cover pools
 
 Managers use `inventory.create {name, kind: "counter"|"pool", capacity, turnMinutes, arrivalCovers, intervalMinutes, adjacent, accessTags?}`. Each inventory has 1–40 immutable one-cover units, a distinct area and fixed turn/arrival pacing. Counter ordinals represent physical seats; pool units are anonymous capacity, never physical seat assignments. `adjacent` enforces consecutive counter ordinals. Settings and unit identities stay fixed for history; individual table editing, retirement and table joins cannot alter units.

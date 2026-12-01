@@ -11,6 +11,7 @@ import {validateCosts} from './costs-archive.mjs'
 import {validatePrivacy} from './privacy/archive.mjs'
 import {validateFees} from './fee-archive.mjs'
 import {validateGuestMerges} from './guest-merge-archive.mjs'
+import {validSegmentCriteria} from './guest-segment-criteria.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
 import {validatePayments} from './payment-archive.mjs'
@@ -79,8 +80,13 @@ export default {
   return table==='pm_refunds'?{...row,processing_until:0}:row
  },
  requiredConfiguration:['OWNER_EMAIL','SESSION_SECRET','SETUP_TOKEN','AUTH_ORIGIN','MAIL_PROVIDER','MAIL_FROM'],
- async validateStaged({read}) {
+ async validateStaged({read,tables:stagedTables}) {
   const rows=await read('pm_state'),guests=await read('pm_guests'),reports=await read('pm_performance_reports')
+  if(stagedTables.pm_guest_segments){
+   for(const row of await read('pm_guest_segments')){
+    if(!row.id||!row.name?.trim()||row.name.length>80||!Number.isFinite(Date.parse(row.created_at))||!validSegmentCriteria(JSON.parse(row.criteria)))throw Error('Invalid guest segment')
+   }
+  }
   await validateMoneyLedger(read,rows)
   await validatePaymentOperations(read,rows,guests)
   await validateMerchantCollections(read,guests,rows)
