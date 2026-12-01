@@ -23,6 +23,7 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If automatic runtime downloads fail, use [the pinned npm fallback](RUN-LOCALLY.md#recover-a-local-launch) and resume `rer dev`.
 
 ## Run it locally
 
@@ -99,9 +100,11 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Choose and verify the edition UX before changing product functionality.
+Placemat's booking domain lives in `src/placemat`, with browser modules in
+`public/placemat*.js`, D1 migrations in `migrations/core` and real Worker tests
+in `tests/api`. Local development suppresses mail. See the source verification
+shard in [README.md](README.md#development-checks) for a quick check.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

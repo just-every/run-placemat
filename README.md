@@ -23,6 +23,8 @@ The installer adds rer for you alone, with its own Node if you have no Node 22 o
 
 To start it again later, run `cd run-placemat && rer dev`.
 
+If you already cloned the repository to edit it, run `rer dev` from that checkout. This starts the current branch in place. If the pinned runtime downloads fail and npm is reachable, follow [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch).
+
 The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Keep `RER_OPEN` private: it signs you in. Local development sends no email. A fresh installation is empty.
 
 If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
@@ -93,6 +95,6 @@ pnpm test:api
 rer verify
 ```
 
-The six HTTP integration tests run the real workerd/D1 implementation, with only the paid mail boundary faked. They cover the Friday flow, direct auth and CSRF, person approvals, concurrent table claims, import/undo, erasure and restore. The emitted-Worker smoke check and the run site check (`pnpm test:site`: `rer build --site`, the homepage's Run Placemat opens `/run`, every guide in `docs/site.json` is published) also run on pushes. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel; installer journeys run on release tags and nightly. No tests run during build or deploy. The suite remains below the 200-test budget.
+The HTTP integration suite runs the real workerd/D1 implementation with fixture provider edges. Run one file with `node --test tests/api/booking-rules.test.mjs`. For a source-only check, run `SEED_VERIFY_SHARD=source pnpm run verify:app`. Full local `rer verify` runs the push and nightly plans in [verification.json](verification.json), including Chromium tests. Install the pinned browser with `pnpm exec playwright install chromium` before running those tests. [VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md) describes the checks and their CI shards.
 
-Pinned RER: **0.2.42**. Foundation: [`runeditrun/base@c7cb0613`](https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd). Reuse and known shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).
+The checkout's RER pin is the `@runeditrun/rer` version in [package.json](package.json). Foundation: [`runeditrun/base@c7cb0613`](https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd). Reuse and known shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).

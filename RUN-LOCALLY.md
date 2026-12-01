@@ -47,6 +47,26 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a local launch
+
+Run the commands from the existing checkout. On a minimal shell, install the
+launcher with `npx -y @runeditrun/rer cli install`, then put it on this shell's
+PATH with `export PATH="$HOME/.local/bin:$PATH"`.
+
+When RER reports a failed pnpm download or that the exact Node release could
+not be acquired, use the npm registry if it is reachable. This is the fallback
+for the current pins in `package.json`:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+npm exec --yes --package=node@22.20.0 -- rer dev
+```
+
+Keep that PATH when running later commands. Use the same `npm exec` prefix for
+Node or pnpm commands if your shell's Node version differs from `.node-version`.
+For example, `npm exec --yes --package=node@22.20.0 -- pnpm exec playwright install chromium`.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
