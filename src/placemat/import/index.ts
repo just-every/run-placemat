@@ -3,12 +3,14 @@ import { Problem,type Actor } from '../model'
 import { requestContext } from './context'
 import { reviewCsv } from './plan'
 import { editedAfterImport } from './conflict'
+import { removingCheckGuest } from './adapter'
 import { applyD1ImportBatches,createD1ImportJob,readD1ImportJob,undoD1Import,rollbackD1Import,sha256,type D1ImportContext } from './kit'
 export { eraseImportedGuest } from './erase'
 export { guestIdentityHashes } from './identity'
 
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}
 const response=(result:unknown,status=200)=>new Response(JSON.stringify({result}),{status,headers})
+const checkUndoConflict='A recorded check requires an imported guest. The guest and check were kept.'
 async function body(request:Request):Promise<Record<string,unknown>>{
  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))throw new Problem(415,'Use application/json.')
  const reader=request.body?.getReader();if(!reader)throw new Problem(400,'JSON body is required.')
@@ -56,8 +58,16 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
    const jobId=required(input.jobId,'jobId'),fingerprint=required(input.fingerprint,'fingerprint')
    context.reviewedFingerprint=fingerprint
    const job=await readD1ImportJob(jobId,context)
+   if(job.fingerprint===fingerprint&&await removingCheckGuest(env.DB,jobId))throw new Problem(409,checkUndoConflict)
    try{return response({job:await (['queued','applying','failed','rolling_back','rolled_back'].includes(job.state)?rollbackD1Import(jobId,context):undoD1Import(jobId,context))})}
-   catch(error){if(error instanceof Error&&error.message.startsWith('NATIVE_EDIT_CONFLICT'))throw new Problem(409,await editedAfterImport(env.DB,jobId));throw error}
+   catch(error){
+    if(error instanceof Error){
+     if(error.message.startsWith('NATIVE_EDIT_CONFLICT'))throw new Problem(409,await editedAfterImport(env.DB,jobId))
+     if(error.message.includes('IMPORT_ATOMIC_GUARD')&&await removingCheckGuest(env.DB,jobId))
+      throw new Problem(409,checkUndoConflict)
+    }
+    throw error
+   }
   }
   throw new Problem(404,'Move-in endpoint not found.')
  }catch(error){

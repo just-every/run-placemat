@@ -1,5 +1,6 @@
 export const maxEntryCents = 100_000_000
 export const maxSplitEntries = 200
+export const isCheckVisit = status => status === 'seated' || status === 'completed'
 const label = (value, max) => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max
 const invalid = message => { throw Object.assign(new Error(message+'. Nothing was restored.'),{status:400}) }
 const onlyKeys = (record, keys) => Object.keys(record).every(key => keys.includes(key))
@@ -22,7 +23,7 @@ export function remainingItemCents(entries, itemId) {
 }
 
 export function validateCheckSplit(split, bookings) {
- if (!split || !label(split.id, 100) || !bookings.has(split.bookingId) || !(split.guestId === null || label(split.guestId, 200)) ||
+ if (!split || !label(split.id, 100) || !isCheckVisit(bookings.get(split.bookingId)?.status) || !(split.guestId === null || label(split.guestId, 200)) ||
      !label(split.checkReference, 120) || !label(split.splitReference, 120) || !label(split.createdBy, 200) ||
      typeof split.createdAt !== 'string' || !Number.isFinite(Date.parse(split.createdAt)) ||
      !Array.isArray(split.entries) || split.entries.length > maxSplitEntries ||

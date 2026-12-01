@@ -11,10 +11,30 @@ const line = (h,splitId,entryId,kind,amountCents,details,options) =>
 const addSplit = (h,bookingId,checkReference,splitReference,guestId,options) =>
  h.command('check.split',{bookingId,checkReference,splitReference,guestId},options)
 
+async function changeArchiveState(archive,change){
+ const modified=structuredClone(archive)
+ const stateRow=modified.filter(part=>part.kind==='part').flatMap(part=>part.items).find(item=>item.table==='pm_state').row
+ const state=JSON.parse(stateRow.data)
+ change(state)
+ stateRow.data=JSON.stringify(state)
+ const content=new ContentVerifier(modified[0]),integrity=new ArchiveVerifier(modified[0])
+ for(let i=1;i<modified.length-1;i++){
+  modified[i]=await makePart(modified[i].index,modified[i].items)
+  integrity.add(modified[i])
+  for(const item of modified[i].items)content.add(item)
+ }
+ modified.at(-1).contentHash=content.digest()
+ modified.at(-1).archiveHash=integrity.digest()
+ return modified
+}
+
 test('GUEST-005: an item refund reduces the payer’s visit spend once and an unmatched split stays out',async()=>{
  const h=await installation()
  try{
   const {service:s}=await service(h)
+  const csv='guest_id,name,email,phone,notes,visit_date,party_size,visit_status\nreturning,Alex Rowan,guest0@example.test,,,2026-10-24,2,completed\n'
+  const {fingerprint}=(await h.api('/api/import/dry-run',{csv})).result
+  const {job}=(await h.api('/api/import/apply',{csv,confirm:fingerprint})).result
   await h.api('/api/public/book',publicGuest(s,0),{as:'',status:201})
   await h.api('/api/public/book',publicGuest(s,1),{as:'',status:201})
   const [booking,companion]=(await h.api('/api/state')).state.bookings
@@ -32,6 +52,9 @@ test('GUEST-005: an item refund reduces the payer’s visit spend once and an un
   await line(h,payer.id,'discount','discount',500,{name:'Regular guest discount'})
   await line(h,payer.id,'gratuity','tip',1000,{name:'Gratuity'})
   await line(h,unmatched.id,'steak','item',4500,{name:'Steak'})
+  assert.equal((await h.api(path)).lifetimeNetCents,6000)
+  const blockedUndo=await h.api('/api/import/undo',{jobId:job.id,fingerprint,confirm:'UNDO'},{status:409})
+  assert.match(blockedUndo.error,/recorded check requires an imported guest/)
   assert.equal((await h.api(path)).lifetimeNetCents,6000)
 
   const refund={splitId:payer.id,entryId:'REF-911',kind:'refund',itemId:'halibut',amountCents:1200}
@@ -130,20 +153,11 @@ test('GUEST-005: check history follows reviewed merges, stays with later edits, 
   await restored.api(aPath,undefined,{as:h.cookie,status:401})
   await line(restored,edit.id,'foreign-line','item',500,{name:'Foreign check'},{status:404})
   assert.deepEqual(await splitCsv(restored),[])
-  const invalid=structuredClone(archive)
-  const stateRow=invalid.filter(part=>part.kind==='part').flatMap(part=>part.items).find(item=>item.table==='pm_state').row
-  const state=JSON.parse(stateRow.data)
-  state.checkSplits[1].entries[1].itemId='unknown-item'
-  stateRow.data=JSON.stringify(state)
-  const content=new ContentVerifier(invalid[0]),integrity=new ArchiveVerifier(invalid[0])
-  for(let i=1;i<invalid.length-1;i++){
-   invalid[i]=await makePart(invalid[i].index,invalid[i].items)
-   integrity.add(invalid[i])
-   for(const item of invalid[i].items)content.add(item)
-  }
-  invalid.at(-1).contentHash=content.digest()
-  invalid.at(-1).archiveHash=integrity.digest()
+  const invalid=await changeArchiveState(archive,state=>{state.checkSplits[1].entries[1].itemId='unknown-item'})
   await restored.api('/api/restore',{archive:invalid,confirm:'RESTORE'},{status:400})
+  const unseated=await changeArchiveState(archive,state=>{state.bookings.find(row=>row.id===booking.id).status='booked'})
+  const refused=await restored.api('/api/restore',{archive:unseated,confirm:'RESTORE'},{status:400})
+  assert.match(refused.error,/Invalid check split/)
   assert.deepEqual(await splitCsv(restored),[])
   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
   assert.deepEqual(await splitCsv(restored),rows)

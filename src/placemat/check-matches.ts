@@ -1,5 +1,5 @@
 import {canonicalJson} from './import/kit'
-import {checkTotals,maxEntryCents,maxSplitEntries,remainingItemCents} from './check-match-records.mjs'
+import {checkTotals,isCheckVisit,maxEntryCents,maxSplitEntries,remainingItemCents} from './check-match-records.mjs'
 import {fail,id,text,type Actor,type Booking,type State} from './model'
 
 type CheckLine =
@@ -14,7 +14,6 @@ export type CheckSplit = {
 }
 
 export const mayReadChecks = (actor:Actor) => !actor.agent && !actor.companyAgent && !actor.deviceId && ['owner','admin'].includes(actor.role)
-const attended = (booking:Booking) => booking.status === 'seated' || booking.status === 'completed'
 const splitView = (split:CheckSplit) => ({...split,...checkTotals(split.entries)})
 
 export function checkHistory(state:State,guestId:string) {
@@ -24,7 +23,7 @@ export function checkHistory(state:State,guestId:string) {
   rows.push(split)
   matches.set(split.bookingId, rows)
  }
- const visits = state.bookings.filter(booking => attended(booking) && (
+ const visits = state.bookings.filter(booking => isCheckVisit(booking.status) && (
   booking.guestId === guestId || matches.get(booking.id)?.some(split => split.guestId === guestId)
  )).map(booking => {
   const splits = (matches.get(booking.id) ?? []).filter(split => split.guestId === guestId ||
@@ -65,7 +64,7 @@ export function recordCheck(state:State,actor:Actor,command:string,p:Record<stri
  const splits = state.checkSplits ??= []
  const split = command === 'check.split' ? undefined : splits.find(row => row.id === p.splitId) ?? fail(404,'Check split not found.')
  const booking = state.bookings.find(row => row.id === (split?.bookingId ?? p.bookingId)) ?? fail(404,'Visit not found.')
- if (!attended(booking)) fail(409,'Record checks for seated or completed visits.')
+ if (!isCheckVisit(booking.status)) fail(409,'Record checks for seated or completed visits.')
  if (!split) {
   const checkReference = text(p.checkReference,'Receipt reference',120), splitReference = text(p.splitReference,'Split reference',120)
   const guestId = selectedPayer(p.guestId, booking)
