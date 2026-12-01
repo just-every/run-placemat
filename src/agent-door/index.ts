@@ -4,8 +4,9 @@ import { operatorAuth, authConfig, type Bindings } from '../auth.server'
 import { hasDeviceCookie } from '../placemat/shared-device-cookie'
 import { hash } from '../placemat/store'
 import { coordinatorPrompts, coordinatorTools } from './prompts'
+import { coordinatorResources } from './resources'
 
-const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts'] as const
+const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'resources'] as const
 export const notTools = [
   { clauses: ['ACCESS-001'], reason: 'screen' as const },
   { clauses: ['FLOOR-008'], reason: 'device' as const },
@@ -23,7 +24,7 @@ export function companyDoor(env: Bindings) {
   const tools = coordinatorTools
   const door = createAgentDoor({ seed: 'placemat', name: 'Placemat', specialist: 'restaurant service coordinator', capabilities: [...capabilities], db: env.DB, origin: env.AUTH_ORIGIN, trust,
     people: operatorAuthPeople({ db: env.DB, allowList: authConfig(env).allowList, session: request => hasDeviceCookie(request) ? Promise.resolve(null) : operatorAuth(env).getSession(request) }),
-    tools, prompts: coordinatorPrompts, resources: [], notTools,
+    tools, prompts: coordinatorPrompts, resources: coordinatorResources, notTools,
     async localCredentials(request) {
       const value = request.headers.get('authorization')
       if (!value?.startsWith('Bearer ')) return null

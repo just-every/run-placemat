@@ -8,7 +8,8 @@
     "pause",
     "audit",
     "idempotency",
-    "prompts"
+    "prompts",
+    "resources"
   ],
   "tools": [
     {
@@ -126,7 +127,11 @@
       ]
     }
   ],
-  "resources": [],
+  "resources": [
+    "placemat://service/{id}",
+    "placemat://reservation/{id}",
+    "placemat://plan/{id}"
+  ],
   "notTools": [
     {
       "clauses": [

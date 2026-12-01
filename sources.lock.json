@@ -234,7 +234,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "3d79a4db90cfe071412472f721b0474f6e261612d72e310ee44c5628281606bb",
+      "sha256": "9979babd8e3d7f3ac0ab71dc603c5ab4b34db950811df89e5879f75ec8af3042",
       "executable": false
     },
     "AGENTS.md": {
@@ -1922,7 +1922,7 @@
       "executable": false
     },
     "src/agent-door/index.ts": {
-      "sha256": "3be9590c415693c59c0cec78b1ea0339bd3af101197f6fb7029877f6b2e6a660",
+      "sha256": "2beefa615628883ef44e696e436bff174f1c819b38a7bc257f8d8881739cdf62",
       "executable": false
     },
     "src/agent-door/native.ts": {
@@ -1934,11 +1934,15 @@
       "executable": false
     },
     "src/agent-door/proposals.ts": {
-      "sha256": "84161633e640a36d61fc884053c1db0e9ecc41f2c3be6aec407a5e39878e7dbd",
+      "sha256": "a41a653676c023cc41478e9992e6890e5400eb12a93ca31391225f0795261abe",
       "executable": false
     },
     "src/agent-door/reads.ts": {
       "sha256": "951fb2101eca76c353ca6a7487053370e29de594828491455a98d7a449073c67",
+      "executable": false
+    },
+    "src/agent-door/resources.ts": {
+      "sha256": "e7ae5f6e2f9ba254f7f2b210753793eb07165118f4d4f0ac1e971aace9009213",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -4326,7 +4330,7 @@
       "executable": false
     },
     "src/placemat/access.ts": {
-      "sha256": "143aee30f174a248d02bbb468066380f4f2d80c201084b112aa58a3eafc0b409",
+      "sha256": "deb3f02c6ef089ae6313e32980b916bd0b341b8b23d92d02db707b8d254f8413",
       "executable": false
     },
     "src/placemat/allocation-advisor.ts": {
@@ -4630,7 +4634,7 @@
       "executable": false
     },
     "src/placemat/handover.ts": {
-      "sha256": "a0032d439d9acaed0e4055d5ebd6731abc124ccdd425d5a4cc9977ccbae72bc0",
+      "sha256": "cc185f4e6432df096421d9501ab08481c0c24b9eb3880164d8fb5eb57d4237ce",
       "executable": false
     },
     "src/placemat/hold-guards.ts": {
@@ -4642,7 +4646,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "f73b350904f97db82caddd1403230972c7bde058124afeb283cd3b431e45ab42",
+      "sha256": "77b9e7ebce5e20c82beb874e7f290ac793b123373655671f1c3e54876aab1edf",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {

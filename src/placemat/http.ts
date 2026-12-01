@@ -30,7 +30,7 @@ import {paymentAlerts,closePaymentRequest,createPaymentRequest,issuePaymentLink,
 import {executeRefund,synchronizeRefundCharge,refundAudit} from './refunds'
 import {authorizeReports,projectAuthority} from './delegation'
 import {sharedDeviceResponse} from './shared-device'
-import {projectHandover} from './handover'
+import {projectHandover,visibleHandoverTasks} from './handover'
 import {onboardingPreview} from './onboarding-preview'
 import {onboardingDefaults,publicVenue} from './onboarding'
 import {serviceInput} from './service-input'
@@ -105,11 +105,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
  const url=new URL(request.url),path=url.pathname
  let responseActor:Actor|null=null
  const json=async(data:any,status=200)=>{
-  const visibleTaskIds=new Set<string>()
-  if(responseActor?.role==='host'&&!responseActor.agent){
-   const {state}=await load(env.DB)
-   if(state.hostIds?.includes(responseActor.id))for(const booking of state.bookings)for(const task of booking.handover??[])if(task.ownerId===responseActor.id)visibleTaskIds.add(task.id)
-  }
+  const visibleTaskIds=responseActor?.role==='host'&&!responseActor.agent?visibleHandoverTasks((await load(env.DB)).state,responseActor):undefined
   return Response.json(projectAuthority(projectHandover(data,responseActor,visibleTaskIds),responseActor),{status,headers})
  }
  if(path==='/api/payments/ledger-events')return moneyWebhook(env,request)

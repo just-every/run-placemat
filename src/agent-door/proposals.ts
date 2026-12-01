@@ -3,6 +3,7 @@ import { execute } from '../placemat/commands'
 import { load } from '../placemat/store'
 import { proposedPlan } from '../placemat/proposal-preparation'
 import { nativeActor, nativeCall, publicRecords, object, output, string } from './native'
+import { planLink } from './resources'
 
 export const proposalTool: ToolDefinition = {
   name: 'placemat.plans.prepare', title: 'Prepare an exact native plan',
@@ -44,6 +45,9 @@ export const proposalTool: ToolDefinition = {
     return { target: { name: service?.name ?? (booking ? `Reservation ${booking.id}` : state.venue.name), id: service?.id ?? booking?.id }, items: [proposed.kind, proposed.reason] }
   },
   async run(args, ctx) {
-    return nativeCall(async () => ({ result: { data: publicRecords(await execute(ctx.db, await nativeActor(ctx, true), 'proposal.prepare', { kind: args.kind, plan: args.plan, reason: args.reason })) } }))
+    return nativeCall(async () => {
+      const proposal = await execute(ctx.db, await nativeActor(ctx, true), 'proposal.prepare', { kind: args.kind, plan: args.plan, reason: args.reason })
+      return { result: { data: publicRecords(proposal) }, resources: [planLink(proposal.id)] }
+    })
   },
 }
