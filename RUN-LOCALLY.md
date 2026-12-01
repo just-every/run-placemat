@@ -67,6 +67,25 @@ Keep that PATH when running later commands. Use the same `npm exec` prefix for
 Node or pnpm commands if your shell's Node version differs from `.node-version`.
 For example, `npm exec --yes --package=node@22.20.0 -- pnpm exec playwright install chromium`.
 
+In a Linux container whose PID 1 leaves orphaned helper processes as zombies,
+setup can claim the owner and then report `Your application is running locally
+failed (Error).` Give the foreground command a process reaper, then retry from
+the same checkout. This keeps any owner and data already created. Use `tini -s`
+if available or the checkout's Python 3 helper. For example, with the pinned
+runtime fallback above:
+
+```sh
+python3 scripts/reap-local-processes.py npm exec --yes --package=node@22.20.0 -- rer dev --foreground
+```
+
+If RER then names a PID holding the checkout, let the other local command
+finish before retrying. In particular, start dev before running Worker tests
+from the same checkout, and stop dev before starting `rer verify`.
+
+The launcher may print the sign-in URL both in human-readable output and on
+the `RER_OPEN` line. Keep both out of logs you share. Use `RER_READY` or the
+plain app address for an unauthenticated health check.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

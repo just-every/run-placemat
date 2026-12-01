@@ -27,10 +27,9 @@ If automatic runtime downloads fail, use [the pinned npm fallback](RUN-LOCALLY.m
 
 ## Run it locally
 
-This guide ships with a composed, runnable foundation edition. To install for a
-real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+To install Placemat for a real owner, run these verbs from the checkout root.
+The launcher delegates project work to the checkout's `@runeditrun/rer` pin
+in `package.json`.
 
 ```sh
 rer install
@@ -105,6 +104,8 @@ Placemat's booking domain lives in `src/placemat`, with browser modules in
 `public/placemat*.js`, D1 migrations in `migrations/core` and real Worker tests
 in `tests/api`. Local development suppresses mail. See the source verification
 shard in [README.md](README.md#development-checks) for a quick check.
+For a business adaptation, start with [the adaptation guide](docs/ADAPTING.md)
+and [the worked example](examples/brightpath-physio/README.md).
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

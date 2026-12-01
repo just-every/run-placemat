@@ -21,12 +21,16 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
-Keep setup defaults factual and do not infer owner identity or credentials.
+The owner email is required. The local CLI may prompt for it or accept the
+documented owner-email flag. The manifest also declares application branding,
+managed secrets and optional provider settings. The branding hook writes
+`APP_NAME` and `PRIMARY_COLOR` to `src/branding.json` before building. The
+owner-claim step uses the declared owner and setup-token fields. Keep setup
+defaults factual and managed secrets private.
+
+To adapt the customer booking journey with a separate profile, follow the
+[adaptation guide](docs/ADAPTING.md). Setup branding and the booking profile
+serve different entry points.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,

@@ -1,0 +1,12 @@
+{
+  "name": "Brightpath Physio",
+  "primaryColor": "#28547A",
+  "heading": "Book a physiotherapy appointment",
+  "intro": "Choose a Leeds clinic and a time for your 30-minute appointment.",
+  "areaLabel": "Clinic",
+  "bookingNoun": "appointment",
+  "locale": "en-GB",
+  "requiresArea": true,
+  "singleGuest": true,
+  "showDiningOptions": false
+}

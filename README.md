@@ -31,6 +31,10 @@ If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME
 
 For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
 
+## Adapt it for a business
+
+Use the [adaptation guide](docs/ADAPTING.md) to find the booking profile, inventory categories and booking rules, and trace changes through checkout, staff search and export. [Brightpath Physio](examples/brightpath-physio/README.md) is a runnable example for a fictional four-clinic group in Leeds.
+
 ## Run Friday dinner
 
 1. In **Settings**, save the venue name and an IANA timezone, for example `America/New_York`. The app displays and accepts venue time even when your computer uses another timezone. Set it before creating a service.
