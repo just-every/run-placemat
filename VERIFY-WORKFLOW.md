@@ -11,7 +11,7 @@ The two workflows use the same declared shards:
 
 | Workflow | Triggers | Coverage |
 | --- | --- | --- |
-| Verify | Pushes to every branch, pull requests and manual dispatch | `push` shards |
+| Verify | Pushes to every branch and manual dispatch | `push` shards |
 | Nightly journeys | Nightly schedule, `v*` release-tag pushes and manual dispatch | Both `push` and `nightly` shards |
 
 Release tags use Nightly journeys' full coverage. The nightly workflow calls Verify with the full tier. Verify plans its matrix
