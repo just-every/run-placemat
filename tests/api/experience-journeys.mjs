@@ -212,3 +212,28 @@ test('EXP-004 keeps a free seating and its reservations intact when a payment re
   assert.equal((await h.api('/api/public/booking-holds/status',f.stale.checkout,{as:''})).status,'active')
  }finally{await h.close()}
 })
+
+test('EXP-004 fences concurrent checkout completion against seating cancellation',async()=>{
+ const h=await installation()
+ try{
+  const f=await experienceCancellationFixture(h),scope={id:f.entry.id,version:f.entry.version,serviceId:f.service.id}
+  const preview=await h.command('experience.seating.preview',scope)
+  const [cancel,checkout]=await Promise.all([
+   h.request('/api/commands',{method:'POST',body:{command:'experience.seating.cancel',payload:{...scope,review:preview.review,confirm:true}}}),
+   h.request('/api/public/book',{method:'POST',body:f.stale,as:''})
+  ])
+  let booked
+  if(checkout.ok){
+   assert.equal(checkout.status,201);assert.equal(cancel.status,409)
+   booked=(await checkout.json()).result
+   const renewed=await h.command('experience.seating.preview',scope)
+   assert.deepEqual(renewed.bookings.map(row=>row.id),[f.affected.id,booked.id]);assert.equal(renewed.holds,0)
+   await h.command('experience.seating.cancel',{...scope,review:renewed.review,confirm:true})
+  }else{
+   assert.equal(checkout.status,409);assert.equal(cancel.status,200)
+  }
+  const state=(await h.api('/api/state')).state
+  assert.deepEqual(state.bookings.filter(row=>row.experience?.id===f.entry.id&&row.serviceId===f.service.id).map(row=>[row.id,row.status]),[[f.affected.id,'cancelled'],...booked?[[booked.id,'cancelled']]:[]])
+  assert.equal(state.bookings.find(row=>row.id===f.otherDate.id).status,'booked')
+ }finally{await h.close()}
+})
