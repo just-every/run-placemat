@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "20d8b5f4796d3d0a2035a1d0f33d64224be72c86e0dd4bd68f43d4ab4abf3646",
+      "sha256": "11985d00a9a9adf61243ec7870bb0855513011f02f00e649794457f23ceb6126",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d7a24b4ecd95b1d09d359b209e39c068e6da727c3519bf57a74c583e15b2f8e1",
+      "sha256": "845710e1846f391af09644179c49822a6202897d953aec309f5cc0de3f13d212",
       "executable": false
     },
     "deploy-demo.json": {
@@ -282,11 +282,11 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "86124bc2b4a155188f0ae4fd54cd72a9ea1c2c22924e9e34fce2569179735fdc",
+      "sha256": "1ac3dab2409a32b9e5ec310dcf9f07433268df6cd1068abd66e2ddc2584feaa2",
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "6cc65b508be51abc9eff56edb0e64f0c0f227c142f7e984e22f570fed23ad1af",
+      "sha256": "54c548f385aed3153d908f99cf58b53cea9ac36f1393d07504708f045fd43c80",
       "executable": false
     },
     "docs/deploy.md": {
@@ -954,7 +954,7 @@
       "executable": false
     },
     "public/placemat-search.js": {
-      "sha256": "43014b601af7c6047e21bf9748c91d51cdb8d6c4dffd74b9c6e0acb60e04cbc9",
+      "sha256": "bf45c5741b629929f40b440b8a8a6002f6aabaae36425a6e0f977dea609a0ff3",
       "executable": false
     },
     "public/placemat-service-changes.js": {
@@ -990,7 +990,7 @@
       "executable": false
     },
     "public/placemat.css": {
-      "sha256": "0c41e32244bb8227578081487ee1343ee8741393a2ee0e9a34636449ec22fed0",
+      "sha256": "c78690b181fb1525eb1abb7858fc902ba0a8ad0351cde58c9fbda12496a26d1a",
       "executable": false
     },
     "public/placemat.js": {
@@ -4362,7 +4362,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "5301fa59062756af1303188aab2cfe90636631a85046bcf65567cf522d17665d",
+      "sha256": "f5c48395cce3514cc7423d1d53005091fee499f222b4fab28f90ee7adab0d431",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -4426,7 +4426,7 @@
       "executable": false
     },
     "src/placemat/business-export.ts": {
-      "sha256": "08e080a988c4bb658a89f0f7c99c32874b838ac1c5d0ed4aa77764703c99d24f",
+      "sha256": "486fbbd6400bb13bc4ae00eb6cb6a4ad970c11341cbd6101c1eb0891f541c449",
       "executable": false
     },
     "src/placemat/capacity.ts": {
@@ -5045,12 +5045,20 @@
       "sha256": "0f812a72dbcf1881a4e63fad965355be557154d1bd717acdcd1e481e55aea992",
       "executable": false
     },
+    "src/placemat/venue-discovery-fields.d.mts": {
+      "sha256": "a646bdb5a52341866d80911afedafeba7c613a63e76ad350c49f85100bba4271",
+      "executable": false
+    },
+    "src/placemat/venue-discovery-fields.mjs": {
+      "sha256": "ededc16c9654c2ced7fc6236fb40e85e3bbd1e8ef618c52be2b993275de8466c",
+      "executable": false
+    },
     "src/placemat/venue-discovery.ts": {
-      "sha256": "ceaba33fe59590e79bbb0f28b91a84e23de684146102b20dfe1246bcdaf255a9",
+      "sha256": "c4e6831f126321b951cb270602daf78928992e0c245c9e83fd5e0ff0f30a0348",
       "executable": false
     },
     "src/placemat/views.ts": {
-      "sha256": "bc35529a45f73dbb36b936a8d1f1f3f52a0aabf2e571807614fa6c463df37183",
+      "sha256": "66444d7fbc9e38b868d4bba91cb9905678582ff0df4dc558966797b556ba2f05",
       "executable": false
     },
     "src/placemat/wait-join.ts": {
@@ -5266,7 +5274,7 @@
       "executable": false
     },
     "tests/api/business-export.test.mjs": {
-      "sha256": "31cc2642a096f5d2028f25bcb60227bf1dbf57522e6738fcc24ed00c2299f672",
+      "sha256": "23fa950d5483e81a3d15ceac2c9a0048ec152ab67173bed728358930bc91ce67",
       "executable": false
     },
     "tests/api/business-fixture.mjs": {
@@ -5738,7 +5746,7 @@
       "executable": false
     },
     "tests/venue-discovery-ui.mjs": {
-      "sha256": "edc92de1d84ec0ff0c2d39c9b226193a8f208daf5a7a18ce7d442136a6f626eb",
+      "sha256": "53cf7ee4d1d88cf40895c0ce14ec7ac3e6b41d3555c35b0b3b3e135b22893eb5",
       "executable": false
     },
     "tsconfig.json": {

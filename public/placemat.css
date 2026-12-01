@@ -177,6 +177,7 @@ body[data-page=public]::before{content:'';position:fixed;inset:0;z-index:-1;poin
 .venue-shell h1,.venue-shell p{overflow-wrap:anywhere}
 .venue-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
 .venue-photos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+.venue-shell .experience-image{display:block;max-width:100%;height:auto}
 
 @media (max-width:1050px){
   .app-nav{width:200px}

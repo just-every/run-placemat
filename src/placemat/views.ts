@@ -4,7 +4,8 @@ import branding from '../branding.json'
 import type { Actor } from './model'
 import { bookFrameHeaders, embedOrigin, isWidgetRequest } from './embed'
 import { localDay, type reservationSearch } from './reservation-search'
-import { venuePhoto, type VenueDiscovery, type VenueListing } from './venue-discovery'
+import { type VenueDiscovery, type VenueListing } from './venue-discovery'
+import { venuePhoto } from './venue-discovery-fields.mjs'
 
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
@@ -39,7 +40,7 @@ export function venueProfilePage(request: Request, data: { profile: VenueDiscove
   const published = experiences.flatMap(entry => {
     const dates = entry.dates.filter(date => Date.parse(date.endAt) > now)
     if (!dates.length) return []
-    return [`<article class="card"><h3>${escape(entry.name)}</h3>${entry.image ? `<img src="${escape(entry.image)}" alt="" width="320" loading="lazy" class="experience-image">` : ''}<p class="experience-copy">${escape(entry.menu)}</p><ul>${dates.map(date => {
+    return [`<article class="card"><h3>${escape(entry.name)}</h3>${entry.image ? `<img src="${escape(entry.image)}" alt="${escape(entry.name)}" width="320" loading="lazy" class="experience-image">` : ''}<p class="experience-copy">${escape(entry.menu)}</p><ul>${dates.map(date => {
       const label = escape(time.format(new Date(date.startAt)))
       return `<li>${entry.bookingAvailable ? `<a href="${book(localDay(date.startAt, venue.timezone), entry.id)}">${label} · Find experience tables</a>` : label}</li>`
     }).join('')}</ul>${entry.bookingAvailable ? '' : `<p>${escape(entry.message)}</p>`}</article>`]

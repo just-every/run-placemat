@@ -1,19 +1,11 @@
 import {fail,text,type Actor,type State} from './model'
 import {publicVenue} from './onboarding'
+import {maxVenuePhotoInput,maxVenuePhotos,venuePhoto} from './venue-discovery-fields.mjs'
 
 export type VenueDiscovery={enabled:boolean;neighborhood:string;cuisine:string;menu:string;photos:string[]}
 export type VenueListing={name:string;neighborhood:string;cuisine:string;href:string}
 export const venueProfilePath='/venues/profile'
 export const venueListingPath='/api/public/venue-listing'
-
-export function venuePhoto(value:string):string{
- try{
-  if(/^\/(?:brand|site)\/[\w./-]+\.(?:avif|jpe?g|png|webp)$/i.test(value)&&!value.split('/').includes('..'))return value
-  const url=new URL(value)
-  if(url.protocol==='https:'&&!url.username&&!url.password)return url.href
- }catch{}
- return ''
-}
 
 export function saveVenueDiscovery(state:State,actor:Actor,p:Record<string,unknown>){
  if(actor.role!=='owner'||actor.agent||actor.deviceId)fail(403,'The venue owner must manage its public listing.')
@@ -22,7 +14,7 @@ export function saveVenueDiscovery(state:State,actor:Actor,p:Record<string,unkno
  const menu=p.menu===undefined||typeof p.menu==='string'&&!p.menu.trim()?'':text(p.menu,'Menu',5000)
  if(p.photos!==undefined&&typeof p.photos!=='string')fail(400,'Enter one photo URL per line.')
  const photos=typeof p.photos==='string'?p.photos.split(/\r?\n/).map(line=>line.trim()).filter(Boolean):[]
- if(photos.length>6||photos.some(photo=>photo.length>2048||!venuePhoto(photo)))fail(400,'Enter up to six HTTPS photo URLs without credentials.')
+ if(photos.length>maxVenuePhotos||photos.some(photo=>photo.length>maxVenuePhotoInput||!venuePhoto(photo)))fail(400,'Enter up to six HTTPS photo URLs without credentials.')
  return state.discovery={enabled:true,neighborhood:text(p.neighborhood,'Neighborhood',120),cuisine:text(p.cuisine,'Cuisine',120),menu,photos:photos.map(venuePhoto)}
 }
 
