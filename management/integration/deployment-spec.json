@@ -336,6 +336,12 @@
       "name": "0060_guest_sms_permissions.sql",
       "sha256": "4bf9e3e5bae49a1010e276da5429c4cc7251673aa289a4eca9a83cd6a170ef72",
       "sql": "CREATE TABLE pm_guest_sms_permissions (\n guest_id TEXT NOT NULL REFERENCES pm_guests(id),\n phone TEXT NOT NULL,\n purpose TEXT NOT NULL CHECK(purpose IN ('reservation', 'marketing')),\n booking_id TEXT NOT NULL,\n granted_at TEXT NOT NULL,\n policy TEXT NOT NULL CHECK(policy='booking-sms-v1'),\n withdrawn_at TEXT,\n withdrawal_source TEXT CHECK(withdrawal_source IN ('guest-preferences', 'guest-merge')),\n historical INTEGER NOT NULL DEFAULT 0 CHECK(historical IN (0, 1)),\n CHECK((withdrawn_at IS NULL) = (withdrawal_source IS NULL)),\n PRIMARY KEY (guest_id, phone, purpose)\n);\n\nCREATE TABLE pm_guest_sms_links (\n token_hash TEXT PRIMARY KEY,\n booking_id TEXT NOT NULL UNIQUE,\n guest_id TEXT NOT NULL REFERENCES pm_guests(id),\n phone TEXT NOT NULL\n);\nCREATE INDEX pm_guest_sms_links_guest ON pm_guest_sms_links(guest_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0061_group_benchmark.sql",
+      "sha256": "38e4bf88a932c39815ab33a3da492c06a4dff31318c4bcd3776f20e498f5a2a6",
+      "sql": "-- Participation is local to the current group and is not restored from backups.\nCREATE TABLE pm_group_benchmark (\n id INTEGER PRIMARY KEY CHECK(id=1)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

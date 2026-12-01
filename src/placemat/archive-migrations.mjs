@@ -7,6 +7,7 @@ import { PortabilityError } from '../modules/portability/storage.mjs'
 const additiveTables = new Map([
  ['0059_return_offers.sql', ['pm_return_offers']],
  ['0060_guest_sms_permissions.sql', ['pm_guest_sms_permissions']],
+ ['0061_group_benchmark.sql', []],
 ])
 
 export async function additiveArchiveMigration(db,policy,migrations){

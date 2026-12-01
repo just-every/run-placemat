@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 54 partial, 38 missing; 148 total.
+Inventory: 57 done, 54 partial, 37 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ Inventory: 56 done, 54 partial, 38 missing; 148 total.
 | REPORT-004 | missing |  |
 | REPORT-005 | done | `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `tests/api/business-export.test.mjs`; `tests/api/finance-role.test.mjs`; `scripts/report-schedule-sandbox.mjs`; `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `scripts/recurring-reports-sandbox.mjs` |
 | REPORT-008 | done | `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `scripts/recurring-reports-sandbox.mjs` |
-| REPORT-006 | missing |  |
+| REPORT-006 | done | `tests/api/group.test.mjs`; `tests/group-ui.mjs` |
 | REPORT-007 | done | `src/placemat/service-close-report.ts`; `src/placemat/recovery.ts`; `src/placemat/pdf.ts`; `public/placemat-close-report.js`; `tests/api/service-close-report.test.mjs`; `tests/service-close-report-ui.mjs` |
 | COST-001 | partial | `tests/api/costs.test.mjs`; `tests/costs-ui.mjs` |
 | MIG-002 | partial | `src/placemat/import/opentable.ts`; `tests/api/opentable-import.test.mjs`; `tests/move-in-ui.mjs` |

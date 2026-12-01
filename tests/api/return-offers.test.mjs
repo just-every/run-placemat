@@ -191,7 +191,7 @@ test('CRM-006 restores a backup from before the additive return-offer migration'
   assert.ok(returnOffersMigration>0)
   const earlier=names.slice(0,returnOffersMigration)
   // Drop each empty additive table to reproduce the schema before the wave.
-  for(const table of ['pm_return_offers','pm_guest_sms_permissions','pm_guest_sms_links'])
+  for(const table of ['pm_return_offers','pm_guest_sms_links','pm_guest_sms_permissions','pm_group_benchmark'])
    await source.db.prepare('DROP TABLE '+table).run()
   for(const [installation,applied] of [[source,earlier],[destination,names]]){
    await installation.db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)').run()
