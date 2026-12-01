@@ -45,7 +45,7 @@ export function recordQueueOffer(row:QueueEntry,actor:Actor,now:string,hold:Hold
  const from=currentStatus(row)
  row.offer=hold
  row.status='offered'
- history(row,actor,now,'offer-posted',from,'offered','Table-ready offer posted on the private queue page.',{offerId:hold.id,expiresAt:hold.expiresAt})
+ history(row,actor,now,'offer-posted',from,'offered','Table-ready offer posted on the private queue page.',{offerId:hold.id,tableIds:hold.tableIds,startAt:hold.startAt,expiresAt:hold.expiresAt})
 }
 export function expireQueueOffer(row:QueueEntry,actor:Actor,now:string) {
  const reason=row.status==='accepted'?'Accepted offer expired before seating.':'The table-ready offer expired without a reply.'
@@ -55,17 +55,28 @@ export function expireQueueOffer(row:QueueEntry,actor:Actor,now:string) {
  task(row,actor,now,'missed-offer',reason)
  history(row,actor,now,'offer-expired',from,'expired',reason)
 }
-export function replyToQueueOffer(row:QueueEntry,actor:Actor,now:string,offerId:unknown,reply:unknown) {
+export function replyToQueueOffer(row:QueueEntry,actor:Actor,now:string,offerId:unknown,reply:unknown,message:unknown) {
  const hold=row.offer
- if(row.status==='expired'||hold&&hold.expiresAt<=now)fail(409,'This table offer expired. Ask the host about another table.')
- if(!hold||hold.id!==offerId||!['offered','accepted'].includes(row.status))fail(409,'This table offer is no longer available. Refresh your queue status.')
- if(reply!=='accept'&&reply!=='decline')fail(400,'Choose accept or decline for this offer.')
- if(row.status==='accepted'&&reply==='accept')return false
+ if(!hold||hold.id!==offerId||!['offered','accepted','expired'].includes(row.status))return fail(409,'This table offer is no longer available. Refresh your queue status.')
+ if(reply!=='accept'&&reply!=='decline'&&reply!=='message')fail(400,'Choose accept, decline or write a message for the host.')
+ const expired=row.status==='expired'||hold.expiresAt<=now
+ if(reply==='message'){
+  const note=text(message,'Message for the host',500)
+  history(row,actor,now,'offer-message',row.status,row.status,note)
+  return {changed:true,late:false}
+ }
+ if(expired){
+  const reason=reply==='accept'?'Guest tried to accept after the offer expired.':'Guest tried to decline after the offer expired.'
+  const repeat=row.history?.some(event=>event.action==='offer-late-reply'&&event.reason===reason)
+  if(!repeat)history(row,actor,now,'offer-late-reply',row.status,row.status,reason)
+  return {changed:!repeat,late:true}
+ }
+ if(row.status==='accepted'&&reply==='accept')return {changed:false,late:false}
  const from=row.status
  row.status=reply==='accept'?'accepted':'declined'
  if(reply==='decline')resolveQueue(row,now)
  history(row,actor,now,'offer-replied',from,row.status,reply==='accept'?'Guest accepted on their private queue page.':'Guest declined on their private queue page.')
- return true
+ return {changed:true,late:false}
 }
 function resolveQueue(row:QueueEntry,now:string) {
  row.resolvedAt=now

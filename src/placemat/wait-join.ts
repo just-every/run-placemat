@@ -105,12 +105,21 @@ export async function publicQueue(db:D1Database,token:unknown) {
 }
 
 export async function publicQueueReply(db:D1Database,p:any) {
- const {state:s,version}=await load(db),row=await byToken(s,p.token),now=new Date().toISOString()
- if(!replyToQueueOffer(row,guestActor,now,p.offerId,p.reply))return view(row)
- const {expiresAt}=row.offer!
- audit(s,row,now,'waitlist.public-offer-reply')
- await save(db,s,version,[],()=>{if(expiresAt<=new Date().toISOString())fail(409,'This table offer expired. Ask the host about another table.')})
- return view(row)
+ for(let attempt=0;;attempt++){
+  const {state:s,version}=await load(db),row=await byToken(s,p.token),now=new Date().toISOString()
+  const {changed,late}=replyToQueueOffer(row,guestActor,now,p.offerId,p.reply,p.message)
+  if(changed){
+   const {expiresAt}=row.offer!
+   const checkCommit=late||p.reply==='message'?undefined:()=>{
+    if(expiresAt<=new Date().toISOString())fail(409,'This table offer expired. Ask the host about another table.')
+   }
+   audit(s,row,now,'waitlist.public-offer-reply')
+   try{await save(db,s,version,[],checkCommit)}
+   catch(error){if(attempt>=3||!(error instanceof Problem)||error.status!==409)throw error;continue}
+  }
+  if(late)fail(409,'This table offer expired. The host can see your reply. Ask them about another table.')
+  return view(row)
+ }
 }
 
 export async function publicQueueUpdate(db:D1Database,p:any) {

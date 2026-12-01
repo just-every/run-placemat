@@ -29,10 +29,11 @@ export function renderQueueJoin(data, selectedId) {
 
 function renderOffer(entry,timezone) {
   if (!entry.offer) return '';
-  if (entry.status === 'expired') return '<section aria-label="Table offer"><h3>This table offer expired</h3><p>Ask the host about another table.</p></section>';
+  const message = '<details><summary>Message the host</summary><form data-queue-command="reply"><fieldset><label>Message for the host<textarea name="message" maxlength="500" required></textarea></label><button type="submit" value="message">Save message for host</button></fieldset></form></details>';
+  if (entry.status === 'expired') return `<section aria-label="Table offer"><h3>This table offer expired</h3><p>Ask the host about another table.</p>${message}</section>`;
   const deadline = esc(queueTime(entry.offer.expiresAt, timezone));
   const accepted = entry.status === 'accepted';
-  return `<section aria-label="Table offer"><h3>${accepted ? 'Table offer accepted' : 'Your table is ready'}</h3><p>${accepted ? 'Check in with the host by' : 'Reply and check in with the host by'} <strong>${deadline}</strong>.</p><form data-queue-command="reply"><fieldset><div class="actions">${accepted ? '' : '<button type="submit" value="accept">Accept table</button>'}<button type="submit" value="decline" class="secondary">Decline table</button></div></fieldset></form></section>`;
+  return `<section aria-label="Table offer"><h3>${accepted ? 'Table offer accepted' : 'Your table is ready'}</h3><p>${accepted ? 'Check in with the host by' : 'Reply and check in with the host by'} <strong>${deadline}</strong>.</p><form data-queue-command="reply"><fieldset><div class="actions">${accepted ? '' : '<button type="submit" value="accept">Accept table</button>'}<button type="submit" value="decline" class="secondary">Decline table</button></div></fieldset></form>${message}</section>`;
 }
 
 export function renderQueueEntry(entry, data, privateLink) {

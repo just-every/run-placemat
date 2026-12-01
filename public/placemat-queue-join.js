@@ -108,6 +108,7 @@ content.addEventListener('submit', event => {
     } else if (action === 'reply') {
       if (!event.submitter?.value || !entry?.offer) return;
       payload = { token, offerId: entry.offer.id, reply: event.submitter.value };
+      if (payload.reply === 'message') payload.message = new FormData(form).get('message');
     } else payload = action === 'update' ? { token, ...preferences(form) } : action === 'leave' ? { token, leave: true } : { token };
   } catch (error) { announce(error.message, true); return; }
   busy(async () => {
@@ -118,7 +119,7 @@ content.addEventListener('submit', event => {
     render();
     announce(action === 'join' ? 'Your party joined the queue. Save your private link below.'
       : action === 'rotate' ? 'Private link replaced. The old link no longer works. Save the new link below.'
-      : action === 'reply' ? (payload.reply === 'accept' ? 'Table offer accepted.' : 'Table offer declined.')
+      : action === 'reply' ? ({accept:'Table offer accepted.',decline:'Table offer declined.',message:'Message saved for the host.'})[payload.reply]
       : action === 'leave' ? 'Your party left the queue.' : 'Your party was updated.');
   }, 'Saving…');
 });

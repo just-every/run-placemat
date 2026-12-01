@@ -1,6 +1,8 @@
 import {bookingFit,serviceBy} from './availability'
 import type {HoldAllocation} from './booking-holds'
 import {checkBookingRules} from './booking-rules'
+import {allocation} from './capacity'
+import {assertInventory} from './direct-inventory'
 import {fail,id,Problem,type Actor,type Service,type State} from './model'
 import {expireQueueOffer,recordQueueOffer,type QueueEntry} from './queue'
 import {byQueuePriority,queueSlot} from './queue-order'
@@ -16,6 +18,18 @@ export function queueOfferHolds(state:State){
  return state.waitlist.filter(hasOffer).map(row=>row.offer)
 }
 
+/** Keep the aligned arrival slot and protect the full turn from actual check-in. */
+export function queueOfferFit(state:State,service:Service,partySize:number,fit:ReturnType<typeof bookingFit>,checkInAt:string,now:string,allowPacing=false){
+ const delay=Math.max(0,Date.parse(checkInAt)-Date.parse(fit.startAt))
+ const endAt=new Date(Date.parse(fit.endAt)+delay).toISOString()
+ const cleanupEndAt=new Date(Date.parse(fit.cleanupEndAt)+delay).toISOString()
+ if(cleanupEndAt>service.endAt||service.turnPolicy?.lastSeatingAt&&checkInAt>service.turnPolicy.lastSeatingAt)fail(409,'The full table turn and cleanup must fit within the service and its last seating.')
+ const extended={...fit,endAt,cleanupEndAt},tableIds=fit.tables.map(table=>table.id)
+ assertInventory(state,tableIds,fit.setupStartAt,cleanupEndAt,'waitlist')
+ allocation(state,service,partySize,extended,tableIds,undefined,[],now,allowPacing)
+ return extended
+}
+
 function offerNext(state:State,service:Service,tableIds:string[],now:string,actor:Actor){
  if(service.status!=='published'||service.closedAt||now<service.startAt||now>=service.endAt)return
  const startAt=queueSlot(service,now,Math.floor)
@@ -26,11 +40,16 @@ function offerNext(state:State,service:Service,tableIds:string[],now:string,acto
   try{
    checkBookingRules(state,service,row.partySize,startAt,'waitlist')
    const filtered=searchTables(state,row.preferredArea,row.requiredAccessTags)
-   const {tables,...slot}=bookingFit(filtered.state,service,row.partySize,startAt,'waitlist',tableIds)
-   if(slot.endAt<=now)continue
+   const fit=bookingFit(filtered.state,service,row.partySize,startAt,'waitlist',tableIds)
+   const nowMs=Date.parse(now),turnAndCleanup=Date.parse(fit.cleanupEndAt)-Date.parse(startAt)
+   const deadline=Math.min(nowMs+offerWindow,Date.parse(service.endAt)-turnAndCleanup,
+    service.turnPolicy?.lastSeatingAt?Date.parse(service.turnPolicy.lastSeatingAt):Infinity)
+   if(deadline<=nowMs)continue
+   const expiresAt=new Date(deadline).toISOString()
+   const {tables,...slot}=queueOfferFit(filtered.state,service,row.partySize,fit,expiresAt,now)
    hold={...slot,id:id(),kind:'hold',channel:'waitlist',serviceId:service.id,partySize:row.partySize,tableIds:tables.map(table=>table.id),
     requiredArea:filtered.requiredArea,requiredAccessTags:filtered.requiredAccessTags,
-    ...servingFor(state,service.id,tableIds),expiresAt:new Date(Math.min(Date.parse(now)+offerWindow,Date.parse(slot.endAt))).toISOString()}
+    ...servingFor(state,service.id,tableIds),expiresAt}
   }catch(error){
    if(error instanceof Problem&&[400,404,409].includes(error.status))continue
    throw error
@@ -63,9 +82,11 @@ export function advanceQueueOffers(state:State,now:string){
  return expired.length>0
 }
 
-export function queueOfferForSeating(row:QueueEntry,now:string){
- if(!row.offer)return
- if(row.status==='expired'||hasOffer(row)&&row.offer.expiresAt<=now)fail(409,'This table offer expired. It can no longer be seated.')
- if(row.status==='offered')fail(409,'The guest must accept this table offer before seating.')
- if(row.status==='accepted')return row.offer
+export function queueOfferForSeating(row:QueueEntry,offerId:unknown,now:string){
+ if(row.offer&&(row.status==='expired'||hasOffer(row)&&row.offer.expiresAt<=now))fail(409,'This table offer expired. It can no longer be seated.')
+ if(hasOffer(row)){
+  if(row.status==='offered')fail(409,'The guest must accept this table offer before seating.')
+  if(offerId===row.offer.id)return row.offer
+ }
+ if(offerId!==undefined||hasOffer(row))fail(409,'This table offer changed. Refresh the waitlist before seating.')
 }

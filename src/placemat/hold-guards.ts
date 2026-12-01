@@ -3,6 +3,7 @@ import {bookingFit} from './availability'
 import {searchTables} from './reservation-search'
 import {pacingViolations} from './pacing'
 import {activeHolds} from './staffing-capacity'
+import {queueOfferFit} from './queue-offers'
 import {fail,type State} from './model'
 
 /** Configuration changes preserve live allocation holds until release or expiry. */
@@ -17,7 +18,8 @@ export function assertHeldConfiguration(previous:State,next:State){
   const available={...next,holds:holds.filter(h=>h.id!==hold.id)}
   if(hold.experience){const entry=next.experiences?.find(e=>e.id===hold.experience!.id);if(!entry||entry.status!=='published'||entry.version!==hold.experience.version)fail(409,'A live checkout holds this exact experience. Wait for expiry or release before editing or withdrawing it.')}
   const experience=experienceContext(available,service,{},hold.partySize,hold.experience),filtered=searchTables(experience.state,hold.requiredArea,hold.requiredAccessTags)
-  const fit=bookingFit(filtered.state,experience.service,hold.partySize,hold.startAt,hold.channel??'online',hold.tableIds,true)
+  const slot=bookingFit(filtered.state,experience.service,hold.partySize,hold.startAt,hold.channel??'online',hold.tableIds,true)
+  const fit=hold.channel==='waitlist'?queueOfferFit(filtered.state,service,hold.partySize,slot,hold.expiresAt,now,true):slot
   for(const key of ['startAt','endAt','cleanupEndAt','setupStartAt'] as const)if((fit[key]??fit.startAt)!==(hold[key]??hold.startAt))fail(409,'A live table hold reserves this exact turn and cleanup. Wait for expiry or release before changing those terms.')
   const oldService=previous.services.find(s=>s.id===hold.serviceId)
   const old=oldService?pacingViolations({...previous,holds:holds.filter(h=>h.id!==hold.id)},oldService,hold,now):[]
