@@ -1,0 +1,14 @@
+{
+  "id": "/hoststand",
+  "name": "Placemat Host Stand",
+  "short_name": "Host Stand",
+  "start_url": "/hoststand",
+  "scope": "/hoststand",
+  "display": "standalone",
+  "theme_color": "#36746b",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
