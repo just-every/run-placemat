@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "40e97ade683da853da97371d897aafa1b419815880cd608b9d1530c48a3f9c74",
+      "sha256": "cbda0225c00db3317a9994b02578076f0633059107cbae2b80e0e353fc81d1f0",
       "executable": false
     },
     "deploy-demo.json": {
@@ -5118,7 +5118,7 @@
       "executable": false
     },
     "src/site/landing/close.ts": {
-      "sha256": "b716759f4c3e2d2a1291d0c73400710ce9122670dae90db467b96efcde5da2a3",
+      "sha256": "55331ca5b7c97e0950e4d573a38bd6c3197fdf518879f876fee6c6844d37f332",
       "executable": false
     },
     "src/site/landing/closing.ts": {
@@ -5746,7 +5746,7 @@
       "executable": false
     },
     "tests/site.mjs": {
-      "sha256": "2043d08c1785282894c5828382d6f1fb9ff6d7f1a7cd0509824d2efc5309604c",
+      "sha256": "1bbb8834c1a44d0e0120fd639a187826718f22b5b9353898d31b94c9b26bd3e6",
       "executable": false
     },
     "tests/staffing-ui.mjs": {

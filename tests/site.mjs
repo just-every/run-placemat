@@ -57,6 +57,8 @@ for (const exclusion of exclusions) {
  }
 }
 assert.match(text(home), /(?:from|in) your POS/i, 'BOUND-001: homepage places check taking in the venue POS')
+assert.match(text(home), /Match receipt splits from your POS to the guest who paid\. See items, discounts, tips and refunds for each visit\./,
+ 'GUEST-005: homepage describes the receipt entry and guest visit history journey')
 assert.doesNotMatch(text(home.replace(/<p[^>]*class="[^"]*mi-not[^"]*"[^>]*>[\s\S]*?<\/p>/, '')), /gift[- ]?cards?|stored[- ]?value|vouchers?|online (?:food )?ordering/i, 'BOUND-001: homepage makes no excluded capability claim elsewhere')
 console.log('BOUND-001: built homepage and owner docs agree on the product boundary')
 
