@@ -12,11 +12,12 @@ try {
  await h.command('team.pacing',{operatorId:staff.id,enabled:true})
  const privateDetail='Synthetic private callback about the reservation'
  await h.command('booking.handover',{bookingId:f.booking.id,kind:'callback',text:privateDetail,ownerId:staff.id,dueAt:new Date(Date.now()+3600000).toISOString()})
- for(const [index,deviceName] of ['iPad Pro 11 landscape','iPhone 14'].entries()){
+ const tables=[...f.tables,await h.command('table.save',{label:'T4',seats:4,x:80,y:30})]
+ for(const [index,deviceName] of ['iPad Pro 11 landscape','iPhone 14','Pixel 7'].entries()){
   const context=await browser.newContext(devices[deviceName]),errors=[]
   try {
    const registration=await h.api('/api/hoststand/devices',{label:deviceName},{status:201})
-   const partyName=`Mobile test party ${index+1}`,table=f.tables[index+1]
+   const partyName=`Mobile test party ${index+1}`,table=tables[index+1]
    const waiting=await h.command('waitlist.add',{serviceId:f.service.id,name:partyName,partySize:2})
    const entry=await context.newPage()
    await entry.goto(transport.origin+'/hoststand')
@@ -35,9 +36,9 @@ try {
    await page.goto(manifest.startUrl)
    await page.getByLabel('Owner-issued code').fill(registration.claimCode)
    await page.getByRole('button',{name:'Register host stand',exact:true}).tap()
-   const unlock=async(target=page)=>{
-    await target.getByRole('button',{name:'Avery Host',exact:true}).tap()
-    await target.getByLabel('Personal PIN').fill(staff.pin)
+   const unlock=async(target=page,person=staff)=>{
+    await target.getByRole('button',{name:person.displayName,exact:true}).tap()
+    await target.getByLabel('Personal PIN').fill(person.pin)
     await target.getByRole('button',{name:'Unlock host stand',exact:true}).tap()
    }
    await unlock()
@@ -86,13 +87,44 @@ try {
    await unlock(offlinePage)
    await expect(offlinePage.getByRole('region',{name:'Host stand floor'}).getByRole('link',{name:partyName})).toBeVisible()
    await expect(offlinePage.getByText(privateDetail,{exact:true})).toBeVisible()
+
+   // Close before dropping the network. No live stand page sees the offline event.
+   assert.equal(await offlinePage.evaluate(async()=>(await fetch('/api/hoststand/floor')).status),200)
+   await offlinePage.close()
    await context.setOffline(true)
-   await expect(offlinePage.getByRole('alert')).toContainText('Connection lost')
+   const coldLaunch=await context.newPage()
+   coldLaunch.on('pageerror',error=>errors.push(error.message))
+   assert.ok((await coldLaunch.goto(manifest.startUrl))?.fromServiceWorker())
+   await expect(coldLaunch.getByRole('heading',{name:'Host stand offline'})).toBeVisible()
+   await assertPrivateDetailsRemoved(coldLaunch)
+   await context.setOffline(false)
+   await coldLaunch.getByRole('link',{name:'Reconnect'}).tap()
+   await expect(coldLaunch.getByRole('heading',{name:'Host stand locked'})).toBeVisible()
+   await assertPrivateDetailsRemoved(coldLaunch)
+   assert.equal(await coldLaunch.evaluate(async()=>(await fetch('/api/hoststand/floor')).status),423)
+   await unlock(coldLaunch)
+   await expect(coldLaunch.getByText(privateDetail,{exact:true})).toBeVisible()
+
+   if(index===0){
+    const secondPage=await context.newPage()
+    await secondPage.goto(manifest.startUrl)
+    await unlock(secondPage,f.staff[1])
+    await expect(secondPage.getByRole('region',{name:'Host stand floor'})).toBeVisible()
+    await expect(secondPage.getByText(privateDetail,{exact:true})).toHaveCount(0)
+    await expect(coldLaunch.getByRole('heading',{name:'Host stand locked'})).toBeVisible({timeout:12000})
+    await assertPrivateDetailsRemoved(coldLaunch)
+    await secondPage.close()
+    await unlock(coldLaunch)
+    await expect(coldLaunch.getByText(privateDetail,{exact:true})).toBeVisible()
+   }
+
+   await context.setOffline(true)
+   await expect(coldLaunch.getByRole('alert')).toContainText('Connection lost')
    await h.api('/api/hoststand/revoke',{deviceId:registration.id})
    await context.setOffline(false)
-   await offlinePage.getByRole('link',{name:'Reconnect'}).tap()
-   await expect(offlinePage.getByRole('alert')).toContainText('revoked or expired')
-   await assertPrivateDetailsRemoved(offlinePage)
+   await coldLaunch.getByRole('link',{name:'Reconnect'}).tap()
+   await expect(coldLaunch.getByRole('alert')).toContainText('revoked or expired')
+   await assertPrivateDetailsRemoved(coldLaunch)
    assert.deepEqual(errors,[])
    console.log(`MOBILE-001 launch, seating, offline privacy, PIN recovery and revocation passed on ${deviceName}`)
   }finally{await context.close()}

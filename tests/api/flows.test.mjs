@@ -486,7 +486,13 @@ test('Shared host stand: owner enrollment, personal PIN switch, attributed seati
   await h.api('/api/hoststand/devices',{label:'No member enrollment'},{as:f.staff[0].cookie,status:403});
   await h.api('/api/hoststand/claim',{claimCode:f.registration.claimCode},{as:'',status:409});
   await h.api('/api/hoststand/floor',undefined,{as,status:423});
+  assert.equal(Object.hasOwn(await h.api('/api/hoststand/status',undefined,{as}),'generation'),false);
   await f.unlock(0);let view=await f.floor(),firstGeneration=view.generation;assert.equal(view.actor.id,f.staff[0].id);assert.equal(view.actor.name,'Avery Host');
+  assert.equal((await h.api('/api/hoststand/status',undefined,{as})).generation,firstGeneration);
+  const otherVenue=await installation({origin:'https://other-venue.example.test'});
+  try{
+   for(const path of ['status','floor'])assert.equal((await otherVenue.request('/api/hoststand/'+path,{as})).status,401);
+  }finally{await otherVenue.close()}
   for(const value of [f.guest.email,'synthetic-placemat-private-note','synthetic-placemat-private-tag','synthetic-placemat-private-allergy',f.staff[0].pin,f.registration.claimCode])assert.ok(!JSON.stringify(view).includes(value));
   const action=async(command,payload,status=200,generation=view.generation)=>{const response=await h.api('/api/hoststand/commands',{generation,command,payload},{as,status});for(const value of ['synthetic-placemat-private-note','synthetic-placemat-private-allergy',f.guest.email])assert.ok(!JSON.stringify(response).includes(value));return response};
   await action('booking.stage',{bookingId:f.booking.id,stage:'seated'});
@@ -494,6 +500,7 @@ test('Shared host stand: owner enrollment, personal PIN switch, attributed seati
   await h.api('/auth/operators',undefined,{as:laterPersonal});for(const path of ['/auth/operators','/auth/request','/signin','/setup'])assert.equal((await h.request(path,{as:mixed})).status,403,path);
   await h.api('/api/hoststand/unlock',{operatorId:f.staff[1].id,pin:f.staff[1].pin},{as:mixed});await h.api('/auth/operators',undefined,{as:laterPersonal,status:401});
   const lockPersonal=await h.signIn('synthetic-placemat-lock-personal@example.test','admin');await h.api('/api/hoststand/lock',{}, {as:as+'; '+lockPersonal});await h.api('/auth/operators',undefined,{as:lockPersonal,status:401});await f.unlock(1);view=await f.floor();assert.equal(view.actor.id,f.staff[1].id);
+  assert.notEqual(view.generation,firstGeneration);assert.equal((await h.api('/api/hoststand/status',undefined,{as})).generation,view.generation);
   await action('booking.move',{bookingId:f.booking.id,tableIds:[f.tables[1].id],version:view.version},409,firstGeneration);
   await action('booking.move',{bookingId:f.booking.id,tableIds:[f.tables[1].id],version:view.version});
   const state=(await h.api('/api/state')).state,events=state.audit.filter(e=>e.subject===f.booking.id&&['booking.stage','booking.move'].includes(e.action));assert.deepEqual(events.map(e=>e.actor),f.staff.map(s=>s.id));assert.ok(events.every(e=>e.deviceId===f.registration.id));assert.deepEqual(state.bookings.find(b=>b.id===f.booking.id).tableIds,[f.tables[1].id]);

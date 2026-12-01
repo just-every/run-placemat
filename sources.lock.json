@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "470d509aba0d82f08aebd795dcf078a870bd628625039198ec8de75aedc77d15",
+      "sha256": "e8d0c26e4d6e4bda383387cf836d225c193349b47356b4e8df16ed19caa74d7f",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d771167bc10326672b65fccca00c6b9297c432cbd563254bf843a149360c274f",
+      "sha256": "dc3cec132ee5a60276db6bb109bdbc03f2b4695f669b3121ad2ab3db3ea75262",
       "executable": false
     },
     "deploy-demo.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "3b348b62be824d43836864a7c068b6adb56d6e68f4fdcd847f0d43ae2eec4d91",
+      "sha256": "3bdf24272b47dcc64100b72c3697ee91a157adf1ff8e802754385fceb76792cb",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -318,7 +318,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "3ca387b04416791872d7151a157cd6b03de3cbc43a579be67750ca53d2f6f5f4",
+      "sha256": "5feaa6c073f127fd4a035324b017b9a1974d390d251976ae1b09166df0fa1fa7",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -822,7 +822,7 @@
       "executable": false
     },
     "public/placemat-hoststand.js": {
-      "sha256": "e2a9a9f3d6a94563731847db5eb4caebbe6f3b555087ad4b8b6442ece646c528",
+      "sha256": "bf15c3528c4fee075202236a4715a85ec1c7900e8f6622a501c669ab8336acef",
       "executable": false
     },
     "public/placemat-hoststand.webmanifest": {
@@ -5014,7 +5014,7 @@
       "executable": false
     },
     "src/placemat/shared-device.ts": {
-      "sha256": "f839ae93167d24fa4290526e219d0c801d98b1e0e87a0bb5413ba072904cf8dc",
+      "sha256": "6a0aff978a71c930d09bc81ecb3d41a2293a876845c1ec984b10f59564175498",
       "executable": false
     },
     "src/placemat/shift-advisor.ts": {
@@ -5374,7 +5374,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "f5bccb76dbb4b7127a05f17579ee4cbca41364fc0136bc6aa8e6b277eaf0387f",
+      "sha256": "065afc75d000bdabddf21bbd3f7b0b194e0f23ee6476ac026311700978cf72f0",
       "executable": false
     },
     "tests/api/group-guest-fixture.mjs": {
@@ -5642,7 +5642,7 @@
       "executable": false
     },
     "tests/hoststand-mobile-ui.mjs": {
-      "sha256": "55ccb97b54f94972f0754121f0660b2bb6e32299a268f25667883f3a2476be8d",
+      "sha256": "2ac3263dae4c9a6f0f4c395c3fbb4351a04b683b44a829acf45dc797113bd42d",
       "executable": false
     },
     "tests/inquiries-ui.mjs": {

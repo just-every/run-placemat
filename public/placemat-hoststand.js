@@ -5,19 +5,22 @@ import {readRequests} from './placemat-requests.js';
 import {renderPacingWarning} from './placemat-pacing.js';
 
 const root=document.querySelector('#host-stand'),notice=document.querySelector('#host-notice');
-const reconnectLock='placemat-hoststand-reconnect-lock';
 let data,serviceId='',working=false,lockAt=0,epoch=0,roster=[],lockPending=false,renewalWarning=false,pacingReviews=new WeakMap(),offline=false;
 async function api(path,body){
  const at=epoch;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),8000);
  let r,result;
  try{
-  const operation=body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{signal:AbortSignal.timeout?.(8000)};
-  r=await fetch('/api/hoststand/'+path,{credentials:'same-origin',cache:'no-store',...operation});
+  const operation=body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{};
+  r=await fetch('/api/hoststand/'+path,{credentials:'same-origin',cache:'no-store',signal:controller.signal,...operation});
   if(!body&&r.status>=500)throw new Error('Host stand unavailable');
   result=await r.json();
  }catch(error){
   if(at===epoch)showOffline();
   throw error;
+ }finally{
+  clearTimeout(timeout);
  }
  if(!r.ok){const error=new Error(result.error||'Host stand action failed.');error.status=r.status;throw error}
  return result;
@@ -29,7 +32,6 @@ function clear(){epoch++;data=undefined;lockAt=0;working=false;pacingReviews=new
 function showOffline(){
  if(offline)return;
  offline=true;clear();roster=[];serviceId='';renewalWarning=false;lockPending=false;
- localStorage.setItem(reconnectLock,'1');
  message('Connection lost. The host stand is locked.',true);
  root.innerHTML='<p>Reconnect to the internet, then unlock with your personal PIN. <a href="/hoststand">Reconnect</a></p>';
 }
@@ -55,16 +57,22 @@ async function refresh(at=epoch){
 async function load(at=epoch){
  if(!navigator.onLine){showOffline();return}
  try{
-  // Relock the server session before requesting any booking data after a disconnect.
-  if(localStorage.getItem(reconnectLock)){
-   try{await api('lock',{})}catch(error){if(![401,403].includes(error.status))throw error}
+  let status=await api('status');if(at!==epoch)return;
+  // A new document can follow an offline launch while the old server session
+  // is still active. Always require a fresh PIN before fetching any bookings.
+  if(!status.locked){
+   await api('lock',{});
    if(at!==epoch)return;
-   localStorage.removeItem(reconnectLock);
+   status=await api('status');
+   if(at!==epoch)return;
   }
-  const status=await api('status');if(at!==epoch)return;
   roster=status.roster;renewalWarning=status.renewalWarning;
-  if(status.locked)locked();else await refresh(at);
- }catch(error){if(at!==epoch)return;register();message(error.message,error.status!==401)}
+  locked();
+ }catch(error){
+  if(at!==epoch)return;
+  if(![401,403].includes(error.status)){showOffline();return}
+  register();message(error.message,error.status!==401);
+ }
 }
 async function lockNow(){
  if(lockPending)return;
@@ -146,14 +154,21 @@ root.addEventListener('submit',async e=>{
  }finally{if(at===epoch){working=false;for(const button of root.querySelectorAll('button'))button.disabled=false}}
 });
 setInterval(()=>{if(data&&Date.now()>=lockAt)void lockNow()},1000);
-setInterval(async()=>{
+async function checkSession(){
  if(!data||working||lockPending)return;const at=epoch;
- try{const status=await api('status');if(at!==epoch)return;roster=status.roster;renewalWarning=status.renewalWarning;if(status.locked){locked();message('Host stand locked.')}else root.querySelector('#host-renewal').innerHTML=renewalMarkup()}
+ try{
+  const status=await api('status');if(at!==epoch)return;
+  roster=status.roster;renewalWarning=status.renewalWarning;
+  if(status.locked||status.generation!==data.generation){locked();message('Host stand locked.')}
+  else root.querySelector('#host-renewal').innerHTML=renewalMarkup();
+ }
  catch{if(at!==epoch)return;locked();message('Host stand access is unavailable. Unlock again.',true)}
-},10000);
+}
+setInterval(checkSession,10000);
 document.addEventListener('visibilitychange',()=>{
  if(!navigator.onLine)showOffline();
  else if(data&&Date.now()>=lockAt)void lockNow();
+ else if(!document.hidden)void checkSession();
 });
 window.addEventListener('offline',showOffline);
 window.addEventListener('pagehide',()=>{clear()});

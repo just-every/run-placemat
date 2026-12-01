@@ -96,7 +96,7 @@ export async function sharedDeviceResponse(request:Request,env:Bindings):Promise
   const signedOutCookie=await unlockPin(request,env,row,now),response=json({unlocked:true});response.headers.append('set-cookie',signedOutCookie);return response
  }
  const actor=await currentActor(db,row,now)
- if(path==='/api/hoststand/status'&&request.method==='GET')return json({registered:true,locked:!actor,roster:await roster(db),renewalWarning:row.expires_at-now<=7*86400000,...actor?{name:actor.name,lockAt:row.last_action_at+DEVICE_IDLE_MS}:{}})
+ if(path==='/api/hoststand/status'&&request.method==='GET')return json({registered:true,locked:!actor,roster:await roster(db),renewalWarning:row.expires_at-now<=7*86400000,...actor?{name:actor.name,generation:row.generation,lockAt:row.last_action_at+DEVICE_IDLE_MS}:{}})
  if(!actor)return fail(423,'Host stand locked. Unlock with your personal PIN.')
  if(path==='/api/hoststand/floor'&&request.method==='GET'){const response=json({...await hostFloor(db,actor),roster:await roster(db),device:{id:row.id,label:row.label},generation:row.generation,lockAt:row.last_action_at+DEVICE_IDLE_MS,renewalWarning:row.expires_at-now<=7*86400000});response.headers.append('set-cookie',cookie(deviceToken(request)));return response}
  if(path==='/api/hoststand/pacing-preview'&&request.method==='POST'){
