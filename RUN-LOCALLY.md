@@ -101,8 +101,9 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when all slots are in use or available memory is at or below
+2 GiB. The default is one to three slots, based on the computer’s CPU count
+and memory. A verification in one checkout can queue setup in another. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
@@ -121,7 +122,7 @@ Conflicting saved identity or origin reports an actionable recovery path.
 Review reset's exact removal inventory before confirmation; export domain data
 first if it should be restored, and import only into an empty destination.
 
-Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
+Queue waits report their reason and live position. When the installed runner prints a status command, use it from that checkout to inspect the jobs ahead.
 
 For the real owner mailbox, `rer setup` can prompt instead of receiving
 `--owner-email` on the command line. Setup builds the app, applies local
@@ -136,9 +137,8 @@ checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
 computer. The app name and browser title identify Dev mode.
-`rer dev --as PERSONA` starts as
-another persona or `signed-out`. Legacy `rer dev --login` uses the same automatic
-sign-in. Captured email and its browser UI have been retired.
+Use the [local sign-in picker](docs/people-and-access.md#rehearse-locally)
+to test another role. Legacy `rer dev --login` uses the same automatic sign-in. Captured email and its browser UI have been retired.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and

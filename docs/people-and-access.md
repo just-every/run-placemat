@@ -21,7 +21,12 @@ Use **Read-only staff** for someone who needs to find appointments and read the 
 
 For an actual handoff, have the invited person open their sign-in link in their own browser profile. Sign in separately as the owner to confirm their entry is active under **People & invitations**. On an installation without mail, use an enabled workforce sign-in method for the invited address. A recorded invitation alone leaves the invite pending.
 
-To rehearse locally, run `rer dev --as member` from the checkout. Open its private sign-in link in a separate browser profile on this computer, then check the timeline and the venue Settings. The local persona is a preconfigured test member. Local mail is suppressed, so it does not redeem a named invitation. Return to the owner with `rer dev --as owner`.
+### Rehearse locally
+
+1. Start with `rer dev` and finish owner setup. Invite a synthetic person as **Read-only staff** if you want to test a named invitation. Local mail is suppressed.
+2. In a separate browser profile you control on the same computer, open the private owner link once to admit that profile to local sign-in. Wait for the staff app to open. Keep both profiles and the link under the owner's control.
+3. In the rehearsal profile, open `/signin?returnTo=/app` on the running app's address. Choose **Sign in as** the invited person to accept the local invitation, or choose **Sign in as Dev member** to use the built-in test account.
+4. In that profile, check the booking timeline and Settings. The first profile still has the owner session.
 
 After a restore, invite the staff member again on the destination. Recheck access there before the team switches over. [Backup and restore](backup-and-restore.md)
 

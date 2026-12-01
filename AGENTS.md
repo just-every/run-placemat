@@ -50,8 +50,8 @@ Help, check, describe, doctor and stop do not select or acquire Node.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out. Legacy `dev --login`
-uses the same automatic sign-in. Until first-run completion is stored durably, app routes send the signed-in owner to `/setup`;
+Use the [local sign-in picker](docs/people-and-access.md#rehearse-locally)
+to test another role. Legacy `dev --login` uses the same automatic sign-in. Until first-run completion is stored durably, app routes send the signed-in owner to `/setup`;
 signed-out visitors sign in and return there. Once complete, `/setup` opens the
 app or settings. Development and demo mail is silently suppressed.
 
@@ -71,7 +71,7 @@ Conflicting saved identity or origin reports an actionable recovery path.
 Review reset's exact removal inventory before confirmation; export domain data
 first if it should be restored, and import only into an empty destination.
 
-Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
+Queue waits report their reason and live position. When the installed runner prints a status command, use it from that checkout to inspect the jobs ahead.
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
 mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
@@ -134,6 +134,14 @@ their maintenance.
 
 Pinned reference: https://github.com/runeditrun/base/blob/c7cb0613120074c5ffca63f610533802afbda6bd/TANSTACK-START-MIGRATION.md
 Native-session/runtime evidence: https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd/default-seed
+
+## Maintain an adapted checkout
+
+Use the [upgrade rehearsal](docs/upgrading-an-adaptation.md) for a future
+Placemat release. The [Juniper Legal example](examples/juniper-legal/README.md)
+shows which source and settings an adaptation carries. Rehearse
+[backup and restore](docs/backup-and-restore.md) and
+[staff access](docs/people-and-access.md) with the adapted copy.
 
 ## Changed contract rows
 

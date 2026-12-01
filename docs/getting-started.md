@@ -46,4 +46,4 @@ Set the timezone before you create a service. Placemat shows and accepts every t
 
 ## Try another role
 
-`rer dev --as admin` opens Placemat as a manager and `rer dev --as member` as read-only staff, so you can see what each person sees. `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
+Use the local sign-in picker to try the manager or read-only staff account in a separate browser profile. For the guest booking page, open `/book` in a private window. [Rehearse local staff sign-in](people-and-access.md#rehearse-locally)

@@ -27,7 +27,7 @@ The first run installs dependencies, applies every D1 migration and creates a lo
 
 If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
 
-For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
+For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. Use the local sign-in picker to rehearse a staff role. [People and access](docs/people-and-access.md#rehearse-locally)
 
 ## Run Friday dinner
 
@@ -59,7 +59,7 @@ An owner creates a preparation key under **Settings → Agent preparation keys**
 
 ## Take your data with you
 
-Owners can use **Settings → Business CSV exports** to download all portable records in a single CSV or choose a kind. Use **Settings → Backup & restore** for a structured archive you can restore into an empty installation. The [backup and restore guide](docs/backup-and-restore.md) covers the browser and native CLI workflows, exclusions and erasure journals. [Business CSV field definitions](docs/data-portability.md)
+Owners can use **Settings → Business CSV exports** to download all supported CSV records together or choose a kind. Use **Settings → Backup & restore** for a structured archive you can restore into an empty installation. The [backup and restore guide](docs/backup-and-restore.md) covers the browser and native CLI workflows, exclusions and erasure journals. [Business CSV field definitions](docs/data-portability.md)
 
 ## Deploy to your Cloudflare account
 

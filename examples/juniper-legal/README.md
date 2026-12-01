@@ -1,6 +1,6 @@
 # Juniper Legal
 
-Juniper Legal is a fictional 25-lawyer Toronto employment-law firm. Its intake coordinator uses Placemat to check the next consultation and find the right intake category. Clients can book a 30-minute introductory call. This example uses invented appointments and contacts.
+Juniper Legal is a fictional 25-lawyer Toronto employment-law firm. The upgrade rehearsal starts at Placemat `v0.1.0`. Its intake coordinator uses Placemat to check the next consultation and find the right intake category. Clients can book a 30-minute introductory call. This example uses invented appointments and contacts.
 
 ## Apply the adaptation
 
@@ -27,7 +27,7 @@ The name uses `src/branding.json`. The indigo `#344477` also needs the frame and
 
 ## Hand off and rehearse recovery
 
-Assign the intake coordinator **Read-only staff**. They can review current bookings and categories in the timeline. Use the local `member` persona in a different browser profile to rehearse that view, then check that owner downloads and writes are refused. A real invitation uses the installation's configured sign-in method. [People and access](../../docs/people-and-access.md)
+Assign the intake coordinator **Read-only staff**. They can review current bookings and categories in the timeline. Use the local sign-in picker in a different browser profile to rehearse that view as the invited coordinator, then check that owner downloads and writes are refused. A real invitation uses the installation's configured sign-in method. [People and access](../../docs/people-and-access.md)
 
 Keep the applied source commit with the owner's private structured backup. Restore both into a fresh rehearsal copy, with its own owner. Compare the booking reference, consultation type and `bookingRules.online.leadMinutes` in the restored business CSV. Invite staff afresh in the destination. The newly restored account has its own native identity. [Backup and restore](../../docs/backup-and-restore.md)
 

@@ -238,7 +238,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "fa5a66395110f00295c2bd33e0d487877eed92ac39e9d5e255dc8c05d3ac4d78",
+      "sha256": "f2a802855495630882955d80734b6b5821ca234859a1ba580a4e7fc4bc0bbeee",
       "executable": false
     },
     "base-copies.json": {
@@ -302,7 +302,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "0daea456047ffbe767ba7788ad6c5932d118c056aa7a7dae57b0154bd8333e0c",
+      "sha256": "e2b7154c26d147a50b7f145d2d6a8ba8c69e546e27af76acd574597c44e08dd9",
       "executable": false
     },
     "docs/guest-booking-management.md": {
@@ -334,7 +334,7 @@
       "executable": false
     },
     "docs/people-and-access.md": {
-      "sha256": "e2b2270332b54483df32e91879ead632f33d8b0d7ebaa1d772c565b7860da941",
+      "sha256": "d52c244eb91a3ab41c875783fbff6986ec6e46ff31effd9ddb63d6ab56794a80",
       "executable": false
     },
     "docs/reminders.md": {
@@ -358,7 +358,7 @@
       "executable": false
     },
     "docs/upgrading-an-adaptation.md": {
-      "sha256": "723bba8438d7b7bda41a10ce71afb36d96a6eed9e3d549937def116e74978b28",
+      "sha256": "3d008fae8e4b0435cb5c8ead2f606dadffa0775bfee961e8f6eb53245cc06fc1",
       "executable": false
     },
     "edition.json": {
@@ -370,7 +370,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "4f5064337989533a33600cf3c0e1cfaa69fff37644b2695474822309b200e033",
+      "sha256": "c3c2ced6a3e7c013b52a08109b99c0fe0555f0ac199b3118dc34646c9f46b835",
       "executable": false
     },
     "examples/juniper-legal/verify.mjs": {
@@ -1106,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f51ec93f3b74beec19d05afe1df8cfb6ad802d21043b2d89ea0793309147df9d",
+      "sha256": "1f050d3eb5372423c9fd89a660b4aa6151f05fecdce0ed4f83155c5f1fedb1ff",
       "executable": false
     },
     "RELEASE.json": {
@@ -1122,7 +1122,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "986f9af6e77e54a4b9356c6d743351091db25e2d70e39d74faced83715317147",
+      "sha256": "6821bada44428addd0c3e482e2154b7a6c823f43b899f5bf7cf5addf0861e08f",
       "executable": false
     },
     "scripts/booking-management-sandbox.mjs": {
