@@ -37,7 +37,7 @@ Inventory: 57 done, 55 partial, 36 missing; 148 total.
 | DIST-001 | missing |  |
 | DIST-002 | partial | `tests/social-booking-links-ui.mjs`; `tests/api/social-booking-links.test.mjs`; `tests/api/pacing.test.mjs` |
 | DIST-003 | partial | `tests/venue-discovery-ui.mjs`; `tests/api/business-export.test.mjs` |
-| DIST-004 | partial | `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs`; `tests/api/embed.test.mjs`; `tests/api/flows.test.mjs`; `tests/social-booking-links-ui.mjs` |
+| DIST-004 | partial | `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs`; `tests/api/embed.test.mjs`; `tests/api/flows.test.mjs`; `tests/phone-bookings-ui.mjs`; `tests/social-booking-links-ui.mjs` |
 | DIST-005 | done | `tests/diner-ui.mjs`; `tests/api/guests.test.mjs`; `tests/api/diner-journeys.mjs`; `tests/api/diner-management-journey.mjs`; `tests/api/diner-custody-journey.mjs`; `tests/api/diner-journeys.mjs`; `tests/api/diner-portability.mjs`; `docs/data-portability.md` |
 | DIST-006 | partial | `tests/api/reviews.test.mjs`; `tests/reviews-ui.mjs`; `tests/api/feedback.test.mjs`; `scripts/reviews-sandbox.mjs`; `docs/reviews.md` |
 | FLOOR-002 | done | `src/placemat/floor-plan.ts`; `src/placemat/combinations.ts`; `public/placemat-floor-plan.js`; `tests/api/combinations.test.mjs`; `tests/floor-plan-ui.mjs` |

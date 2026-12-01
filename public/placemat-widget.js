@@ -1,14 +1,5 @@
-import {socialChannelLabel} from './placemat-social-booking-links.js';
 
 /* BOOK-002: website booking widget. The framed page only reports its height to the allowlisted website; it accepts no messages. */
-export function sourceLabel(b) {
-  const attribution = b.attribution;
-  if (attribution?.door === 'social-link') return `${socialChannelLabel(attribution.channel)} · ${attribution.campaign}`;
-  if (b.staffIntake) return `${b.staffIntake.source} · ${b.staffIntake.contactPreference} contact preference`;
-  if (attribution?.door === 'widget') return `${b.source} · website widget on ${attribution.origin}`;
-  if (attribution?.door === 'booking-page') return `${b.source} · booking page`;
-  return b.source;
-}
 export function reportHeight(origin) {
   if (window.parent === window) return;
   const main = document.querySelector('main');
