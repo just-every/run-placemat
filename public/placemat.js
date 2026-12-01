@@ -25,7 +25,7 @@ import {renderSchedules,scheduleEditor,parseSchedule,schedulePlan} from './place
 import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagementLink} from './placemat-queue.js';
 import {turnPolicyFields,parseTurnPolicy} from './placemat-turns.js';
 import {bookingRuleFields,parseBookingRules} from './placemat-rules.js';
-import { guestProfile,profileSummary,duplicatePreview,mergePreview,mergeJournal,unmergePreview } from './placemat-profiles.js';
+import { guestProfile,profileSummary,duplicatePreview,mergePreview,mergeJournal,unmergePreview,mountGuestSegments } from './placemat-profiles.js';
 import { renderReports } from './placemat-reports.js';
 import {assignmentEditor,hostGrant} from './placemat-assignments.js';
 import {createTimeline} from './placemat-timeline.js';
@@ -184,8 +184,16 @@ function renderWaitlist() {
 }
 
 function expandedGuests() {return [...document.querySelectorAll('#guest-results > details[open]')].map(card=>card.querySelector('[data-action=guest-review]')?.dataset.id);}
+let updateGuestSegments;
 function renderGuests() {
   const expanded=expandedGuests();
+  const segments=$('#guest-segments');
+  if(canEdit()){
+    updateGuestSegments??=mountGuestSegments(segments,{api,esc,field,select});
+    updateGuestSegments(data.version);
+  }else if(updateGuestSegments){
+    segments.replaceChildren();updateGuestSegments=undefined;
+  }
   $('#guests-content').innerHTML = `${canEdit()?'<p><a href="/feedback/manage">Visit feedback and recovery</a> · <a href="/reviews/manage">Public reviews and replies</a></p>':''}<label class="search-field"><span class="search-label">${searchIcon}Find a guest</span><input type="search" id="guest-search" value="${esc(guestQuery)}" placeholder="Name, email or phone"></label><div id="guest-results"></div>`;
   return renderGuestResults(expanded);
 }

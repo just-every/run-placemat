@@ -55,6 +55,9 @@ test('CRM-001: managers save visit segments whose live previews track a returnin
   assert.deepEqual(recent.matches.map(g=>g.guestId),[returning.id])
   assert.match(recent.matches[0].reasons.join(' '),/booked through Online/)
   assert.match(recent.excluded.find(g=>g.guestId===toErase.id).reasons.join(' '),/No booking source is recorded/)
+  for(const criteria of [{source:'phone'},{tag:'Window'},{vipLevel:'vip'}]){
+   assert.deepEqual((await h.api(preview,{criteria})).matches,[],JSON.stringify(criteria))
+  }
   await h.command('guest.erase',{guestId:toErase.id,confirm:'ERASE'})
   const erased=await h.api(saved)
   assert.deepEqual(erased.counts,{matched:0,excluded:2,unknownConsent:0,unknownSpend:0})

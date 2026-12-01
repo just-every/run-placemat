@@ -1,4 +1,87 @@
 /* Structured, explicitly supplied profile facts; no automatic enrichment. */
+function segmentResults({matches,excluded,counts},esc) {
+ const rows=list=>list.map(guest=>`<li class="card"><strong>${esc(guest.name)}</strong>
+  <p>${guest.completedVisits} completed visits · Last visit ${esc(guest.lastVisitDate??'unknown')}</p>
+  <p>Marketing consent unknown · POS spend unknown</p>
+  <ul>${guest.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul></li>`).join('');
+ return `<p>${counts.matched} matches · ${counts.excluded} excluded</p>
+  <p>${counts.unknownConsent} matches with unknown marketing consent · ${counts.unknownSpend} with unknown POS spend</p>
+  ${matches.length?`<ul>${rows(matches)}</ul>`:'<p>No guests match these filters.</p>'}
+  ${excluded.length?`<details><summary>Why guests were excluded</summary><ul>${rows(excluded)}</ul></details>`:''}`;
+}
+
+export function mountGuestSegments(root,{api,esc,field,select}) {
+ const endpoint='/api/guests/segments';
+ root.innerHTML='<details><summary>Saved guest segments</summary><div data-segment-builder></div><p role="status" data-segment-status></p><div data-segment-results></div></details>';
+ const details=root.querySelector('details'),builder=root.querySelector('[data-segment-builder]');
+ const status=root.querySelector('[data-segment-status]'),results=root.querySelector('[data-segment-results]');
+ let version,segments=[],loading=false;
+ const clear=()=>results.replaceChildren();
+ const options=(picker,selected='')=>{
+  picker.innerHTML=`<option value="">${segments.length?'Choose a segment':'No saved segments'}</option>`+
+   segments.map(segment=>`<option value="${esc(segment.id)}">${esc(segment.name)}</option>`).join('');
+  picker.value=selected;
+  picker.closest('form').querySelector('button').disabled=!segments.length;
+ };
+ details.addEventListener('toggle',async()=>{
+  if(!details.open||builder.hasChildNodes()||loading)return;
+  loading=true;status.textContent='Loading saved segments…';
+  try {
+   const list=await api(endpoint);
+   segments=list.segments;
+   builder.innerHTML=`<form data-segment-picker class="toolbar">${select('Saved segment','id',[])}<button class="secondary">Run saved segment</button></form>
+    <form data-segment-draft><fieldset><legend>Build a segment</legend>
+    <p class="help">All chosen filters must match. Recency uses venue calendar days. Visit counts and booking sources use completed visits.</p>
+    <div class="form-grid">
+    ${field('Segment name','name','text','','maxlength="80"')}
+    ${field('Minimum days since last visit','minDaysSinceVisit','number','','min="0" step="1"')}
+    ${field('Maximum days since last visit','maxDaysSinceVisit','number','','min="0" step="1"')}
+    ${field('Minimum completed visits','minVisits','number','','min="1" step="1"')}
+    ${select('Booking source','source',[['','Any source'],...Object.entries(list.sources)],'','')}
+    ${select('VIP level','vipLevel',[['','Any level'],...list.vipLevels.map(level=>[level,level==='vip'?'VIP':level[0].toUpperCase()+level.slice(1)])],'','')}
+    ${field('Guest tag','tag','text','','maxlength="40"')}
+    <div class="wide actions"><button type="submit" class="secondary">Preview matches</button><button type="submit" value="save">Save new segment</button></div>
+    </div></fieldset></form>`;
+   const picker=builder.querySelector('[name="id"]'),draft=builder.querySelector('[data-segment-draft]');
+   options(picker);
+   status.textContent='';
+   draft.addEventListener('input',()=>{clear();status.textContent='';});
+   builder.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(loading)return;
+    const form=event.target,isSaved=form.matches('[data-segment-picker]'),save=event.submitter?.value==='save';
+    const {name,...values}=Object.fromEntries(new FormData(draft));
+    const criteria=Object.fromEntries(Object.entries(values).filter(([,value])=>value!=='').map(([key,value])=>
+     [key,draft.elements[key].type==='number'?Number(value):value]));
+    if(save&&!name.trim()){status.textContent='Enter a name for this segment.';draft.elements.name.focus();return;}
+    const atVersion=version;
+    clear();loading=true;builder.inert=true;status.textContent=save?'Saving segment…':'Checking current visits…';
+    try {
+     if(save){
+      const {segment}=await api(endpoint,{name,criteria});
+      segments=[...segments,segment].sort((a,b)=>a.name.localeCompare(b.name));
+      options(picker,segment.id);status.textContent=`Saved “${segment.name}”. Run it to see current matches.`;
+     }else{
+      const preview=isSaved?await api(endpoint+'/preview?id='+encodeURIComponent(picker.value)):await api(endpoint+'/preview',{criteria});
+      if(isSaved)for(const input of draft.elements)if(input.name)input.value=input.name==='name'?preview.segment.name:preview.criteria[input.name]??'';
+      if(atVersion!==version){status.textContent='Guest records changed. Run the preview again.';return;}
+      results.innerHTML=segmentResults(preview,esc);
+      status.textContent=`${preview.counts.matched} guests matched.`;
+     }
+    }catch(error){status.textContent=error.message;}
+    finally{loading=false;builder.inert=false;}
+   });
+  }catch(error){status.textContent=`${error.message} Close and reopen saved segments to retry.`;}
+  finally{loading=false;}
+ });
+ return floorVersion=>{
+  if(version!==floorVersion&&results.hasChildNodes()){
+   clear();status.textContent='Guest records changed. Run the preview again.';
+  }
+  version=floorVersion;
+ };
+}
+
 export function profileSummary(g,{esc,who,time}) {
  if(!g||g.erased)return '';
  const p=g.profile;
