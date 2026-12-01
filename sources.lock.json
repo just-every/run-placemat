@@ -5234,7 +5234,7 @@
       "executable": false
     },
     "tests/api/agent-prompts.test.mjs": {
-      "sha256": "295c165cf6923839458d701c46de856d1f2b9235902e0fb4d8ee0fe2f6193121",
+      "sha256": "d6ee6454d78bffaf601ae719a6aa1d057ed78d3bfbe4d8d905fbdc5911599426",
       "executable": false
     },
     "tests/api/agent-refusals.test.mjs": {
@@ -5642,7 +5642,7 @@
       "executable": false
     },
     "tests/install.mjs": {
-      "sha256": "627c03747a716a8685fb0eab5fcdbe12c9c02a614ca51be99e3abef231bb214e",
+      "sha256": "497d96ff9f1c0579ed5cfdeb4382d508dcbe3b3a907ce400ae00f1dcb319356b",
       "executable": false
     },
     "tests/message-templates-ui.mjs": {

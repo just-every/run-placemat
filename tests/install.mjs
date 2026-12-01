@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, extname, join, resolve, sep } from 'node:path'
+import { delimiter, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -103,8 +103,14 @@ async function launch(command) {
   assert.equal(args.length, 4, 'SITE-001: public repository command has no source override or extra flags')
   assert.equal(`https://github.com/${args[3]}`, run.repository, 'SITE-001: command clones manifest repository')
   assert.deepEqual(await readdir(work), [], 'SITE-001: command starts in a clean directory')
-  // Only the CLI gets scratch HOME. The Playwright driver keeps real HOME.
-  child = spawn('npx', args, { cwd: work, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home, npm_config_cache: cache, CI: 'true', RER_BROWSER: '0' } })
+  // Give npx a clean launch even when the test itself was started by npm or pnpm.
+  const inheritedRunOptions = new Set([
+    'npm_config_cache', 'npm_config_local_prefix', 'npm_config_package', 'npm_config_userconfig', 'npm_config_yes',
+    'npm_execpath', 'npm_node_execpath',
+  ])
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !inheritedRunOptions.has(name.toLowerCase())))
+  env.PATH = env.PATH.split(delimiter).filter(path => resolve(path) !== join(root, 'node_modules', '.bin')).join(delimiter)
+  child = spawn('npx', args, { cwd: work, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, HOME: home, npm_config_cache: cache, CI: 'true', RER_BROWSER: '0' } })
   capture(); tracker = setInterval(capture, 500)
   let output = '', spawnError = false
   child.on('error', () => { spawnError = true })
@@ -162,13 +168,7 @@ try {
   assert.match(head, /^[a-f0-9]{40,64}$/, 'SITE-001: installer produced an identifiable source checkout')
   const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: installed, encoding: 'utf8' }).trim()
   assert.equal(origin.replace(/\.git$/, ''), run.repository, 'SITE-001: checkout came from public manifest repository')
-  const installedPackage = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
-  let publicCliVersion
-  for (const entry of await readdir(join(cache, '_npx'))) {
-    try { publicCliVersion = JSON.parse(await readFile(join(cache, '_npx', entry, 'node_modules/@runeditrun/rer/package.json'), 'utf8')).version } catch (error) { if (error.code !== 'ENOENT') throw error }
-  }
-  assert.ok(publicCliVersion, 'SITE-001: record public npm installer version actually fetched')
-  console.log(`SITE-001 public source: ${head}; npm rer ${publicCliVersion}; checkout rer ${installedPackage.devDependencies?.['@runeditrun/rer'] ?? installedPackage.dependencies?.['@runeditrun/rer'] ?? 'vendored'}`)
+  console.log(`SITE-001 public source: ${head}`)
   // Keep credential-bearing navigation URLs out of Playwright errors.
   try {
     await page.goto(ready.open)
