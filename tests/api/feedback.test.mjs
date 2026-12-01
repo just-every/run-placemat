@@ -124,3 +124,31 @@ test('CRM-005 cancellation, no-show, owner revocation, uncertain recovery and de
   await feedbackTick(local);assert.equal(local.messages.length,0)
  }finally{await local.close()}
 })
+
+test('AGENT-006 managers review cited evidence before posting a single private return invitation',async()=>{
+ const h=await installation()
+ try{
+  const f=await feedbackFixture(h),[token,withdrawnToken]=f.tokens,[visit,withdrawnVisit]=f.visits
+  await pub(h,'submit',{token,rating:2,comment:'Our dishes arrived at different times'})
+  await pub(h,'submit',{token:withdrawnToken,rating:1,comment:'We could not get help'})
+  const draftDoor='/api/feedback/return/draft',postDoor='/api/feedback/return/post'
+  await h.api(draftDoor,{visitId:visit.id},{as:'',status:401})
+  const draft=await h.api(draftDoor,{visitId:visit.id})
+  assert.deepEqual(draft.citations.map(c=>c.reference),[visit.bookingId,visit.id,visit.id])
+  assert.equal(draft.citations[2].value,'Our dishes arrived at different times')
+  assert.equal((await pub(h,'status',{token})).messages.length,0)
+  const approval={visitId:visit.id,draftId:draft.id,approved:true}
+  await h.api(postDoor,{...approval,approved:false},{status:400})
+  await h.api(postDoor,{...approval,draftId:'stale'},{status:409})
+  const pending=await h.api(draftDoor,{visitId:withdrawnVisit.id})
+  await pub(h,'withdraw',{token:withdrawnToken})
+  const mailCount=h.messages.length
+  await h.api(postDoor,{visitId:withdrawnVisit.id,draftId:pending.id,approved:true},{status:404})
+  await h.api(postDoor,approval)
+  await h.api(postDoor,approval)
+  const guest=await pub(h,'status',{token})
+  assert.deepEqual(guest.messages.map(m=>[m.message,m.return_invitation]),[[draft.message,1]])
+  assert.equal((await h.api('/api/feedback')).visits.find(v=>v.id===withdrawnVisit.id).messages.length,0)
+  assert.equal(h.messages.length,mailCount)
+ }finally{await h.close()}
+})

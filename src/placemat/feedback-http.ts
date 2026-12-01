@@ -2,7 +2,7 @@ import type {Bindings} from '../auth.server'
 import {actorFor,originCheck,jsonBody} from './access'
 import {fail,Problem} from './model'
 import {hash} from './store'
-import {assignFeedback,closeFeedback,publicFeedbackReply,readFeedback,readPublicFeedback,saveFeedbackSettings,submitFeedback,withdrawFeedback} from './feedback'
+import {assignFeedback,closeFeedback,draftReturnInvitation,postReturnInvitation,publicFeedbackReply,readFeedback,readPublicFeedback,saveFeedbackSettings,submitFeedback,withdrawFeedback} from './feedback'
 import {replyFeedback} from './feedback-mail'
 
 export async function feedbackResponse(request:Request,env:Bindings):Promise<Response|null>{
@@ -24,7 +24,7 @@ export async function feedbackResponse(request:Request,env:Bindings):Promise<Res
    return Response.json(result,{headers})
   }
   const actor=await actorFor(request,env);if(!actor)fail(401,'Sign in with your personal venue account.')
-  const result=path==='/api/feedback/settings'?await saveFeedbackSettings(env.DB,actor!,p,env.AUTH_ORIGIN):path==='/api/feedback/reply'?await replyFeedback(env,actor!,p):path==='/api/feedback/close'?await closeFeedback(env.DB,actor!,p):path==='/api/feedback/assign'?await assignFeedback(env.DB,actor!,p):fail(404,'Feedback route not found.')
+  const result=path==='/api/feedback/settings'?await saveFeedbackSettings(env.DB,actor!,p,env.AUTH_ORIGIN):path==='/api/feedback/reply'?await replyFeedback(env,actor!,p):path==='/api/feedback/return/draft'?await draftReturnInvitation(env.DB,actor!,p):path==='/api/feedback/return/post'?await postReturnInvitation(env.DB,actor!,p):path==='/api/feedback/close'?await closeFeedback(env.DB,actor!,p):path==='/api/feedback/assign'?await assignFeedback(env.DB,actor!,p):fail(404,'Feedback route not found.')
   return Response.json(result,{headers})
  }catch(error){return Response.json({error:error instanceof Problem?error.message:'Feedback could not be saved. Review the existing record before trying again.'},{status:error instanceof Problem?error.status:503,headers})}
 }

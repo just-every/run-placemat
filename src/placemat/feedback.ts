@@ -1,6 +1,6 @@
-import type {Bindings} from '../auth.server'
 import {fail,id,text,type Actor} from './model'
-import {atomic,activeAssignee,assigneeFence,caseView,liveFences,liveVisit,managerAuthority,managerFence,messages,ownerAuthority,ownerFence,publicView,settingsRow,tokenContext,type FeedbackVisit} from './feedback-store'
+import {atomic,activeAssignee,assigneeFence,caseView,liveFences,liveVisit,managerAuthority,managerFence,messages,ownerAuthority,ownerFence,publicView,settingsRow,tokenContext,type FeedbackContext,type FeedbackVisit} from './feedback-store'
+import {hash} from './store'
 
 export async function readFeedback(db:D1Database,actor:Actor){
  await managerAuthority(db,actor)
@@ -62,5 +62,40 @@ export async function closeFeedback(db:D1Database,actor:Actor,p:any){
  if(!v||v.case_state!=='open'||!v.assignee_id||!await activeAssignee(db,v.assignee_id))fail(409,'An open case needs a current recovery assignee before closure.')
  if(!await db.prepare("SELECT id FROM pm_feedback_messages WHERE visit_id=? AND author='manager' AND state='accepted'").bind(visitId).first())fail(409,'A recovery reply must be accepted by the mail provider before closure.')
  await atomic(db,[managerFence(db,actor),assigneeFence(db,v!.assignee_id!),db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_feedback_visits WHERE id=? AND case_state='open' AND assignee_id=?) AND EXISTS(SELECT 1 FROM pm_feedback_messages WHERE visit_id=? AND author='manager' AND state='accepted') THEN 1 ELSE 0 END").bind(visitId,v!.assignee_id,visitId),db.prepare("UPDATE pm_feedback_visits SET case_state='closed',outcome=?,closed_at=?,closed_by=? WHERE id=?").bind(outcome,new Date().toISOString(),actor.id,visitId)])
+ return readFeedback(db,actor)
+}
+
+const returnRequest=(visitId:string)=>'return:'+visitId
+const returnReply='Thank you for telling us about your visit. We would like to welcome you back. If you would like to return, you can choose from our available reservations in this private conversation.'
+
+function openRecovery(c:{visit:FeedbackVisit}){
+ if(c.visit.case_state!=='open'||!c.visit.assignee_id||c.visit.rating===null)fail(409,'Choose an open recovery case with a current assignee.')
+ return c.visit.assignee_id!
+}
+async function returnDraft(c:{visit:FeedbackVisit;booking:FeedbackContext['booking']}){
+ const citations=[
+  {source:'Completed booking',reference:c.booking.id,value:c.visit.visit_date},
+  {source:'Verified guest rating',reference:c.visit.id,value:c.visit.rating+' out of 5'},
+ ]
+ if(c.visit.comment)citations.push({source:'Guest’s own feedback',reference:c.visit.id,value:c.visit.comment})
+ return {id:await hash(JSON.stringify([citations,returnReply,c.visit.assignee_id,c.visit.submitted_at])),message:returnReply,citations}
+}
+
+export async function draftReturnInvitation(db:D1Database,actor:Actor,p:any){
+ await managerAuthority(db,actor)
+ const visitId=text(p.visitId,'Visit',100),c=await liveVisit(db,visitId)
+ if(!await activeAssignee(db,openRecovery(c)))fail(409,'Choose a current recovery assignee.')
+ return returnDraft(c)
+}
+
+export async function postReturnInvitation(db:D1Database,actor:Actor,p:any){
+ await managerAuthority(db,actor)
+ const visitId=text(p.visitId,'Visit',100),draftId=text(p.draftId,'Reviewed draft',100)
+ if(p.approved!==true)fail(400,'Explicitly approve the reviewed return invitation.')
+ const c=await liveVisit(db,visitId),assignee=openRecovery(c),draft=await returnDraft(c)
+ if(draft.id!==draftId)fail(409,'The evidence changed. Review a fresh draft before posting.')
+ await atomic(db,[...liveFences(db,c),managerFence(db,actor),assigneeFence(db,assignee),
+  db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_feedback_visits WHERE id=? AND case_state='open' AND assignee_id=?) THEN 1 ELSE 0 END").bind(visitId,assignee),
+  db.prepare("INSERT INTO pm_feedback_messages(id,visit_id,author,actor_id,message,at,state,request_id) VALUES(?,?,'manager',?,?,?,'recorded',?) ON CONFLICT(request_id) DO NOTHING").bind(id(),visitId,actor.id,draft.message,new Date().toISOString(),returnRequest(visitId))])
  return readFeedback(db,actor)
 }

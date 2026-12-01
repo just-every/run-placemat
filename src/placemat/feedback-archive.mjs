@@ -55,7 +55,9 @@ export async function validateFeedback(read,rows,guests){
   if(m.author==='guest'){
    if(m.actor_id!==null||m.request_id!==null||m.provider_id!==null||m.state!=='recorded')bad()
   }else if(m.author==='manager'){
-   if(!string(m.actor_id)||!string(m.request_id)||!['pending','accepted','unconfirmed'].includes(m.state)||requests.has(m.request_id))bad()
+   if(!string(m.actor_id)||!string(m.request_id)||requests.has(m.request_id))bad()
+   if(m.state==='recorded'){if(m.request_id!=='return:'+m.visit_id||m.provider_id!==null)bad()}
+   else if(!['pending','accepted','unconfirmed'].includes(m.state)||m.request_id.startsWith('return:'))bad()
    requests.add(m.request_id)
    if(m.state==='accepted')acceptedReplies.add(m.visit_id)
   }else bad()
