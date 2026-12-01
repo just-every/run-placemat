@@ -278,6 +278,9 @@ test('ACCESS-001: native roles and preparation keys enforce downloads, move-in, 
    ['/api/agent-keys/'+key.id,{},'DELETE'],
    ['/api/commands',{command:'guest.erase',payload:{guestId:guest.id,confirm:'ERASE'}}]
   ]
+  // A denial can arrive before workerd consumes an archive upload. Use a fresh
+  // connection for these requests so the next assertion never reuses that socket.
+  const refusalWrite=(path,opts)=>h.request(path,{...opts,headers:{...opts.headers,connection:'close'}})
   const before=(await h.api('/api/state')).state
   for(const [label,opts,owner,operate] of [['signed out',{as:''},false,false],['owner',{},true,true],['admin',{as:manager},false,true],['member',{as:member},false,false],['preparation',agent,false,false]]){
    const denied=label==='signed out'?401:403
@@ -289,11 +292,11 @@ test('ACCESS-001: native roles and preparation keys enforce downloads, move-in, 
     else if(path==='/api/reminders.csv')assert.ok(body.includes('guest0@example.test'),'Permitted manager reminder download contains the approved guest')
     else if(path==='/api/calendar/'+booking.id)assert.match(body,/BEGIN:VEVENT/)
    }
-   if(!owner)for(const [path,body,method='POST'] of writes){const r=await h.request(path,{...opts,method,body});await r.text();assert.equal(r.status,denied,label+' '+method+' '+path)}
+   if(!owner)for(const [path,body,method='POST'] of writes){const r=await refusalWrite(path,{...opts,method,body});await r.text();assert.equal(r.status,denied,label+' '+method+' '+path)}
   }
   // The owner's otherwise-valid mutations must all fail before changing data when the browser origin is wrong or absent.
   for(const origin of ['https://outside.example',''])for(const [path,body,method='POST'] of writes){
-   const r=await h.request(path,{method,body,headers:{origin}});await r.text();assert.equal(r.status,403,'Cross-origin '+method+' '+path)
+   const r=await refusalWrite(path,{method,body,headers:{origin}});await r.text();assert.equal(r.status,403,'Cross-origin '+method+' '+path)
   }
   assert.deepEqual((await h.api('/api/state')).state,before,'Refused custody requests change neither records nor audit history')
   assert.equal((await h.api('/api/import/journal/'+job.id)).result.job.state,'completed')
@@ -306,7 +309,7 @@ test('ACCESS-001: native roles and preparation keys enforce downloads, move-in, 
   await h.api('/api/agent-keys/'+key.id,undefined,{method:'DELETE'})
   for(const path of ['/api/state','/api/guests',...ownerDownloads,...managerDownloads]){const r=await h.request(path,agent);await r.text();assert.equal(r.status,401,'Revoked key '+path)}
   for(const [path,body,method='POST'] of writes){
-   const r=await h.request(path,{...agent,method,body}).catch(error=>{throw new Error('Revoked key '+method+' '+path+' transport: '+error.cause?.message,{cause:error})});await r.text();assert.equal(r.status,401,'Revoked key '+method+' '+path)
+   const r=await refusalWrite(path,{...agent,method,body}).catch(error=>{throw new Error('Revoked key '+method+' '+path+' transport: '+error.cause?.message,{cause:error})});await r.text();assert.equal(r.status,401,'Revoked key '+method+' '+path)
   }
  }finally{await h.close();await empty.close()}
 })

@@ -92,6 +92,9 @@ test('MSG-008: online booking uses explicit SMS choices for the exact number and
   await h.command('guest.unmerge',{mergeId:merged.id,review:reverse.review,confirm:'UNMERGE'})
   assert.deepEqual(await h.api(statusPath,{token:tokenFrom(duplicate.smsPreferencesUrl)},anonymous),stopped,'Reversing the merge preserves the withdrawal')
   assert.deepEqual(await h.api(statusPath,{token:aliasToken},anonymous),{phoneEnding:'0199',marketing:'granted',reservation:'granted'})
+  assert.deepEqual(await h.api(withdrawPath,{token:aliasToken,purpose:'reservation'},anonymous),{
+   phoneEnding:'0199',marketing:'granted',reservation:'withdrawn',
+  })
   const later=await book(publicGuest(s,1,{...contact,marketingSmsConsent:true,startAt:starts(90)}))
   assert.deepEqual(await h.api(statusPath,{token:tokenFrom(later.smsPreferencesUrl)},anonymous),stopped,'Booking again cannot undo a withdrawal')
  }finally{await h.close()}
@@ -130,7 +133,8 @@ test('MSG-008: a backup retains inert SMS evidence while credentials and erased 
     for(const item of line.items)content.add(item)
    }
    invalid.at(-1).contentHash=content.digest();invalid.at(-1).archiveHash=integrity.digest()
-   await restored.api('/api/restore',{archive:invalid,confirm:'RESTORE'},{status:400})
+   const refused=await restored.api('/api/restore',{archive:invalid,confirm:'RESTORE'},{status:400})
+   assert.match(refused.error,/invalid guest text permission evidence/)
    await restored.api('/api/restore',{archive,confirm:'RESTORE'})
    assert.deepEqual(await csv(restored),sourceRows.map(row=>({...row,historical:1})),'Restore retains every consent field and marks the evidence historical')
    await restored.api(statusPath,{token},{as:'',status:404})

@@ -278,7 +278,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "859403be7574bc369fe4e3291f0179fe124651f0d5a0b241a745748d05620dc8",
+      "sha256": "15b1b57c8ef133b5f65d4f28bad493c66de769f4b79cb5037d0d5aaa67d5702f",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -4370,7 +4370,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "8c5b5e957a4fc2c7c43288fcce0bf8cac9be1f54188899aadf286b5ad7c746eb",
+      "sha256": "9a5fc47acde781ad9f603270d8dbe6702a158bb0470cd6adef9d859df6d4b15a",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -4386,7 +4386,7 @@
       "executable": false
     },
     "src/placemat/backup.ts": {
-      "sha256": "795b3b81070faad13bde13928999ee4674c1c4257ff44fe2cc77abb8fa18f487",
+      "sha256": "6a31b54be12533668c2845886d856a5d5387537894bf83a8f1a5d5841f1f0792",
       "executable": false
     },
     "src/placemat/booking-holds.ts": {
@@ -5382,7 +5382,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "f5bccb76dbb4b7127a05f17579ee4cbca41364fc0136bc6aa8e6b277eaf0387f",
+      "sha256": "1d3c4e049d38d27bc250d407f5b582ed74e6605d4945458adc52e901a30ddbab",
       "executable": false
     },
     "tests/api/group-guest-fixture.mjs": {
@@ -5402,7 +5402,7 @@
       "executable": false
     },
     "tests/api/guest-sms.test.mjs": {
-      "sha256": "d799d9eb7b5978d534e60ad4577fe42fc9399db22851476ff4b408d1afcb1d4b",
+      "sha256": "675e7b85cb8314833e619d7277c69b6e2b56f6c7d8092f0636436d7b778a9cc4",
       "executable": false
     },
     "tests/api/guests.test.mjs": {

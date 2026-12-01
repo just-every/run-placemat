@@ -1,3 +1,4 @@
+import {PortabilityError} from '../modules/portability/storage.mjs'
 import {validateBookingMail} from './booking-management-mail-archive.mjs'
 import {validateReviews} from './reviews-archive.mjs'
 import {validateFeedback,portableFeedbackState} from './feedback-archive.mjs'
@@ -102,7 +103,7 @@ export default {
     ||!/^\+1[0-9]{10}$/.test(permission.phone)
     ||permission.historical!==1||permission.policy!=='booking-sms-v1'||!['reservation','marketing'].includes(permission.purpose)
     ||!Number.isFinite(Date.parse(permission.granted_at))
-    ||(permission.withdrawn_at===null?permission.withdrawal_source!==null:!Number.isFinite(Date.parse(permission.withdrawn_at))||!['guest-preferences','guest-merge'].includes(permission.withdrawal_source)))throw Error('Invalid guest SMS permission')
+    ||(permission.withdrawn_at===null?permission.withdrawal_source!==null:!Number.isFinite(Date.parse(permission.withdrawn_at))||!['guest-preferences','guest-merge'].includes(permission.withdrawal_source)))throw new PortabilityError('guest_sms_permission')
   }
   for(const row of guests){const g=JSON.parse(row.data);if(g.id!==row.id||typeof g.name!=='string'||typeof g.email!=='string'||typeof g.notes!=='string')throw Error('Invalid guest')}
   if(!rows.length){if(reports.length||(await read('pm_guest_merges')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
