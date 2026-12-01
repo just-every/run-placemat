@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 45 partial, 47 missing; 148 total.
+Inventory: 56 done, 46 partial, 46 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | EXP-001 | done | `tests/api/experience-journeys.mjs`; `tests/experiences-ui.mjs`; `docs/experiences.md`; `docs/data-portability.md` |
 | EXP-002 | partial | `tests/api/experience-journeys.mjs`; `tests/experiences-ui.mjs`; `docs/experiences.md`; `docs/data-portability.md` |
 | EXP-003 | missing |  |
-| EXP-004 | missing |  |
+| EXP-004 | partial | `tests/api/experience-journeys.mjs`; `tests/experiences-ui.mjs` |
 | EXP-005 | missing |  |
 | GUEST-002 | partial | `src/placemat/profiles.ts`; `src/placemat/guests.ts`; `public/placemat-profiles.js`; `tests/api/guests.test.mjs` |
 | GUEST-003 | partial | `tests/api/guests.test.mjs`; `tests/api/assignments.test.mjs`; `tests/operations-ui-journey.mjs`; `tests/queue-ui.mjs` |

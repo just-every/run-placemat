@@ -3,7 +3,7 @@ import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {chromium} from '@playwright/test'
 import {installation,publicGuest} from './api/harness.mjs'
-import {experienceFixture} from './api/experience-fixture.mjs'
+import {experienceCancellationFixture,experienceFixture} from './api/experience-fixture.mjs'
 import {browserServer} from './browser-server.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
 if(shots)await mkdir(shots,{recursive:true})
@@ -75,4 +75,39 @@ try{for(const width of [1440,390]){
   console.log(`EXP-001 manager publication, guest tasting and patio bookings, shared tables, full turns, stale reselection and last seating passed at ${width}`)
   console.log(`EXP-002 zero-charge ticket choices, included add-ons, hold review, receipt and authorized kitchen and sheet passed at ${width}`)
  }finally{await guest.close();await owner.close();await transport.close();await h.close()}
+ const cancellation=await installation(),staff=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true}),purchaser=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true})
+ const seating=await experienceCancellationFixture(cancellation),http=await browserServer(cancellation)
+ try{
+  const manager=await staff.newPage(),visit=await purchaser.newPage(),errors=[]
+  for(const page of [manager,visit])page.on('pageerror',error=>errors.push(error.message))
+  await staff.addCookies(cancellation.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:http.origin,secure:true,sameSite:'Lax'}}))
+  await manager.goto(http.origin+'/setup');await manager.getByRole('checkbox').check();await manager.getByRole('button',{name:'Finish setup',exact:true}).click();await manager.locator('.app-main[aria-busy=false]').waitFor()
+  await manager.getByRole('link',{name:'Services & tables',exact:true}).click()
+  const entry=manager.locator(`[data-experience-entry="${seating.entry.id}"]`)
+  await entry.getByText('Orchard tasting · Published',{exact:true}).click()
+  await entry.getByLabel('Seating to cancel').selectOption(seating.service.id)
+  await entry.getByRole('button',{name:'Preview seating cancellation'}).click()
+  const preview=entry.locator('[data-seating-preview]')
+  await preview.getByText(/Reservations to cancel: 1 · Checkout holds to release: 1/).waitFor()
+  assert.match(await preview.innerText(),/Sam Patel · guest1@example.test/);assert.doesNotMatch(await preview.innerText(),/Morgan Lee|Jules Rivers|Taylor Quinn/)
+  assert.ok(await preview.evaluate(node=>node.scrollWidth<=node.clientWidth+1))
+  await preview.getByRole('checkbox').check();await preview.getByRole('button',{name:'Cancel this seating',exact:true}).click()
+  const task=entry.locator('[data-experience-command="experience.seating.followup"]')
+  await task.getByText(/Sam Patel/).waitFor();assert.equal(await task.getByLabel('Contact outcome').inputValue(),'pending')
+  await task.getByLabel('Contact outcome').selectOption('failed-contact');await task.getByRole('button',{name:'Save follow-up'}).click()
+  await manager.getByRole('status').filter({hasText:'Purchaser follow-up saved.'}).waitFor()
+  await manager.reload();await manager.locator('.app-main[aria-busy=false]').waitFor()
+  await entry.getByText('Orchard tasting · Published',{exact:true}).click()
+  assert.equal(await task.getByLabel('Contact outcome').inputValue(),'failed-contact')
+  assert.equal(await entry.getByLabel('Seating to cancel').inputValue(),seating.later.id)
+  await visit.goto(http.origin+seating.link.pathname+seating.link.hash)
+  await visit.getByText('The venue cancelled your seating for Orchard tasting.',{exact:false}).waitFor()
+  assert.equal(await visit.getByRole('button',{name:'Review reconfirmation'}).count(),0)
+  await cancellation.api('/api/public/book',seating.stale,{as:'',status:409})
+  const list=(await cancellation.api('/api/state')).state.bookings
+  for(const reservation of [seating.ordinary,seating.otherExperience,seating.otherDate])assert.equal(list.find(b=>b.id===reservation.id).status,'booked')
+  assert.equal((await cancellation.api('/api/public/book',seating.valid,{as:'',status:201})).result.experienceId,seating.entry.id)
+  assert.deepEqual(errors,[])
+  console.log(`EXP-004 reviewed a seating cancellation, recorded purchaser follow-up and showed the guest's cancelled reservation at ${width}`)
+ }finally{await purchaser.close();await staff.close();await http.close();await cancellation.close()}
 }}finally{await browser.close()}

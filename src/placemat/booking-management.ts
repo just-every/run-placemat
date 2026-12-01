@@ -1,4 +1,4 @@
-import {experienceContext} from './experience-fit'
+import {experienceContext,seatingCancellation} from './experience-fit'
 import {bookingFit,instant} from './availability'
 import {checkBookingRules} from './booking-rules'
 import {searchTables} from './reservation-search'
@@ -43,11 +43,18 @@ function contactFence(db:D1Database,c:Context){
 }
 // Any recorded obligation or captured charge needs a manager until fee/refund policy and execution are approved and complete.
 // The captured-charge ledger is pm_refund_charges; there is no pm_payment_charges table.
-function moneyFence(db:D1Database,bookingId:string){return db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM pm_payment_requests WHERE booking_id=?) AND NOT EXISTS(SELECT 1 FROM pm_refund_charges WHERE booking_id=?) AND NOT EXISTS(SELECT 1 FROM pm_refunds WHERE booking_id=?) AND NOT EXISTS(SELECT 1 FROM pm_fee_consents WHERE booking_id=?) AND NOT EXISTS(SELECT 1 FROM pm_card_guarantees WHERE booking_id=?) THEN 1 ELSE 0 END').bind(bookingId,bookingId,bookingId,bookingId,bookingId)}
-async function hasMoney(db:D1Database,bookingId:string){
- const row=await db.prepare('SELECT (EXISTS(SELECT 1 FROM pm_payment_requests WHERE booking_id=?) OR EXISTS(SELECT 1 FROM pm_refund_charges WHERE booking_id=?) OR EXISTS(SELECT 1 FROM pm_refunds WHERE booking_id=?) OR EXISTS(SELECT 1 FROM pm_fee_consents WHERE booking_id=?) OR EXISTS(SELECT 1 FROM pm_card_guarantees WHERE booking_id=?)) AS implicated').bind(bookingId,bookingId,bookingId,bookingId,bookingId).first<{implicated:number}>()
+const bookingPayments=['pm_payment_requests','pm_refund_charges','pm_refunds','pm_fee_consents','pm_card_guarantees']
+ .map(table=>`EXISTS(SELECT 1 FROM ${table} WHERE booking_id IN (SELECT value FROM booking_ids))`).join(' OR ')
+const bookingIds='WITH booking_ids AS (SELECT value FROM json_each(?)) '
+export function bookingPaymentFence(db:D1Database,ids:string[]){
+ return db.prepare(`${bookingIds}INSERT INTO pm_assertions(ok) SELECT CASE WHEN (${bookingPayments}) THEN 0 ELSE 1 END`).bind(JSON.stringify(ids))
+}
+export async function hasBookingPayment(db:D1Database,ids:string[]){
+ const row=await db.prepare(`${bookingIds}SELECT (${bookingPayments}) AS implicated`).bind(JSON.stringify(ids)).first<{implicated:number}>()
  return !!row?.implicated
 }
+const moneyFence=(db:D1Database,bookingId:string)=>bookingPaymentFence(db,[bookingId])
+const hasMoney=(db:D1Database,bookingId:string)=>hasBookingPayment(db,[bookingId])
 async function noMoney(db:D1Database,bookingId:string){
  if(await hasMoney(db,bookingId))fail(409,moneyMessage)
 }
@@ -59,6 +66,9 @@ function normalizeContact(value:any,current:Contact):Contact {
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Enter a valid email.')
  return {name,email,phone}
 }
+function fingerprintFor(s:State,b:Booking,service:Service,guestRow:GuestRow,contact:Contact){
+ return hash(JSON.stringify({booking:b,service,venue:s.venue,guestId:b.guestId,guestVersion:guestRow.version,guestData:guestRow.data,contact,stage:serviceSnapshot(s,b)}))
+}
 async function reservation(db:D1Database,s:State,version:number,bookingId:string){
  const b=s.bookings.find(b=>b.id===bookingId)??unavailable(),service=s.services.find(v=>v.id===b.serviceId)??unavailable()
  const guestRow=await db.prepare('SELECT version,data FROM pm_guests WHERE id=?').bind(b.guestId).first<GuestRow>()??unavailable()
@@ -67,8 +77,22 @@ async function reservation(db:D1Database,s:State,version:number,bookingId:string
  const contactRow=await db.prepare('SELECT guest_id,data,updated_at FROM pm_booking_contacts WHERE booking_id=?').bind(b.id).first<ContactRow>()
  if(contactRow&&contactRow.guest_id!==guest.id)unavailable()
  const contact:Contact=contactRow?JSON.parse(contactRow.data):{name:guest.name,email:guest.email,phone:guest.phone}
- const fingerprint=await hash(JSON.stringify({booking:b,service,venue:s.venue,guestId:guest.id,guestVersion:guestRow.version,guestData:guestRow.data,contact,stage:serviceSnapshot(s,b)}))
+ const fingerprint=await fingerprintFor(s,b,service,guestRow,contact)
  return {s,version,b,service,guest,guestRow,contact,contactRow,fingerprint}
+}
+
+/** Carry a current link through this status-only change, and clear any saved guest preview. */
+export async function preserveCancellationLinks(db:D1Database,s:State,service:Service,bookings:Booking[],now:string){
+ const rows=await db.prepare(`SELECT m.booking_id,m.guest_id,m.fingerprint,g.version,g.data,c.data AS contact_data,c.guest_id AS contact_guest_id
+  FROM pm_booking_management m JOIN pm_guests g ON g.id=m.guest_id LEFT JOIN pm_booking_contacts c ON c.booking_id=m.booking_id
+  WHERE m.booking_id IN (SELECT value FROM json_each(?)) AND m.expires_at>?`).bind(JSON.stringify(bookings.map(row=>row.id)),now).all<GuestRow&{booking_id:string;guest_id:string;fingerprint:string;contact_data:string|null;contact_guest_id:string|null}>()
+ const current=await Promise.all(rows.results.map(async row=>{
+  const booking=bookings.find(b=>b.id===row.booking_id)!,guest:Guest=JSON.parse(row.data)
+  if(guest.erased||guest.mergedInto||booking.guestId!==guest.id||row.contact_guest_id&&row.contact_guest_id!==guest.id)return
+  const contact:Contact=row.contact_data?JSON.parse(row.contact_data):{name:guest.name,email:guest.email,phone:guest.phone}
+  if(await fingerprintFor(s,booking,service,row,contact)===row.fingerprint)return {booking,row,contact}
+ }))
+ return async ()=>Promise.all(current.filter(value=>value!==undefined).map(async ({booking,row,contact})=>db.prepare('UPDATE pm_booking_management SET fingerprint=?,preview_id=NULL,preview_data=NULL WHERE booking_id=? AND guest_id=? AND fingerprint=?').bind(await fingerprintFor(s,booking,service,row,contact),booking.id,row.guest_id,row.fingerprint)))
 }
 async function context(db:D1Database,p:any,diner?:DinerAuthority):Promise<Context>{
  if(diner){
@@ -87,7 +111,9 @@ async function context(db:D1Database,p:any,diner?:DinerAuthority):Promise<Contex
 }
 function projection(c:Context,plan?:Plan){
  const b=plan?.booking??c.b,guest=plan?.contact??c.contact,stage=plan?.stage??serviceSnapshot(c.s,c.b)
- return {booking:{id:b.id,startAt:b.startAt,endAt:b.endAt,partySize:b.partySize,status:b.status,serviceStatus:stage.status,area:b.requiredArea??null,requiredAccessTags:b.requiredAccessTags??[]},guest:{name:guest.name,email:guest.email,phone:guest.phone},venue:publicVenue(c.s.venue),service:{id:c.service.id,name:c.service.name,startAt:c.service.startAt,endAt:c.service.endAt},expiresAt:c.link.expires_at}
+ const entry=c.s.experiences?.find(row=>row.id===b.experience?.id)
+ const seatingCancelled=b.status==='cancelled'&&seatingCancellation(entry,b.serviceId)?.followUps.some(row=>row.bookingId===b.id)
+ return {booking:{id:b.id,startAt:b.startAt,endAt:b.endAt,partySize:b.partySize,status:b.status,serviceStatus:stage.status,area:b.requiredArea??null,requiredAccessTags:b.requiredAccessTags??[],...seatingCancelled?{experienceCancellation:{name:b.experience!.name}}:{}},guest:{name:guest.name,email:guest.email,phone:guest.phone},venue:publicVenue(c.s.venue),service:{id:c.service.id,name:c.service.name,startAt:c.service.startAt,endAt:c.service.endAt},expiresAt:c.link.expires_at}
 }
 function input(p:any,c:Context):Change {
  if(!['change','reconfirm','cancel'].includes(p.action))fail(400,'Choose change, reconfirm or cancel.')

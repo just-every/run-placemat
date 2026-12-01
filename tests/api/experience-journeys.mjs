@@ -1,4 +1,4 @@
-import {experienceFixture} from './experience-fixture.mjs'
+import {experienceCancellationFixture,experienceFixture} from './experience-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
@@ -141,5 +141,74 @@ test('Experience ticket choices reserve the final included supplement once, reta
   await h.api('/api/public/booking-holds',released,{as:''});await h.api('/api/public/booking-holds/abandon',released,{as:''})
   const available=(await h.api('/api/public/services',undefined,{as:''})).experiences.find(row=>row.id===entry.id);assert.equal(available.addOns.find(row=>row.id===entry.addOns[1].id).remainingByServiceId[f.service.id],1)
   const erasedCopy=await installation();try{await erasedCopy.api('/api/restore',{archive:await h.api('/api/backup'),confirm:'RESTORE'});assert.deepEqual((await erasedCopy.api('/api/state')).state.bookings.find(row=>row.id===result.id).experienceCart.dietaryChoices,[])}finally{await erasedCopy.close()}
+ }finally{await h.close()}
+})
+test('EXP-004 cancels one reviewed free seating, releases held and booked capacity and tracks purchaser contact',async()=>{
+ const h=await installation()
+ try{
+  const f=await experienceCancellationFixture(h),scope={id:f.entry.id,version:f.entry.version,serviceId:f.service.id}
+  const manager=await h.signIn('experience-manager@example.test','admin'),reader=await h.signIn('experience-reader@example.test')
+  const command=(action,payload,options)=>h.command('experience.seating.'+action,{...scope,...payload},{as:manager,...options})
+  const guestToken=new URLSearchParams(f.link.hash.slice(1)).get('token')
+  const manage=(action,body,options)=>h.api('/api/public/booking-management/'+action,{token:guestToken,...body},{as:'',...options})
+  assert.equal((await manage('status')).booking.status,'booked')
+  await command('preview',{}, {as:reader,status:403})
+  await command('cancel',{confirm:true},{status:409})
+  const first=await command('preview')
+  assert.deepEqual(first.bookings.map(b=>b.id),[f.affected.id]);assert.equal(first.bookings[0].purchaser.name,'Sam Patel');assert.equal(first.holds,1)
+  await command('cancel',{serviceId:f.later.id,review:first.review,confirm:true},{status:409})
+  await command('cancel',{review:first.review,confirm:false},{status:400})
+  const additional=await f.book(f.input(f.service,7,f.entry,{startAt:f.at(165),tableIds:[f.floor[0].id]}))
+  await command('cancel',{review:first.review,confirm:true},{status:409})
+  const review=await command('preview')
+  assert.deepEqual(review.bookings.map(b=>b.id),[f.affected.id,additional.id])
+  const pending=await manage('preview',{action:'reconfirm'})
+  const messages=h.messages.length,result=await command('cancel',{review:review.review,confirm:true})
+  assert.deepEqual(result.cancellation.followUps.map(row=>row.status),['pending','pending'])
+  const state=(await h.api('/api/state')).state
+  assert.deepEqual(state.bookings.map(b=>[b.id,b.status]),[[f.affected.id,'cancelled'],[f.ordinary.id,'booked'],[f.otherExperience.id,'booked'],[f.otherDate.id,'booked'],[additional.id,'cancelled']])
+  assert.equal(state.serviceEvents.find(event=>event.bookingId===f.affected.id).after.status,'cancelled')
+  const guestView=await manage('status');assert.equal(guestView.booking.status,'cancelled');assert.equal(guestView.booking.experienceCancellation.name,f.entry.name);assert.equal(guestView.booking.experienceCancellation.followUps,undefined)
+  await manage('commit',{previewId:pending.previewId,acknowledged:true},{status:404})
+  await h.api('/api/public/book',f.stale,{as:'',status:409})
+  assert.equal((await h.api('/api/public/booking-holds/status',f.stale.checkout,{as:''})).status,'abandoned')
+  assert.equal((await h.api('/api/public/book',f.valid,{as:'',status:201})).result.experienceId,f.entry.id)
+  const catalog=await h.api('/api/public/services',undefined,{as:''})
+  assert.deepEqual(catalog.experiences.find(row=>row.id===f.entry.id).dates.map(row=>row.serviceId),[f.later.id])
+  const searchResult=await search(h,f.service,f.entry)
+  assert.ok(searchResult.results.length);assert.ok(searchResult.results.every(row=>row.serviceId===f.later.id))
+  await h.api('/api/public/book',f.input(f.service,8,f.entry),{as:'',status:409})
+  assert.ok(await f.book(f.input(f.service,8,undefined,{tableIds:[f.floor[0].id]})))
+  assert.ok(await f.book(f.input(f.service,9,undefined,{startAt:f.at(90),tableIds:[f.floor[0].id]})))
+  const observed=state.serviceEvents.find(event=>event.bookingId===additional.id)
+  await h.command('booking.stage',{bookingId:additional.id,correctsEventId:observed.id,reason:'Attempt to reopen a cancelled seating'},{status:409})
+  const task=result.cancellation.followUps[0],outcome={bookingId:task.bookingId,previousStatus:task.status,updatedAt:task.updatedAt,status:'contacted'}
+  await command('followup',outcome,{as:reader,status:403})
+  await command('followup',{...outcome,bookingId:f.ordinary.id},{status:404})
+  const changed=await command('followup',outcome);assert.equal(changed.followUp.status,'contacted');assert.equal(changed.followUp.updatedBy,result.cancellation.actor)
+  await command('followup',outcome,{status:409})
+  assert.equal(h.messages.length,messages)
+  const exported=await (await h.request('/api/business-export/experiences.csv')).text();assert.match(exported,/seatingCancellations_json/);assert.match(exported,/contacted/);assert.ok(!exported.includes('guest1@example.test'))
+  const archive=await h.api('/api/backup'),copy=await installation()
+  try{
+   await copy.api('/api/restore',{archive,confirm:'RESTORE'})
+   assert.equal((await copy.api('/api/state')).state.experiences.find(row=>row.id===f.entry.id).seatingCancellations[0].followUps[0].status,'contacted')
+   await copy.api('/api/public/book',f.input(f.service,10,f.entry),{as:'',status:409})
+  }finally{await copy.close()}
+ }finally{await h.close()}
+})
+
+test('EXP-004 keeps a free seating and its reservations intact when a payment request exists',async()=>{
+ const h=await installation()
+ try{
+  const f=await experienceCancellationFixture(h),scope={id:f.entry.id,version:f.entry.version,serviceId:f.service.id}
+  const review=await h.command('experience.seating.preview',scope)
+  const owner=(await h.api('/auth/operators')).find(row=>row.role==='owner')
+  await h.command('payment.request',{bookingId:f.affected.id,amountCents:1000,dueAt:new Date(Date.now()+3600000).toISOString(),followupOwnerId:owner.id,reason:'Reviewed booking deposit'})
+  await h.command('experience.seating.cancel',{...scope,review:review.review,confirm:true},{status:409})
+  await h.command('experience.seating.preview',scope,{status:409})
+  const state=(await h.api('/api/state')).state
+  assert.equal(state.bookings.find(b=>b.id===f.affected.id).status,'booked');assert.equal(state.experiences.find(row=>row.id===f.entry.id).seatingCancellations,undefined)
+  assert.equal((await h.api('/api/public/booking-holds/status',f.stale.checkout,{as:''})).status,'active')
  }finally{await h.close()}
 })

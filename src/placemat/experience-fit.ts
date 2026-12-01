@@ -3,6 +3,7 @@ import type {Experience} from './experiences'
 import {tableTurn} from './turn-policy'
 export type ExperienceCommitment=Pick<Experience,'id'|'version'|'name'|'menu'|'kind'|'amountCents'|'currency'|'serviceIds'|'areas'|'turnMinutes'|'cleanupMinutes'|'lastSeatingAt'|'cancellationRules'|'addOns'|'dietaryChoices'>&{classId:string;className:string;quantityLimit:number}
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+export const seatingCancellation=(entry:Experience|undefined,serviceId:unknown)=>entry?.seatingCancellations?.find(row=>row.serviceId===serviceId)
 export function experienceService(service:Service,entry:Pick<Experience,'turnMinutes'|'cleanupMinutes'|'lastSeatingAt'>):Service{
  const policy=service.turnPolicy,minimum=entry.turnMinutes
  const at=entry.lastSeatingAt[service.id]
@@ -12,6 +13,7 @@ export function experienceService(service:Service,entry:Pick<Experience,'turnMin
 }
 export function validateExperiencePublication(s:State,entry:Experience){
  for(const serviceId of entry.serviceIds){
+  if(seatingCancellation(entry,serviceId))continue
   const service=s.services.find(row=>row.id===serviceId)??fail(409,'The experience service is no longer available.')
   const effective=experienceService(service,entry)
   for(const ticket of entry.ticketClasses){
@@ -34,10 +36,12 @@ export function experienceContext(s:State,service:Service,p:any,partySize:number
   if(p.ticketClassId||p.experienceVersion!==undefined)fail(400,'Choose an experience before selecting its ticket class.')
   return {state:s,service,experience:undefined}
  }
+ const entry=s.experiences?.find(e=>e.id===(existing?.id??p.experienceId))
+ if(seatingCancellation(entry,service.id))fail(409,'This experience seating was cancelled. Choose another date or experience.')
  let experience:ExperienceCommitment
  if(existing)experience=existing
  else{
-  const entry=s.experiences?.find(e=>e.id===p.experienceId)??fail(409,'This experience is unavailable. Refresh availability and choose again.')
+  if(!entry)return fail(409,'This experience is unavailable. Refresh availability and choose again.')
   if(entry.status!=='published'||entry.kind!=='free')fail(409,'This experience is not open for online booking. Contact the venue; no money or reservation was taken.')
   if(p.experienceVersion!==entry.version)fail(409,'Experience terms changed. Refresh availability and explicitly choose a new time.')
   const ticket=entry.ticketClasses.find(t=>t.id===p.ticketClassId)??fail(409,'Choose a current experience ticket class.')
@@ -47,7 +51,7 @@ export function experienceContext(s:State,service:Service,p:any,partySize:number
  if(!experience.serviceIds.includes(service.id))fail(409,'Choose a published seating date for this experience.')
  const used=s.bookings.filter(b=>b.serviceId===service.id&&['booked','seated','completed'].includes(b.status)&&b.experience?.id===experience.id&&b.experience.classId===experience.classId).reduce((n,b)=>n+b.partySize,0)
  const held=(s.holds??[]).filter(h=>h.serviceId===service.id&&h.expiresAt>new Date().toISOString()&&h.experience?.id===experience.id&&h.experience.classId===experience.classId).reduce((n,h)=>n+h.partySize,0)
- const currentClass=s.experiences?.find(e=>e.id===experience.id)?.ticketClasses.find(t=>t.id===experience.classId)
+ const currentClass=entry?.ticketClasses.find(t=>t.id===experience.classId)
  const limit=currentClass?currentClass.quantityLimit:experience.quantityLimit
  if(used+held+partySize>limit)fail(409,'This experience ticket class is sold out for that date. Choose another class or date.')
  return {state:{...s,tables:s.tables.filter(t=>!t.inventoryId&&experience.areas.includes(t.area??'Dining room'))},service:experienceService(service,experience),experience}
@@ -60,6 +64,7 @@ export function assertExperienceCommitments(previous:State,next:State){
   if(before?.experience&&!same(before.experience,b.experience))fail(409,'Preserve the original experience and ticket terms on this reservation.')
   if(!b.experience||!['booked','seated','completed'].includes(b.status))continue
   const e=b.experience,service=next.services.find(s=>s.id===b.serviceId)
+  if(b.status!=='completed'&&seatingCancellation(next.experiences?.find(row=>row.id===e.id),b.serviceId))fail(409,'This experience seating was cancelled. Choose another date or experience.')
   if(!service||!e.serviceIds.includes(service.id)||b.tableIds.some(id=>{const t=next.tables.find(t=>t.id===id);return !t||!e.areas.includes(t.area??'Dining room')}))fail(409,'This reservation must keep its experience dates and seating areas.')
   if(b.startAt>e.lastSeatingAt[service!.id]||Date.parse(b.endAt)-Date.parse(b.startAt)<e.turnMinutes*60000||Date.parse(b.cleanupEndAt??b.endAt)-Date.parse(b.endAt)<e.cleanupMinutes*60000)fail(409,'Preserve the experience dining duration, cleanup and last seating.')
   const changed=!before||['serviceId','partySize','startAt','status'].some(key=>!same(before[key as keyof Booking],b[key as keyof Booking]))

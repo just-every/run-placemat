@@ -2,7 +2,7 @@ import {optionEditor,editOption,readOptions,optionSummary} from './placemat-expe
 import {localTime,resolveLocalTime} from './placemat-local-time.js'
 
 /* Catalog configuration mounts inside the existing Services & tables section. */
-export function renderExperiences({root,state,canEdit,command,refresh,esc,notice}){
+export function renderExperiences({root,state,canEdit,command,refresh,esc,notice,contactFor,who,openEntries=[]}){
  const entries=state.experiences||[],zone=state.venue.timezone;
  const services=state.services.filter(service=>service.status==='published'&&!service.closedAt);
  const areas=[...new Set(state.tables.filter(table=>!table.retiredAt&&!table.inventoryId).map(table=>table.area||'Dining room'))];
@@ -11,6 +11,7 @@ export function renderExperiences({root,state,canEdit,command,refresh,esc,notice
  const escape=value=>esc(String(value??''));
  const field=(label,name,type,value,attributes='')=>`<label>${escape(label)}<input name="${escape(name)}" type="${type}" value="${escape(value)}" ${attributes}></label>`;
  let editing,busy=false;
+ const outcomes=[['pending','Pending contact'],['contacted','Purchaser contacted'],['failed-contact','Contact unsuccessful']];
  function ticketRow(ticket={}){
   return `<div class="form-grid wide" data-experience-ticket data-class-id="${escape(ticket.id)}">${field('Ticket class name','className','text',ticket.name,'required maxlength="120"')}${field('Quantity limit','quantityLimit','number',ticket.quantityLimit??1,'required min="1" max="500"')}<div><button type="button" class="secondary" data-experience-action="remove-class">Remove class</button></div></div>`;
  }
@@ -19,7 +20,29 @@ export function renderExperiences({root,state,canEdit,command,refresh,esc,notice
   return `<p>${escape(entry.kind==='free'?'Free':`Required ${entry.kind==='deposit'?'deposit':'prepayment'} · ${new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(entry.amountCents/100)} per guest`)} · ${escape(entry.areas.join(', '))}</p>${entry.image?`<img src="${escape(entry.image)}" alt="${escape(entry.name)}" width="240" class="experience-image">`:''}<dl><dt>Menu</dt><dd class="experience-copy">${escape(entry.menu)}</dd><dt>Service dates</dt><dd>${dates.map(service=>`${escape(serviceLabel(service))} · last seating ${escape(time(entry.lastSeatingAt[service.id]))}`).join('<br>')}</dd><dt>Ticket classes</dt><dd>${entry.ticketClasses.map(ticket=>`${escape(ticket.name)} · quantity limit ${ticket.quantityLimit}`).join('<br>')}</dd><dt>Dining time and reset</dt><dd>${entry.turnMinutes} minutes dining · ${entry.cleanupMinutes} minutes cleanup</dd>${optionSummary(entry,escape)}<dt>Cancellation rules</dt><dd class="experience-copy">${escape(entry.cancellationRules)}</dd></dl>`;
  }
  function review(entry){
-  return `<details class="card"><summary>${escape(entry.name)}${entry.status==='published'?' · Published':' · Draft'}</summary>${summary(entry)}${entry.kind!=='free'?'<p>Online payment checkout is unavailable. This priced catalog listing takes no money and creates no reservation.</p>':''}${canEdit?entry.status==='draft'?`<button type="button" class="secondary" data-experience-action="edit" data-id="${escape(entry.id)}">Edit draft</button><form data-experience-command="experience.publish" data-id="${escape(entry.id)}" data-version="${entry.version}"><label><input type="checkbox" name="confirm" required> I reviewed these dates, terms and limits for catalog publication.</label><button type="submit">Publish catalog entry</button></form>`:`<form data-experience-command="experience.withdraw" data-id="${escape(entry.id)}" data-version="${entry.version}"><label><input type="checkbox" name="confirm" required> Withdraw this entry from the public catalog.</label><button type="submit" class="secondary">Withdraw catalog entry</button></form>`:''}</details>`;
+  return `<details class="card" data-experience-entry="${escape(entry.id)}"${openEntries.includes(entry.id)?' open':''}><summary>${escape(entry.name)}${entry.status==='published'?' · Published':' · Draft'}</summary>${summary(entry)}${entry.kind!=='free'?'<p>Online payment checkout is unavailable. This priced catalog listing takes no money and creates no reservation.</p>':''}${canEdit?seatings(entry)+(entry.status==='draft'?`<button type="button" class="secondary" data-experience-action="edit" data-id="${escape(entry.id)}">Edit draft</button><form data-experience-command="experience.publish" data-id="${escape(entry.id)}" data-version="${entry.version}"><label><input type="checkbox" name="confirm" required> I reviewed these dates, terms and limits for catalog publication.</label><button type="submit">Publish catalog entry</button></form>`:`<form data-experience-command="experience.withdraw" data-id="${escape(entry.id)}" data-version="${entry.version}"><label><input type="checkbox" name="confirm" required> Withdraw this entry from the public catalog.</label><button type="submit" class="secondary">Withdraw catalog entry</button></form>`):''}</details>`;
+ }
+ function purchaser(contact){
+  return contact?.erased?'Erased purchaser':escape([contact?.name||'Purchaser',contact?.email,contact?.phone].filter(Boolean).join(' · '));
+ }
+ function seatings(entry){
+  const cancelled=entry.seatingCancellations||[];
+  const upcoming=entry.status==='published'&&entry.kind==='free'?services.filter(service=>entry.serviceIds.includes(service.id)&&new Date(service.startAt)>new Date()&&!cancelled.some(row=>row.serviceId===service.id)):[];
+  if(!upcoming.length&&!cancelled.length)return '';
+  const identity=`data-id="${escape(entry.id)}" data-version="${entry.version}"`;
+  return `<h4>Seating cancellations</h4>${upcoming.length?`<form data-experience-command="experience.seating.preview" ${identity}><label>Seating to cancel<select name="serviceId">${upcoming.map(service=>`<option value="${escape(service.id)}">${escape(serviceLabel(service))}</option>`).join('')}</select></label><button type="submit" class="secondary">Preview seating cancellation</button></form><div data-seating-preview></div>`:''}${cancelled.map(row=>{
+   const service=state.services.find(service=>service.id===row.serviceId);
+   return `<section class="card"><h5>${escape(serviceLabel(service))} · Cancelled</h5><p class="help">${escape(time(row.at))} · ${escape(who(row.actor))}</p><h6>Purchaser follow-up</h6>${row.followUps.map(task=>{
+    const booking=state.bookings.find(booking=>booking.id===task.bookingId);
+    return `<form data-experience-command="experience.seating.followup" ${identity} data-service-id="${escape(row.serviceId)}" data-booking-id="${escape(task.bookingId)}" data-previous-status="${task.status}" data-updated-at="${escape(task.updatedAt)}"><fieldset><p><strong>${purchaser(contactFor(booking))}</strong><br>${booking.partySize} guests · ${escape(time(booking.startAt))}</p><label>Contact outcome<select name="status">${outcomes.map(([value,label])=>`<option value="${value}"${value===task.status?' selected':''}>${label}</option>`).join('')}</select></label><p class="help">Recorded ${escape(time(task.updatedAt))} by ${escape(who(task.updatedBy))}</p><button type="submit" class="secondary">Save follow-up</button></fieldset></form>`;
+   }).join('')||'<p>No purchasers to follow up with.</p>'}</section>`;
+  }).join('')}`;
+ }
+ function showSeatingPreview(form,serviceId,preview){
+  const target=form.parentElement.querySelector('[data-seating-preview]');
+  const service=state.services.find(row=>row.id===serviceId);
+  target.innerHTML=`<section class="card"><h5>Review cancellation for ${escape(serviceLabel(service))}</h5><p>Reservations to cancel: ${preview.bookings.length} · Checkout holds to release: ${preview.holds}</p>${preview.bookings.length?`<ul>${preview.bookings.map(row=>`<li>${purchaser(row.purchaser)} · ${row.partySize} guests · ${escape(time(row.startAt))} · ${escape(row.className)}</li>`).join('')}</ul>`:''}<p>Contact purchasers after confirming. Placemat records your follow-up here.</p><form data-experience-command="experience.seating.cancel" data-id="${escape(form.dataset.id)}" data-version="${form.dataset.version}" data-service-id="${escape(serviceId)}" data-review="${escape(preview.review)}"><fieldset><label><input type="checkbox" name="confirm" required> I reviewed the affected reservations and want to cancel this seating.</label><div class="actions"><button type="submit">Cancel this seating</button><button type="button" class="secondary" data-experience-action="dismiss-preview">Back</button></div></fieldset></form></section>`;
+  target.querySelector('[name=confirm]').focus();
  }
  function editor(entry){
   editing=entry;
@@ -70,14 +93,30 @@ export function renderExperiences({root,state,canEdit,command,refresh,esc,notice
     const imageFile=values.get('imageFile');
     payload={...readOptions(form),...(editing?{id:editing.id,version:editing.version}:{}),name:values.get('name'),kind:values.get('kind'),amountCents:Number(values.get('amountCents')),currency:'USD',menu:values.get('menu'),image:imageFile?.size?await readImage(imageFile):values.has('removeImage')?'':editing?.image||'',serviceIds:selected,areas:selectedAreas,turnMinutes:Number(values.get('turnMinutes')),cleanupMinutes:Number(values.get('cleanupMinutes')),lastSeatingAt:cutoffs,cancellationRules:values.get('cancellationRules'),ticketClasses:[...form.querySelectorAll('[data-experience-ticket]')].map(row=>({...row.dataset.classId?{id:row.dataset.classId}:{},name:row.querySelector('[name="className"]').value,quantityLimit:Number(row.querySelector('[name="quantityLimit"]').value)}))};
    }else payload={id:form.dataset.id,version:Number(form.dataset.version),confirm:values.has('confirm')};
-   await command(name,payload);await refresh();notice(name==='experience.save'?'Experience draft saved.':name==='experience.publish'?'Experience published in the catalog.':'Experience withdrawn from the catalog.','success');
-  }catch(error){message(error.message,true);}finally{controls.disabled=false;busy=false;}
+   if(name==='experience.seating.preview'){
+    const serviceId=values.get('serviceId');
+    showSeatingPreview(form,serviceId,await command(name,{...payload,serviceId}));return;
+   }
+   if(name==='experience.seating.cancel')Object.assign(payload,{serviceId:form.dataset.serviceId,review:form.dataset.review});
+   if(name==='experience.seating.followup')Object.assign(payload,{serviceId:form.dataset.serviceId,bookingId:form.dataset.bookingId,updatedAt:form.dataset.updatedAt,previousStatus:form.dataset.previousStatus,status:values.get('status')});
+   await command(name,payload);await refresh();
+   const messages={'experience.save':'Experience draft saved.','experience.publish':'Experience published in the catalog.','experience.withdraw':'Experience withdrawn from the catalog.','experience.seating.cancel':'Seating cancelled. Purchaser follow-up is ready.','experience.seating.followup':'Purchaser follow-up saved.'};
+   notice(messages[name],'success');
+  }catch(error){
+   if(name==='experience.seating.cancel')form.closest('[data-seating-preview]').replaceChildren();
+   message(error.message,true);
+  }finally{controls.disabled=false;busy=false;}
  };
  root.onclick=event=>{
   if(canEdit&&!busy&&(event.target.closest('[data-add-experience-option]')||event.target.closest('[data-remove-experience-option]'))){event.preventDefault();event.stopPropagation();try{editOption(event,field,escape);}catch(error){message(error.message,true);}return;}
   const button=event.target.closest('[data-experience-action]');if(!button)return;
   event.preventDefault();event.stopPropagation();if(!canEdit||busy)return;
   const action=button.dataset.experienceAction;
+  if(action==='dismiss-preview'){
+   const preview=button.closest('[data-seating-preview]');
+   preview.previousElementSibling.querySelector('button').focus();
+   preview.replaceChildren();
+  }
   if(action==='edit')editor(entries.find(row=>row.id===button.dataset.id));
   if(action==='new')editor();
   if(action==='add-class'){
@@ -93,5 +132,6 @@ export function renderExperiences({root,state,canEdit,command,refresh,esc,notice
  root.onchange=event=>{
   if(!canEdit||busy)return;
   if(event.target.name==='serviceIds')renderCutoffs();
+  if(event.target.name==='serviceId')event.target.closest('[data-experience-entry]')?.querySelector('[data-seating-preview]')?.replaceChildren();
  };
 }

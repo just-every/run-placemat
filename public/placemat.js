@@ -55,7 +55,7 @@ function reviewingGuest() {
     return bounds.bottom>0&&bounds.top<innerHeight&&[...card.querySelectorAll('[data-guest-review],[data-merge-journal]')].some(panel=>panel.hasChildNodes());
   });
 }
-const floorSync=createFloorSync({api,refresh:()=>loadStaff(true),isBusy:()=>busyCount>0||reviewingGuest()});
+const floorSync=createFloorSync({api,refresh:()=>loadStaff(true),isBusy:()=>busyCount>0||reviewingGuest()||!!document.querySelector('[data-seating-preview] fieldset')?.getClientRects().length});
 let onboardingRules;
 let openingBookingIds, bookOpenedAt;
 const isNewBooking = booking => openingBookingIds && !openingBookingIds.has(booking.id);
@@ -164,9 +164,10 @@ function renderBookings() {
 function renderAssignment(id) {return assignmentEditor(state.bookings.find(b=>b.id===id),state,data.version,{esc,guest,time,form,field,select,tableField,who,tableNames,canOperate:canOperateFloor(),canPrepare:canPrepare()});}
 function serviceTime(value){const offset=new Intl.DateTimeFormat('en-US',{timeZone:zone(),timeZoneName:'shortOffset'}).formatToParts(new Date(value)).find(p=>p.type==='timeZoneName')?.value;return `${time(value)} (${offset})`;}
 function renderServices() {
+  const openExperiences=[...document.querySelectorAll('#experiences-content [data-experience-entry][open]')].map(card=>card.dataset.experienceEntry);
   const editable = canEdit();
   $('#services-content').innerHTML = `<div class="columns"><div><h3>Services</h3>${state.services.map(s => `<article class="card"><div class="split-heading"><h4>${esc(s.name)}</h4>${badge(s.closedAt?'closed':s.status)}</div><p>${esc(serviceTime(s.startAt))}<br>until ${esc(serviceTime(s.endAt))}</p><p class="help">${s.turnMinutes} minute turns · ${s.coverLimit} covers · version ${s.version}</p><div class="actions">${editable && s.status === 'draft' ? button('Edit service','edit-service',s.id) : ''}${canPrepare() && s.status === 'draft' ? button('Prepare publication','publish',s.id) : ''}${editable && s.status === 'published' && !s.closedAt ? button('Review turn rules','edit-turns',s.id)+button('Edit pacing','edit-pacing',s.id) : ''}</div></article>`).join('') || empty('Create your first service with its opening hours and capacity.')}<div id="service-editor">${editable ? serviceEditor() : ''}</div></div><div><h3>Tables</h3>${state.tables.length ? `<div class="table-scroll"><table><thead><tr><th>Table</th><th>Seats / shape</th><th>Area / position</th>${editable ? '<th></th>' : ''}</tr></thead><tbody>${state.tables.map(t => `<tr><td>${esc(t.label)}</td><td>${t.seats} · ${esc(t.shape || 'square')}${t.retiredAt?'<br><span class="badge">Retired</span>':''}</td><td>${esc(t.area || 'Dining room')}<br>${t.x}%, ${t.y}%</td>${editable ? `<td>${t.inventoryId?'<span class="help">Inventory unit</span>':t.retiredAt ? '<span class="help">History retained</span>' : button('Edit','edit-table',t.id)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : empty('Add each physical table. Bookings can combine tables when needed.')}<div id="table-editor">${editable ? tableEditor() : ''}</div>${inventoryEditor()}${renderCombinations(state,editable,{esc,field,select,form,button,empty})}${renderRooms(state,editable,{esc,field,select,form,button,empty})}</div></div>${renderSchedules(state,{canEdit:editable,form,field,select,esc,button})}<div id="service-changes-content"></div><div id="experiences-content"></div>`;
-  renderExperiences({root:$('#experiences-content'),state,canEdit:editable,command:execute,refresh:loadStaff,esc,notice});
+  renderExperiences({root:$('#experiences-content'),state,canEdit:editable&&!actor.deviceId,command:execute,refresh:loadStaff,esc,notice,who,openEntries:openExperiences,contactFor:booking=>data.bookingContacts?.[booking.id]||guest(booking.guestId)});
   renderServiceChanges({root:$('#service-changes-content'),state,refunds:data.refunds,canEdit:editable,command:execute,refresh:loadStaff,esc,who,guest,time,notice});
 }
 function inventoryEditor(){
