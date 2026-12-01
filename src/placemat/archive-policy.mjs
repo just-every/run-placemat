@@ -1,6 +1,7 @@
 import {validateBookingMail} from './booking-management-mail-archive.mjs'
 import {validateReviews} from './reviews-archive.mjs'
 import {validateFeedback,portableFeedbackState} from './feedback-archive.mjs'
+import {validateReturnOffers} from './return-offers-archive.mjs'
 import {validateDiners} from './diner-archive.mjs'
 import {validateExperiences,validateExperienceBookings} from './experiences-archive.mjs'
 import {portableServiceChanges,validateServiceDecisions} from './service-change-archive.mjs'
@@ -90,6 +91,7 @@ export default {
   const ids=new Set(guests.map(row=>row.id))
   await validateDiners(read,rows,guests)
   await validateFeedback(read,rows,guests)
+  await validateReturnOffers(read,rows,guests)
   await validateReviews(read,rows,guests)
   await validateBookingMail(read,rows,guests)
   const bookingContacts=await read('pm_booking_contacts')

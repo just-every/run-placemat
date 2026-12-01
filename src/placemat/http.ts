@@ -2,6 +2,7 @@ import {reviewsResponse} from './reviews'
 import {reminderTemplates} from './message-templates'
 import {feedbackResponse} from './feedback-http'
 import {feedbackPage} from './feedback-view'
+import {returnOfferHistory} from './return-offers'
 import {dinerResponse} from './diner-accounts'
 import {publicExperiences} from './experiences'
 import {paymentOperationsResponse} from './payment-operations-http'
@@ -399,7 +400,10 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/guests'&&request.method==='GET'){
    const people=await guests(env.DB),review=url.searchParams.get('review')
    if(review!==null)return json({review:duplicateReview(people,(await load(env.DB)).state,review)})
-   return json({guests:searchGuests(people,url.searchParams.get('search')??'')})
+   const matches=searchGuests(people,url.searchParams.get('search')??'')
+   const history=!actor!.agent&&!actor!.deviceId&&['owner','admin'].includes(actor!.role)
+    ?await returnOfferHistory(env.DB,actor!,matches.map(g=>g.id)):undefined
+   return json({guests:matches,returnOfferHistory:history})
   }
   if(path==='/api/queue-qr'&&request.method==='GET'){
    const {state}=await load(env.DB),service=state.services.find(s=>s.id===url.searchParams.get('serviceId'))??fail(404,'Service not found.')

@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 45 partial, 47 missing; 148 total.
+Inventory: 56 done, 46 partial, 46 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | CRM-003 | missing |  |
 | CRM-004 | missing |  |
 | CRM-005 | done | `tests/api/feedback.test.mjs`; `tests/api/feedback-portability.mjs`; `tests/feedback-ui.mjs`; `scripts/feedback-sandbox.mjs` |
-| CRM-006 | missing |  |
+| CRM-006 | partial | `tests/api/return-offers.test.mjs`; `tests/return-offers-ui.mjs` |
 | POS-001 | missing |  |
 | POS-002 | missing |  |
 | POS-003 | missing |  |

@@ -41,6 +41,7 @@ import { instant,bookingFit,serviceBy } from './availability'
 import { guestFor,guestInsert,guestGuard } from './guests'
 import { load,save,guests,hash } from './store'
 import { updateGuestProfile } from './profiles'
+import {prepareReturnOffer} from './return-offers'
 import {mergeGuests,unmergeGuests} from './guest-merge'
 import {searchTables} from './reservation-search'
 import {saveCombination} from './combinations'
@@ -241,6 +242,10 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
    db.prepare('UPDATE pm_feedback_visits SET guest_id=? WHERE booking_id=?').bind(b.guestId,b.id),
    db.prepare('UPDATE pm_booking_mail SET guest_id=? WHERE booking_id=? AND guest_id=?').bind(b.guestId,b.id,identities.get(b.id)))
   result=change.result;mergeChanges=change.changes;break
+ }
+ case 'return-offer.issue':case 'return-offer.redeem':{
+  const offer=await prepareReturnOffer(db,s,actor,command,p,now)
+  before.push(...offer.statements);result=offer.result;break
  }
  case 'guest.update':case 'guest.profile':{
   const update=await updateGuestProfile(db,p.guestId,p,actor,version,now)

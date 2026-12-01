@@ -73,6 +73,7 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
   {sql:'DELETE FROM pm_review_events WHERE review_id IN (SELECT id FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_review_reports WHERE review_id IN (SELECT id FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?))',params:[dinerGuests]},
+  {sql:'DELETE FROM pm_return_offers WHERE guest_id IN (SELECT value FROM json_each(?))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_feedback_credentials WHERE visit_id IN (SELECT id FROM pm_feedback_visits WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_feedback_messages WHERE visit_id IN (SELECT id FROM pm_feedback_visits WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_feedback_visits WHERE guest_id IN (SELECT value FROM json_each(?))',params:[dinerGuests]},
