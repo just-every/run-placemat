@@ -90,12 +90,13 @@ aggregate; no API test moves to nightly. Inspect either exact selection with
 The local `pnpm run test:api` command still runs the whole API selection.
 
 The `source` shard runs `node scripts/test-budget.mjs` against the full plan.
-The budget counts each `node:test` case declared by the selected API files and
-their local test imports, and each standalone `node tests/...` or
-`pnpm run test:...` journey command. It counts the floor and host-stand modes
-separately because they run different browser journeys. The installer shard
-builds its own site assets for its fresh runner. Update
-`test-budget.json` when the count changes. Its cap is 200.
+The 200-test cap counts API case declarations from the selected test files and
+their local test imports, plus each standalone journey command. Declare API cases
+as individual `node:test` calls so their count is visible in source. The floor
+and host-stand modes count separately because they run different browser journeys.
+Classify new Verify command forms in the counter so they contribute to the
+appropriate total. The installer shard builds its own site assets for its fresh
+runner.
 
 The reference seed's push shards cover typechecking, local setup, the emitted
 Worker and browser checks, and the remaining local-journey files. Split browser

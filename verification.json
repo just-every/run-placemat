@@ -107,7 +107,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "pnpm run build --site",
+        "pnpm run build --site --no-queue",
         "pnpm run test:install"
       ]
     }

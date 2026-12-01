@@ -1090,7 +1090,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "d4b1d617e12919e23d99468d5849d138d1e7a3902bbaa89fa1cc489f289c94c4",
+      "sha256": "0d6f88dd10fbd0f64af459a6ba89b718a8e5369a79dc8b42ce23586872ebdcf0",
       "executable": false
     },
     "RELEASE.json": {
@@ -1898,7 +1898,7 @@
       "executable": false
     },
     "scripts/test-budget.mjs": {
-      "sha256": "30d01ae8ed4b6983b0aac340c8ad00134476a1843353232b29e4bd5c6fc05bd0",
+      "sha256": "63c6218a3ecda297a93b092e485a3c460c5db4f3b294ee46a6d4201a458e0be6",
       "executable": false
     },
     "scripts/verify-app.mjs": {
@@ -5193,10 +5193,6 @@
       "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
       "executable": false
     },
-    "test-budget.json": {
-      "sha256": "2e579fe522d09fb512e13c799f7d00ef1b0f49e80d96a7f5aa3b4b8f22a9e55a",
-      "executable": false
-    },
     "tests/agent-approval-outcomes.mjs": {
       "sha256": "44b479a296afc7760fb50055639960deb2ecdd91a8aeb3d761f3ceddbd9a919b",
       "executable": false
@@ -5238,7 +5234,7 @@
       "executable": false
     },
     "tests/api/agent-prompts.test.mjs": {
-      "sha256": "f2bf217b783c07e4aecd3a8f5fa6419b90973749e81998b7ed9469f1f7b58d21",
+      "sha256": "295c165cf6923839458d701c46de856d1f2b9235902e0fb4d8ee0fe2f6193121",
       "executable": false
     },
     "tests/api/agent-refusals.test.mjs": {
@@ -5486,7 +5482,7 @@
       "executable": false
     },
     "tests/api/reports.test.mjs": {
-      "sha256": "bab6a8453a39610972ad7b766e3232f951d889c5697a7c737394849abbcae878",
+      "sha256": "a945eb5b5dd76dd9b0ed536d96dc7005eb4d530eca3b47cb8b11269c2e0ff4db",
       "executable": false
     },
     "tests/api/reservation-api.test.mjs": {
@@ -5646,7 +5642,7 @@
       "executable": false
     },
     "tests/install.mjs": {
-      "sha256": "e8c1b966839b2c57d908bbb6b0d2ca5dd73242de8804af951b88d9c1ccb4fc53",
+      "sha256": "627c03747a716a8685fb0eab5fcdbe12c9c02a614ca51be99e3abef231bb214e",
       "executable": false
     },
     "tests/message-templates-ui.mjs": {
@@ -5746,11 +5742,11 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "e581a8c8a04db0d7cddac0e582713c98dcaef69c62a38709fd853a6d714d0b2b",
+      "sha256": "653a8f331d096018879ec25f294ba31cfc2517253aa3832ceefcc40ff14ac5c7",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "4916cfe2b8339ae337d8a402ee58d0178fa1a66af000af88e1753584af47fcfa",
+      "sha256": "7a12a3c1e7ca2f6ff16be1c652d8b524a8e2010bff6101c8a460def1ce0c1af2",
       "executable": false
     },
     "vite.config.ts": {

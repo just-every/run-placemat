@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {test} from 'node:test'
 import {installation} from './harness.mjs'
 import {methods, promptClient} from '../agent-prompt-client.mjs'
@@ -11,7 +12,7 @@ const witness = async h => {
 const policy = async (h, disposition) => h.api('/agents/api/policy', {document:{schema:'rer-agent-policy/1', catalogue:'rer-agent-classes/1',
  rules:[{id:'standard',class:'standard',do:disposition,...(disposition==='approval'?{approver:['role:owner'],wait:'P1D'}:{})},{id:'sensitive',class:'sensitive',do:'autonomous'}], reviewers:['role:owner'],spend:{none:true}}}, {method:'PUT'})
 
-test('Coordinator prompts are static private reads, fail closed and leave native records unchanged', async () => {
+test('Coordinator documentation matches MCP discovery and private prompts fail closed without changing records', async () => {
  const h = await installation({entry:'tests/api/agent-worker.ts'})
  try {
   const {result:key} = await h.api('/api/agent-keys',{name:'Restaurant coordinator'})
@@ -29,6 +30,24 @@ test('Coordinator prompts are static private reads, fail closed and leave native
   assert.equal(first.headers.get('cache-control'),'no-store')
   assert.ok(first.result.prompts.length > 0)
   const tools = (await mcp(methods.tools)).result.tools
+  const docs = await h.request('/docs/agents',{as:''})
+  assert.equal(docs.status,200)
+  const html = await docs.text()
+  const sections = kind => new Map([...html.matchAll(new RegExp(`<section data-agent-${kind}="([^"]+)">([\\s\\S]*?)</section>`,'g'))].map(match=>[match[1],match[2]]))
+  const documentedTools = sections('tool'), documentedJobs = sections('job')
+  assert.deepEqual([...documentedTools.keys()].sort(),tools.map(tool=>tool.name).sort())
+  assert.deepEqual([...documentedJobs.keys()].sort(),first.result.prompts.map(prompt=>prompt.name).sort())
+  assert.deepEqual((await mcp(methods.templates)).result.resourceTemplates,[])
+  const {journey} = JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'))
+  for(const tool of tools) {
+   const section = documentedTools.get(tool.name)
+   assert.ok(section.includes(tool._meta['com.runeditrun/scope']),`Docs expose the required scope for ${tool.name}`)
+   for(const cls of tool._meta['com.runeditrun/classes'])assert.ok(section.includes(cls),`Docs expose the ${cls} class for ${tool.name}`)
+   const documented = new Map([...section.matchAll(/<li data-agent-class-fixture="([^"]+)">([^]*?)<\/li>/g)].map(match=>[match[1],match[2]]))
+   const fixtures = journey.filter(step=>step.tool===tool.name)
+   assert.deepEqual([...documented.keys()].sort(),fixtures.map(step=>step.id).sort())
+   for(const step of fixtures)for(const {class:cls} of step.expect)assert.ok(documented.get(step.id).includes(cls),`Docs link the ${cls} class to ${step.id}`)
+  }
   const allText=[]
   for(const prompt of first.result.prompts) {
    assert.ok(!prompt.arguments?.length)

@@ -1,4 +1,4 @@
-// Release/nightly public journey; first build dist/site with test:site.
+// Release/nightly public journey; first build dist/site with pnpm run build --site.
 // No checkout copy, source override, package pin or sample restaurant records.
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises'

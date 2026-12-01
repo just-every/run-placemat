@@ -166,7 +166,6 @@ test('REPORT-002: two overrun histories, turn/wait distributions, abandonment, s
   assert.deepEqual(r.pacing.intervals,pacing.intervals);assert.deepEqual(r.pacing.overrideBookingIds,pacing.overrideBookingIds)
   const published=await h.api('/api/reports/performance',{serviceId:f.service.id},{as:manager,status:201})
   const fixed=structuredClone(published.report),snapshot=published.publication.id
-  const archive=await h.api('/api/backup')
   const original=r.rows.find(b=>b.bookingId===f.overruns[0].id).serviceHistory.at(-1)
   await h.command('booking.stage',{bookingId:f.overruns[0].id,correctsEventId:original.id,reason:'Completion tapped early'})
   const changed=(await h.api(url)).report,corrected=changed.rows.find(b=>b.bookingId===f.overruns[0].id)
@@ -187,10 +186,13 @@ test('REPORT-002: two overrun histories, turn/wait distributions, abandonment, s
   for(const value of ['Priya Shah','guest0@example.test','2025550101','Party is finishing dessert','Completion tapped early'])assert.ok(!JSON.stringify(after).includes(value))
   await h.api('/api/reports/performance?serviceId=unknown',undefined,{status:404})
   await h.api('/api/reports/performance?snapshot=unknown',undefined,{status:404})
-  const destination=await installation()
+  const archive=await h.api('/api/backup')
+  const snapshotUrl='/api/reports/performance?snapshot='+snapshot
+  const destination=await installation({origin:'https://report-restore.example.test'})
   try{
+   await destination.api(snapshotUrl,undefined,{status:404})
    await destination.api('/api/restore',{archive,confirm:'RESTORE'})
-   const restored=await destination.api('/api/reports/performance?snapshot='+snapshot)
+   const restored=await destination.api(snapshotUrl)
    assert.deepEqual(restored.report,fixed);assert.deepEqual(restored.publication,published.publication)
    assert.ok(!JSON.stringify(restored.report).includes('Priya Shah'))
   }finally{await destination.close()}

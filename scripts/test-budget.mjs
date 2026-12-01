@@ -1,10 +1,21 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {dirname, resolve} from 'node:path';
+import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
 import ts from 'typescript';
 import {verificationPlan} from './verify-app.mjs';
 
 const testDirectory = resolve('tests');
+const cap = 200;
+const caseMethods = new Set(['test', 'it']);
+const caseModifiers = new Set(['only', 'skip', 'todo']);
+const preparationCommands = new Set([
+ 'node scripts/test-budget.mjs',
+ 'pnpm run check --profile first-party',
+ 'node scripts/contract-docs.mjs check REPORT-008 REPORT-005 CRM-005',
+ 'pnpm run build',
+ 'pnpm run build --site --no-queue',
+ 'pnpm run typecheck',
+]);
 
 function apiCases(path, seen) {
  if (seen.has(path)) return 0;
@@ -12,33 +23,54 @@ function apiCases(path, seen) {
 
  const file = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest);
  const testNames = new Set();
+ const namespaces = new Set();
  let count = 0;
- for (const statement of file.statements.filter(ts.isImportDeclaration)) {
-  const specifier = statement.moduleSpecifier.text;
-  if (specifier === 'node:test') {
-   const binding = statement.importClause;
-   if (binding?.name) testNames.add(binding.name.text);
-   if (binding?.namedBindings && ts.isNamedImports(binding.namedBindings)) {
-    for (const {name, propertyName} of binding.namedBindings.elements) {
-     if (['test', 'it'].includes((propertyName ?? name).text)) testNames.add(name.text);
-    }
-   }
-  } else if (specifier.startsWith('.') && specifier.endsWith('.mjs')) {
-   const imported = resolve(dirname(path), specifier);
-   if (imported.startsWith(`${testDirectory}/`)) count += apiCases(imported, seen);
+
+ function countImport(specifier) {
+  if (!specifier.startsWith('.') || !specifier.endsWith('.mjs')) return;
+  const imported = resolve(dirname(path), specifier);
+  const location = relative(testDirectory, imported);
+  if (!isAbsolute(location) && !location.startsWith(`..${sep}`)) count += apiCases(imported, seen);
+ }
+
+ for (const statement of file.statements) {
+  if (ts.isExportDeclaration(statement) && statement.moduleSpecifier) {
+   countImport(statement.moduleSpecifier.text);
   }
+  if (!ts.isImportDeclaration(statement)) continue;
+  if (statement.moduleSpecifier.text !== 'node:test') {
+   countImport(statement.moduleSpecifier.text);
+   continue;
+  }
+  const binding = statement.importClause;
+  if (binding?.name) testNames.add(binding.name.text);
+  const named = binding?.namedBindings;
+  if (named && ts.isNamespaceImport(named)) namespaces.add(named.name.text);
+  if (named && ts.isNamedImports(named)) {
+   for (const {name, propertyName} of named.elements) {
+    if (caseMethods.has((propertyName ?? name).text)) testNames.add(name.text);
+   }
+  }
+ }
+
+ function isCase(callee) {
+  if (ts.isIdentifier(callee)) return testNames.has(callee.text);
+  if (!ts.isPropertyAccessExpression(callee)) return false;
+  if (caseModifiers.has(callee.name.text)) return isCase(callee.expression);
+  const receiver = callee.expression;
+  return caseMethods.has(callee.name.text) && ts.isIdentifier(receiver) &&
+   (namespaces.has(receiver.text) || testNames.has(receiver.text));
  }
 
  function visit(node) {
   if (ts.isCallExpression(node)) {
-   const callee = node.expression;
-   const name = ts.isPropertyAccessExpression(callee) && ['only', 'skip', 'todo'].includes(callee.name.text)
-    ? callee.expression : callee;
-   if (ts.isIdentifier(name) && testNames.has(name.text)) count++;
+   if (isCase(node.expression)) count++;
+   const [specifier] = node.arguments;
+   if (node.expression.kind === ts.SyntaxKind.ImportKeyword && specifier && ts.isStringLiteralLike(specifier)) countImport(specifier.text);
   }
   ts.forEachChild(node, visit);
  }
- if (testNames.size) visit(file);
+ visit(file);
  return count;
 }
 
@@ -47,19 +79,21 @@ const commands = [...plan.push, ...plan.nightly].flatMap(shard => shard.commands
 let api = 0;
 let journeys = 0;
 for (const command of commands) {
- const shard = /^node scripts\/test-api-shard\.mjs (\d+)$/.exec(command);
+ if (preparationCommands.has(command)) continue;
+ const shard = /^node scripts\/test-api-shard\.mjs ([12])$/.exec(command);
  if (shard) {
   const files = JSON.parse(execFileSync(process.execPath, ['scripts/test-api-shard.mjs', shard[1], '--list'], {encoding: 'utf8'}));
   for (const file of files) api += apiCases(resolve(file), new Set());
- } else if (/^(?:\S+=\S+ )*node tests\/|^pnpm run test:/.test(command)) {
+ } else if (/^(?:\w+=\S+ )*node tests\/[\w/-]+\.mjs$|^pnpm run test:(?:site|runtime|install)$/.test(command)) {
   journeys++;
+ } else {
+  throw Error(`Unclassified Verify command: ${command}`);
  }
 }
 
 const count = api + journeys;
-const budget = JSON.parse(readFileSync('test-budget.json', 'utf8'));
-console.log(`Test budget: ${count}/${budget.cap} (${api} API cases, ${journeys} journey commands)`);
-if (!Number.isSafeInteger(budget.cap) || count > budget.cap || count !== budget.count) {
- console.error(`Expected an accurate test-budget.json within its cap. Recorded count: ${budget.count}.`);
+console.log(`Test budget: ${count}/${cap} (${api} API cases, ${journeys} journey commands)`);
+if (count > cap) {
+ console.error(`Verify exceeds the ${cap}-test cap by ${count - cap}.`);
  process.exitCode = 1;
 }
