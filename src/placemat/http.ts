@@ -228,7 +228,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const count=await env.DB.prepare('INSERT INTO pm_public_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket).first<{count:number}>()
    if((count?.count??0)>60)fail(429,'Too many group requests. Please wait a minute.')
    const p=await jsonBody(request)
-   if(path==='/api/group/benchmark/member')return json(await groupBenchmarkForMember(env.DB,request.headers.get('x-group-link')))
+   if(path==='/api/group/benchmark/member')return json(await groupBenchmarkForMember(env.DB,request.headers.get('x-group-link'),p.asOf))
    if(path==='/api/group/benchmark/contribution')return json(await groupBenchmarkContribution(env.DB,p))
    if(path==='/api/group/guest-redeem')return json(await groupGuestRedeem(env.DB,request.headers.get('x-group-link'),p))
    if(path==='/api/group/guest-check')return json(await groupGuestCheck(env.DB,request.headers.get('x-group-link'),p))

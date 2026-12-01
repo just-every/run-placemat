@@ -58,6 +58,7 @@ export async function groupRead(db:D1Database,request:Request,url:URL,fetcher:ty
 }
 
 const minimumCohortSize=3
+const maxClockSkewMs=60000
 const benchmarkConsent='SELECT 1 FROM pm_group_benchmark WHERE id=1'
 const benchmarkPaths={
  member:'/api/group/benchmark/member',
@@ -67,6 +68,7 @@ type BenchmarkLink={id:string;origin:string;secret_hash:string}
 type BenchmarkHome={home_origin:string;link_id:string;secret:string}
 type BenchmarkMetrics={bookedCovers:number;attendedCovers:number;noShowRate:number|null;observedTurnMinutes:number|null}
 type Contribution={metrics:BenchmarkMetrics;checkedAt:string}
+type PeerBenchmark=BenchmarkMetrics & {cohortSize:number;checkedAt:string}
 const benchmarkHome=(db:D1Database)=>db.prepare('SELECT home_origin,link_id,secret FROM pm_group_home').first<BenchmarkHome>()
 const benchmarkLinks=async(db:D1Database)=>(await db.prepare('SELECT id,origin,secret_hash FROM pm_group_links WHERE revoked_at IS NULL AND NOT EXISTS(SELECT 1 FROM pm_group_home)').all<BenchmarkLink>()).results
 
@@ -85,7 +87,9 @@ export async function setGroupBenchmark(db:D1Database,actor:Actor,optedIn:unknow
 }
 
 function benchmarkPeriod(asOf:Date){
- const year=asOf.getUTCFullYear(),month=asOf.getUTCMonth()
+ // Use the same local date labels everywhere, after the month has ended in UTC−12.
+ const cutoff=new Date(asOf.getTime()-12*60*60*1000)
+ const year=cutoff.getUTCFullYear(),month=cutoff.getUTCMonth()
  return {
   dateFrom:new Date(Date.UTC(year,month-1,1)).toISOString().slice(0,10),
   dateTo:new Date(Date.UTC(year,month,0)).toISOString().slice(0,10),
@@ -141,22 +145,44 @@ async function contributionProof(secretHash:string,linkId:string,asOf:string,pro
 export async function groupBenchmarkContribution(db:D1Database,p:{asOf?:unknown;proof?:unknown}){
  const home=await benchmarkHome(db)
  if(!home||typeof p.asOf!=='string'||typeof p.proof!=='string')return fail(403,'Benchmark link is not active.')
- const asOf=new Date(p.asOf)
- if(!Number.isFinite(asOf.getTime())||Math.abs(Date.now()-asOf.getTime())>60000
+ const asOf=benchmarkRequestTime(p.asOf)
+ if(!asOf
   ||!await contributionProof(await hash(home.secret),home.link_id,p.asOf,p.proof))return fail(403,'Benchmark link is not active.')
  return benchmarkContribution(db,home.link_id,asOf)
 }
 
-function validContribution(value:unknown):value is Contribution{
- if(!value||typeof value!=='object'||!('checkedAt' in value)||!('metrics' in value)
-  ||typeof value.checkedAt!=='string'||!Number.isFinite(Date.parse(value.checkedAt))
-  ||!value.metrics||typeof value.metrics!=='object')return false
- const {bookedCovers,attendedCovers,noShowRate,observedTurnMinutes}=value.metrics as BenchmarkMetrics
- const nonnegative=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0
- return Number.isSafeInteger(bookedCovers)&&bookedCovers>=0
-  &&Number.isSafeInteger(attendedCovers)&&attendedCovers>=0&&attendedCovers<=bookedCovers
-  &&(bookedCovers===0?noShowRate===null:nonnegative(noShowRate)&&noShowRate!<=100)
-  &&(observedTurnMinutes===null||nonnegative(observedTurnMinutes))
+function readMetrics(value:unknown):BenchmarkMetrics|null{
+ if(!value||typeof value!=='object')return null
+ const {bookedCovers,attendedCovers,noShowRate,observedTurnMinutes}=value as BenchmarkMetrics
+ const nonnegative=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0
+ if(!Number.isSafeInteger(bookedCovers)||bookedCovers<0
+  ||!Number.isSafeInteger(attendedCovers)||attendedCovers<0||attendedCovers>bookedCovers
+  ||!(noShowRate===null||nonnegative(noShowRate)&&noShowRate<=100)
+  ||!(observedTurnMinutes===null||nonnegative(observedTurnMinutes)))return null
+ return {bookedCovers,attendedCovers,noShowRate,observedTurnMinutes}
+}
+
+function readCheckedAt(value:unknown):string|null{
+ if(typeof value!=='string')return null
+ const time=Date.parse(value)
+ return Number.isFinite(time)?new Date(time).toISOString():null
+}
+
+function benchmarkRequestTime(value:unknown):Date|null{
+ const timestamp=readCheckedAt(value)
+ if(!timestamp||Math.abs(Date.now()-Date.parse(timestamp))>maxClockSkewMs)return null
+ return new Date(timestamp)
+}
+
+function readPeerBenchmark(value:unknown,asOf:Date):PeerBenchmark|null{
+ const metrics=readMetrics(value)
+ if(!metrics||metrics.noShowRate===null)return null
+ const {checkedAt:timestamp,cohortSize}=value as PeerBenchmark
+ const checkedAt=readCheckedAt(timestamp)
+ if(!checkedAt||Date.parse(checkedAt)<asOf.getTime()-2*maxClockSkewMs
+  ||Date.parse(checkedAt)>Date.now()+maxClockSkewMs
+  ||!Number.isSafeInteger(cohortSize)||cohortSize<minimumCohortSize)return null
+ return {...metrics,cohortSize,checkedAt}
 }
 
 async function fetchContribution(link:BenchmarkLink,asOf:Date,fetcher:typeof fetch){
@@ -168,12 +194,15 @@ async function fetchContribution(link:BenchmarkLink,asOf:Date,fetcher:typeof fet
    body:JSON.stringify({asOf:timestamp,proof}),signal:AbortSignal.timeout(5000),
   })
   const result:unknown=response.ok?await response.json():null
-  return validContribution(result)?result:null
+  if(!result||typeof result!=='object'||!('metrics' in result)||!('checkedAt' in result))return null
+  const metrics=readMetrics(result.metrics),checkedAt=readCheckedAt(result.checkedAt)
+  if(!metrics||!checkedAt||Math.abs(Date.parse(checkedAt)-asOf.getTime())>maxClockSkewMs
+   ||(metrics.bookedCovers===0)!==(metrics.noShowRate===null))return null
+  return {metrics,checkedAt}
  }catch{return null}
 }
 
-async function benchmarkReport(db:D1Database,viewerId:string,links:BenchmarkLink[],fetcher:typeof fetch){
- const asOf=new Date()
+async function benchmarkReport(db:D1Database,viewerId:string,links:BenchmarkLink[],asOf:Date,fetcher:typeof fetch){
  const contributions=await Promise.all(links.map(async link=>({id:link.id,value:await fetchContribution(link,asOf,fetcher)})))
  // A venue disconnected while reads were in flight must not be included.
  const activeIds=new Set((await benchmarkLinks(db)).map(link=>link.id))
@@ -184,12 +213,11 @@ async function benchmarkReport(db:D1Database,viewerId:string,links:BenchmarkLink
  if(!own)return fail(403,'Opt in to group benchmarking on an active link first.')
  eligible.delete(viewerId)
  const peers=[...eligible.values()].filter(v=>v.metrics.bookedCovers>0)
- const period=benchmarkPeriod(asOf)
- if(peers.length<minimumCohortSize)return {period,own:own.metrics,minimumCohortSize,benchmark:null}
+ if(peers.length<minimumCohortSize)return {own:own.metrics,benchmark:null}
  const mean=(values:number[],step:number)=>Math.round(values.reduce((sum,n)=>sum+n,0)/(values.length*step))*step
  const turns=peers.flatMap(v=>v.metrics.observedTurnMinutes===null?[]:[v.metrics.observedTurnMinutes])
  const oldestCheck=Math.min(...peers.map(v=>Date.parse(v.checkedAt)))
- return {period,own:own.metrics,minimumCohortSize,benchmark:{
+ return {own:own.metrics,benchmark:{
   cohortSize:peers.length,checkedAt:new Date(Math.floor(oldestCheck/60000)*60000).toISOString(),
   bookedCovers:mean(peers.map(v=>v.metrics.bookedCovers),5),
   attendedCovers:mean(peers.map(v=>v.metrics.attendedCovers),5),
@@ -198,29 +226,45 @@ async function benchmarkReport(db:D1Database,viewerId:string,links:BenchmarkLink
  }}
 }
 
-export async function groupBenchmarkForMember(db:D1Database,header:string|null,fetcher:typeof fetch=fetch){
+export async function groupBenchmarkForMember(db:D1Database,header:string|null,timestamp:unknown,fetcher:typeof fetch=fetch){
  const [linkId,secret]=String(header??'').split('.')
  const links=await benchmarkLinks(db),link=links.find(link=>link.id===linkId)
  if(!link||!secret||link.secret_hash!==await hash(secret))return fail(403,'Benchmark link is not active.')
- return benchmarkReport(db,link.id,links,fetcher)
+ const asOf=benchmarkRequestTime(timestamp)
+ if(!asOf)return fail(400,'Use the current time for the group benchmark.')
+ const {benchmark}=await benchmarkReport(db,link.id,links,asOf,fetcher)
+ return {benchmark}
 }
+
+const ownerBenchmark=(asOf:Date,own:BenchmarkMetrics,benchmark:PeerBenchmark|null)=>
+ ({period:benchmarkPeriod(asOf),own,minimumCohortSize,benchmark})
 
 export async function groupBenchmark(db:D1Database,actor:Actor,fetcher:typeof fetch=fetch){
  person(actor,true)
  if(!await db.prepare(benchmarkConsent).first())return fail(403,'Opt in to group benchmarking first.')
+ const asOf=new Date()
  const home=await benchmarkHome(db)
- if(!home)return benchmarkReport(db,'home',await benchmarkLinks(db),fetcher)
+ if(!home){
+  const {own,benchmark}=await benchmarkReport(db,'home',await benchmarkLinks(db),asOf,fetcher)
+  return ownerBenchmark(asOf,own,benchmark)
+ }
  let response:Response
  try{
   response=await fetcher(home.home_origin+benchmarkPaths.member,{
    method:'POST',redirect:'manual',
    headers:{'content-type':'application/json','x-group-link':home.link_id+'.'+home.secret},
-   body:'{}',signal:AbortSignal.timeout(8000),
+   body:JSON.stringify({asOf:asOf.toISOString()}),signal:AbortSignal.timeout(8000),
   })
  }catch{return fail(502,'The group benchmark could not be reached. Try again.')}
  if(response.status===403)return fail(403,'Benchmark link is not active.')
  if(!response.ok)return fail(502,'The group benchmark could not be reached. Try again.')
- if(!await db.prepare(`SELECT 1 FROM pm_group_home WHERE link_id=? AND EXISTS(${benchmarkConsent})`).bind(home.link_id).first())
-  return fail(403,'Opt in to group benchmarking on an active link first.')
- return response.json<Awaited<ReturnType<typeof benchmarkReport>>>()
+ const result:unknown=await response.json().catch(()=>null)
+ if(!result||typeof result!=='object'||!('benchmark' in result))
+  return fail(502,'The group benchmark answered unexpectedly. Try again.')
+ const benchmark=readPeerBenchmark(result.benchmark,asOf)
+ if(!benchmark&&result.benchmark!==null)
+  return fail(502,'The group benchmark answered unexpectedly. Try again.')
+ const own=await benchmarkContribution(db,home.link_id,asOf)
+ if(!own)return fail(403,'Opt in to group benchmarking on an active link first.')
+ return ownerBenchmark(asOf,own.metrics,benchmark)
 }

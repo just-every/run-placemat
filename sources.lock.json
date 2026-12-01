@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "996f861f909005a0f7c83d1ba9a173db2a99fd10f537ca1653ef42434a4df670",
+      "sha256": "8d2a6470774ad3eeddd01912ad247525993887945b63ca54f8f447231db5ebff",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "76b2a07f8e01af18261a178c08e55e81fccc53dd3a39abeb7a75a6fdf4073e2b",
+      "sha256": "7ccac4d0328769983d789968955cd08e155930c28c45951ad6c8fee8307b103d",
       "executable": false
     },
     "deploy-demo.json": {
@@ -4366,7 +4366,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "5301fa59062756af1303188aab2cfe90636631a85046bcf65567cf522d17665d",
+      "sha256": "536203b77154509505ad2fef2cd5cb255be95f816910eb51eeb50d7a8443cddc",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -4594,7 +4594,7 @@
       "executable": false
     },
     "src/placemat/group-access.ts": {
-      "sha256": "f2a6b05bf5ed210e8e7358da57d8ce059826b6dab4e823728ca6ce8ccbefeae6",
+      "sha256": "41a8252a5418098ce418f599aa5453d08e82b1a7c90fac8845877135c98002e4",
       "executable": false
     },
     "src/placemat/group-guestbook.ts": {
@@ -4646,7 +4646,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "fb1caf3b139b6a63e39935b7f3e0cd852ea6fcfc96880d05a9078a0d30b4a974",
+      "sha256": "f6a004940cfbbb577e453494abfe1b44603435be7354c078df0d72327827d3a4",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -5374,7 +5374,7 @@
       "executable": false
     },
     "tests/api/group-benchmark-fixture.mjs": {
-      "sha256": "92f41447be6ff4f202aee15bf624c013340d8d74f25e7a04c7ddf5d4ed076b60",
+      "sha256": "3a3ca7feb74ee94433aa0426d7214215e3a2aad0cec68ee002057ea729c24539",
       "executable": false
     },
     "tests/api/group-guest-fixture.mjs": {
@@ -5386,7 +5386,7 @@
       "executable": false
     },
     "tests/api/group.test.mjs": {
-      "sha256": "54aecd703f4e594b5dcf112d1866fa5454a1979dcbd4763136768a92366a6a53",
+      "sha256": "dd8d7932849f4f6deeb23d01b4dea9bee28fc2485e2539654f21062885eb2824",
       "executable": false
     },
     "tests/api/guest-review-fixture.mjs": {

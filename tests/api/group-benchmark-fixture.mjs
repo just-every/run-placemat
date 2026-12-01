@@ -5,14 +5,16 @@ const prep='2031-10-30T12:00:00Z'
 export const benchmarkTime=Date.parse('2031-11-02T14:05:32Z')
 export const benchmarkPath='/api/group/benchmark'
 
-export async function benchmarkGroup(size=5){
+export async function benchmarkGroup(size=5,memberReply){
  let now=Date.parse(prep)
  const venues=[],closed=[],origins=Array.from({length:size},(_,i)=>`benchmark-${i}.example.test`)
  const peers=Object.fromEntries(origins.map((host,i)=>[host,()=>({mf:{
   async dispatchFetch(request){
    const headers=new Headers(request.headers)
    headers.set('x-placemat-test-clock',String(now))
-   return venues[i].mf.dispatchFetch(request.url,{method:request.method,headers,body:request.body?await request.text():undefined})
+   const response=await venues[i].mf.dispatchFetch(request.url,{method:request.method,headers,body:request.body?await request.text():undefined})
+   if(memberReply&&i===0&&new URL(request.url).pathname===benchmarkPath+'/member'&&response.ok)return memberReply(response)
+   return response
   },
  }})]))
  const close=()=>Promise.all(venues.map(h=>h.close()))
@@ -52,6 +54,6 @@ export async function benchmarkGroup(size=5){
    await member.api('/api/group/join',{homeOrigin:home.origin,code:invitation.code,ceiling:[]})
    links.push((await home.api('/api/group')).links.find(link=>link.origin===member.origin))
   }
-  return {home,members,venues,links,closed,close}
+  return {home,members,venues,links,closed,close,setClock:value=>{now=value}}
  }catch(error){await close();throw error}
 }

@@ -75,7 +75,12 @@ test('Consented group guestbook reads only independently verified visits and pre
 
 test('REPORT-006: owners compare de-identified monthly benchmarks with live opt-out and minimum cohorts',async()=>{
  const {benchmarkGroup,benchmarkPath,benchmarkTime}=await import('./group-benchmark-fixture.mjs')
- const {home,members,venues,links,closed,close}=await benchmarkGroup()
+ let rewriteMemberReply
+ const {home,members,venues,links,closed,close,setClock}=await benchmarkGroup(5,async response=>{
+  const payload=await response.json()
+  assert.deepEqual(Object.keys(payload),['benchmark'],'The home returns only the cohort comparison to a member')
+  return rewriteMemberReply?rewriteMemberReply(payload):Response.json(payload)
+ })
  try{
   const localPath='/api/reports/reservations?dateFrom=2031-10-01&dateTo=2031-10-31&period=past'
   const baseline=await Promise.all(venues.map(h=>h.api(localPath)))
@@ -92,6 +97,11 @@ test('REPORT-006: owners compare de-identified monthly benchmarks with live opt-
   await members[0].api(benchmarkPath+'/contribution',{asOf:new Date(benchmarkTime).toISOString(),proof:'0'.repeat(64)},{as:'',status:403})
 
   for(const h of venues)await h.api(benchmarkPath,{optedIn:true})
+  setClock(Date.parse('2031-11-01T02:00:00Z'))
+  const atRollover=await members[0].api(benchmarkPath)
+  assert.deepEqual(atRollover.period,{dateFrom:'2031-09-01',dateTo:'2031-09-30'})
+  assert.equal(atRollover.benchmark,null,'The October cohort is still open when November begins in UTC')
+  setClock(benchmarkTime)
   const result=await home.api(benchmarkPath)
   assert.deepEqual(result,{
    period:{dateFrom:'2031-10-01',dateTo:'2031-10-31'},
@@ -104,6 +114,31 @@ test('REPORT-006: owners compare de-identified monthly benchmarks with live opt-
   assert.equal(asMember.own.observedTurnMinutes,52)
   assert.equal(asMember.benchmark.cohortSize,4)
   assert.equal(asMember.benchmark.noShowRate,36,'The member sees other venues, including the participating home')
+  rewriteMemberReply=({benchmark})=>Response.json({
+   own:{bookedCovers:999},minimumCohortSize:1,privateDetails:'foreign record',
+   benchmark:{...benchmark,venueName:'foreign venue'},
+  })
+  assert.deepEqual(await members[0].api(benchmarkPath),asMember,'Member reports use local metrics and allow only cohort fields from the home')
+  for(const wrongSize of [2,'3']){
+   rewriteMemberReply=({benchmark})=>Response.json({benchmark:{...benchmark,cohortSize:wrongSize}})
+   await members[0].api(benchmarkPath,undefined,{status:502})
+  }
+  rewriteMemberReply=({benchmark})=>Response.json({benchmark:{...benchmark,checkedAt:'2000-01-01T00:00:00Z'}})
+  await members[0].api(benchmarkPath,undefined,{status:502})
+  rewriteMemberReply=()=>new Response('unavailable',{status:200})
+  await members[0].api(benchmarkPath,undefined,{status:502})
+  rewriteMemberReply=undefined
+  const archive=await home.api('/api/backup')
+  assert.ok(archive[0].excludedTables.includes('pm_group_benchmark'))
+  const restored=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>benchmarkTime})
+  try{
+   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+   const restoredGroup=await restored.api('/api/group')
+   assert.equal(restoredGroup.standing,'none')
+   assert.equal(restoredGroup.benchmarkOptedIn,false)
+   await restored.api(benchmarkPath,undefined,{status:403})
+   assert.deepEqual((await restored.api(localPath)).summary,baseline[0].summary)
+  }finally{await restored.close()}
   for(const privateText of [...links.flatMap(link=>[link.id,link.name,link.origin]),...closed.flatMap(r=>r.bookings.map(b=>b.id)),'guest0@example.test','Alex Rowan','Private table'])
    assert.ok(!JSON.stringify({result,asMember}).includes(privateText))
 
