@@ -5,7 +5,8 @@ import {requestFields,readRequests,requestSummary} from './placemat-requests.js'
 /* Guest availability and booking. Events stay inside the existing booking shell. */
 export function createPublicSearch({api, esc, field, select, notice, analytics}) {
   const root = document.querySelector('#public-content');
-  const checkout=createCheckout({api,root,esc,notice,formatTime:value=>fullTime(value),onConfirmed:confirmed,onReleased:()=>run(()=>search(query),'Refreshing availability…')});
+  const recoveryOnly = document.body.hasAttribute('data-checkout-recovery-only');
+  const checkout=createCheckout({api,root,esc,notice,formatTime:value=>fullTime(value),onConfirmed:confirmed,onReleased:()=>run(()=>search(query),'Refreshing availability…'),recoveryOnly});
   const pageSize = 40;
   let venue, response, query, selected, page = 0, working = false;
   let areas = [], accessTags = [], experiences = [], menus = new Map();
@@ -148,6 +149,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     let result;
     try { if(review){await checkout.review(payload);return}result=await checkout.finish(payload); }
     catch (error) {
+      if (error.status===410 && document.body.dataset.socialLinkId) { location.reload(); return; }
       if ([400, 409].includes(error.status)) {
         const recovered=await checkout.release();if(recovered){confirmed(recovered);return}
         selected = undefined;
@@ -162,8 +164,9 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     confirmed(result);
   }
   function confirmed(result){
+    venue??={timezone:result.timezone};
     const partySize=result.partySize;query={...(query||{}),partySize,area:result.area||'',requiredAccessTags:result.requiredAccessTags||[],experienceId:result.experienceId||'',ticketClassId:result.ticketClassId||''};
-    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p></article>`;
+    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} reservation for ${partySize} guests is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p></article>`;
     notice('Your booking is confirmed.', 'success');
   }
   async function run(work, message) {
@@ -251,5 +254,6 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     if(value==='another'){checkout.clear();experienceCart=undefined;}
     run(async () => { await load(); notice('Choose your next visit.'); }, 'Loading availability…');
   });
-  return {load: () => run(async () => { if(!await load())notice('Choose an available arrival time.'); }, 'Loading availability…')};
+  return {load: () => recoveryOnly ? checkout.recover().catch(error=>notice(error.message,'error'))
+    : run(async () => { if(!await load())notice('Choose an available arrival time.'); }, 'Loading availability…')};
 }

@@ -480,7 +480,7 @@ if (!isPublic) {
   const spy = new IntersectionObserver(entries => { for (const entry of entries) if (entry.isIntersecting) markNav(entry.target.id === 'bookings' ? 'floor' : entry.target.id); }, {rootMargin:'-20% 0px -70% 0px'});
   document.querySelectorAll('.app-main > section').forEach(section => spy.observe(section));
 }
-if (isPublic) {publicSearch.load();mountPublicReviews();}
+if (isPublic) {publicSearch.load();if(!document.body.hasAttribute('data-checkout-recovery-only'))mountPublicReviews();}
 if (document.body.dataset.embedOrigin) reportHeight(document.body.dataset.embedOrigin);
 else if(!isPublic) busy(async () => { await loadStaff(); floorSync.start(); notice(''); },'Loading…');
 

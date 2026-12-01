@@ -1,6 +1,6 @@
 import {cartSummary} from './placemat-experience-options.js'
 /* Recovery keeps only this tab's random checkout capability, never contact or request text. */
-export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onReleased}){
+export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onReleased,recoveryOnly}){
  const {socialLinkId}=document.body.dataset
  const key=socialLinkId?`placemat-checkout:${socialLinkId}`:'placemat-checkout'
  const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -34,8 +34,9 @@ export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onRel
  async function recover(){
   capability=read();if(!capability)return false
   let view
-  try{view=await api('/api/public/booking-holds/status',capability)}catch(error){if([400,404].includes(error.status)){clear();notice('Previous checkout recovery is no longer available. Choose a new visit.');return false}throw error}
+  try{view=await api('/api/public/booking-holds/status',capability)}catch(error){if([400,404].includes(error.status)){clear();if(!recoveryOnly)notice('Previous checkout recovery is no longer available. Choose a new visit.');return false}throw error}
   if(view.status==='completed'){onConfirmed(view.result);return true}
+  if(recoveryOnly){clear();return false}
   if(view.status==='active'){held(view);notice('Your table hold was recovered. Review its expiry before continuing.');return true}
   clear();notice('Your previous hold expired or was released. Choose an available time.');return false
  }
@@ -45,7 +46,7 @@ export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onRel
   try{
    if(button.dataset.checkout==='release'){await api('/api/public/booking-holds/abandon',capability);clear();await onReleased();notice('Hold released. Choose an available time.')}
    else onConfirmed(await finish())
-  }catch(error){notice(error.message,'error')}
+  }catch(error){if(socialLinkId&&error.status===410)location.reload();else notice(error.message,'error')}
   finally{controls.forEach(b=>{if(b.isConnected)b.disabled=false})}
  })
  return {finish,async review(booking){const view=await reserve(booking);if(view.status==='active'){held(view);notice('Table held. Review your visit and expiry, then finish your reservation.')}},recover,clear,async release(){if(!capability)return;let view;try{view=await api('/api/public/booking-holds/abandon',capability)}catch(error){if(error.status!==404)throw error;clear();return}if(view.status==='completed')return view.result;clear()}}

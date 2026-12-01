@@ -71,7 +71,7 @@ import { slots } from './availability'
 import { execute,onlineBook } from './commands'
 import { productPage } from './views'
 import {embedOrigins,isWidgetRequest} from './embed'
-import {activeSocialBookingLink} from './social-booking-links'
+import {socialBookingLink} from './social-booking-links'
 import {activeProviders,savedKeys} from './analytics'
 import {publicVisit,bookingVisit,sendAnalytics} from './analytics-events'
 import { actorNames } from './people'
@@ -182,7 +182,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
    const {state}=await load(env.DB)
    const linkId=isWidgetRequest(url)?null:url.searchParams.get('social')
-   const socialLink=linkId===null?undefined:activeSocialBookingLink(state,linkId)??null
+   const socialLink=linkId===null?undefined:socialBookingLink(state,linkId)??null
    return productPage(request,env,undefined,embedOrigins(state),socialLink)
   }
   if(path==='/api/public/search'){

@@ -7,7 +7,7 @@ import {reviewRelocation,cancelAffected} from './service-relocation'
 import {executeLate} from './late-arrivals'
 import {executeNeeds} from './needs'
 import {outageSheet,outageOwner,approveOutage} from './outage'
-import {holdForCompletion,completionResult,completionStatements} from './booking-holds'
+import {holdForCompletion,completionResult,completionStatements,abandonSocialLinkHolds} from './booking-holds'
 import {phoneBooking} from './phone-bookings'
 import {executeDelegation} from './delegation'
 import {deviceFence} from './shared-device'
@@ -77,6 +77,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'social-link.create':case 'social-link.revoke':{
   result=changeSocialBookingLink(s,actor,command,p,now)
   before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner') THEN 1 ELSE 0 END").bind(actor.id))
+  if(command==='social-link.revoke')before.push(abandonSocialLinkHolds(db,result.id))
   break
  }
  case 'analytics.settings':{const change=setAnalytics(db,s,actor,p,await savedKeys(db),version,now);before.push(...change.statements);result=change.result;break}
