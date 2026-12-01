@@ -27,3 +27,11 @@ When the preview is right, tick **I reviewed this plan and want to import these 
 Expand **Import journal & undo** and press **Load import journal**. Each import is listed with its state. **View journal** shows its details; **Review undo** opens the undo for that import. Type `UNDO` and press **Undo import** to remove the records that import added.
 
 If someone has edited an imported guest since, for example by adding notes, the undo stops rather than lose that edit.
+
+## Move in from Resy
+
+In the **Resy OS Dashboard**, open **Guests → Guestbook** with the **Manage guestbook** permission. On the guestbook report, choose **Download data** and select **CSV**. Use **All results** under **Advanced data options** to export every row that matches your filters. Export one restaurant at a time. [Resy’s Guestbook download instructions](https://helpdesk.resy.com/en_us/guestbook-download-faq-rkHePTch)
+
+In Placemat, sign in as the owner and upload the CSV in **Move in**. Use **Preview import**, review the guests and any row warnings, then confirm and apply. If the import pauses, apply the same reviewed file again to resume. An exact re-upload reuses the import, and **Import journal & undo** lets you review or undo it.
+
+Placemat brings in names, contact details, VIP status, visit totals and last-visit dates. It includes guest notes and tags when the file supplies them. Visit summaries appear in guest notes. Individual reservations, waitlist entries and marketing permissions require separate handling. Each UTF-8 CSV upload can contain up to 100 rows or 64 KiB. For larger exports, use smaller, non-overlapping filters where possible or split the CSV with a spreadsheet and keep the header in each file. The invented fixture at `fixtures/resy-guestbook.csv` follows the report fields and CSV example shown in Resy’s documentation. [Resy’s Guestbook-to-Mailchimp example](https://helpdesk.resy.com/en_us/how-to-send-an-email-blast-BJGSDmUd)

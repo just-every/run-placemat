@@ -326,7 +326,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "161b9840577356d8a1b6762b254c48741f60a43011705c3de3794d979744804d",
+      "sha256": "44a763016eedece31b96592d37380563daf13c68df5cda8d4e858d98379f699f",
       "executable": false
     },
     "docs/payment-operations.md": {
@@ -998,7 +998,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b7de5c9d0e8e66b3bff97f83605ea6ee750f867ddf499da9986d4fb07b0371a5",
+      "sha256": "887fc153ecc2f9cd7190bd3aa5bdda39dc569f46b89c94bfd5faca072f27b32e",
       "executable": false
     },
     "public/plan.css": {
@@ -4690,7 +4690,7 @@
       "executable": false
     },
     "src/placemat/import/resy.ts": {
-      "sha256": "6251f16d427b7b45fc5874dec97bce9ee2e6c679fcea39e2a14aded0895da1dd",
+      "sha256": "111f39ec965e6c70a8d15705f7083826e7365c27db7983fb39ef64e744ebbec8",
       "executable": false
     },
     "src/placemat/inquiries.ts": {
@@ -5495,6 +5495,10 @@
     },
     "tests/api/reservation-api.test.mjs": {
       "sha256": "e1d51299ba160d4f713324458f2ea5e017de10d2800ebe9749ee6b8f57791886",
+      "executable": false
+    },
+    "tests/api/resy-import.test.mjs": {
+      "sha256": "0ebe35932f9fafbf18b4dcf186ccef2affdded27db9b1e72e6cf4865850660a6",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

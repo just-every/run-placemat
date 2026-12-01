@@ -39,6 +39,7 @@ export function isResyGuestbook(header: string[]) {
     || labels.has('all time visits')
     || labels.has('resy guest id')
     || labels.has('opted in to restaurant marketing')
+    || (labels.has('visit count') && (labels.has('is marketable') || (labels.has('guest') && labels.has('vip'))))
 }
 
 export function resyColumns(header: string[]): Columns {
