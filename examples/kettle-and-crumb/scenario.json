@@ -1,0 +1,15 @@
+{
+  "venue": { "name": "Kettle & Crumb", "timezone": "Pacific/Auckland" },
+  "category": "Wholesale café",
+  "schedule": {
+    "name": "Wholesale bakery tasting",
+    "shift": "breakfast",
+    "weekdays": [2, 3, 4, 5],
+    "startTime": "09:00",
+    "endTime": "11:00",
+    "turnMinutes": 30,
+    "coverLimit": 8,
+    "onlineLeadMinutes": 2880,
+    "exceptions": []
+  }
+}

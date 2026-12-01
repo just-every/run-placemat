@@ -29,6 +29,8 @@ If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME
 
 For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
 
+To change the seed for your own business, follow [Adapt Placemat](ADAPTING.md). The guide covers branding, guest categories, recurring rules and preserving your adaptation through a restore or upgrade.
+
 ## Run Friday dinner
 
 1. In **Settings**, save the venue name and an IANA timezone, for example `America/New_York`. The app displays and accepts venue time even when your computer uses another timezone. Set it before creating a service.

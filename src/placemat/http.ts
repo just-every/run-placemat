@@ -399,7 +399,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/guests'&&request.method==='GET'){
    const people=await guests(env.DB),review=url.searchParams.get('review')
    if(review!==null)return json({review:duplicateReview(people,(await load(env.DB)).state,review)})
-   return json({guests:searchGuests(people,url.searchParams.get('search')??'')})
+   return json({guests:searchGuests(people,url.searchParams.get('search')??'',url.searchParams.get('tag')??'')})
   }
   if(path==='/api/queue-qr'&&request.method==='GET'){
    const {state}=await load(env.DB),service=state.services.find(s=>s.id===url.searchParams.get('serviceId'))??fail(404,'Service not found.')
