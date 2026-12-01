@@ -77,6 +77,7 @@
       "commands": [
         "node tests/inquiries-ui.mjs",
         "node tests/business-export-ui.mjs",
+        "node tests/move-in-ui.mjs",
         "node tests/embed-ui.mjs",
         "node tests/preshift-ui.mjs",
         "node tests/timeline-search-ui.mjs",

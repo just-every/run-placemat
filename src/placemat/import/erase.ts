@@ -2,7 +2,8 @@ import {guestStateErasure} from '../guest-state-erasure'
 import { canonicalJson,eraseD1ImportTarget,upgradeD1ImportErasureIndex, type D1Database,type D1Sql } from './kit'
 import { contextWithAuthority,requireOwner } from './context'
 import { guestIdentityHashes, importedGuestId } from './identity'
-import { TABLEIN } from './formats'
+import { OPENTABLE, TABLEIN } from './formats'
+import { openTableColumns, openTableContacts, openTableIdentity } from './opentable'
 import { RESY, resyColumns, resyIdentity } from './resy'
 import { parseCsv } from './csv'
 import { Problem,type Actor,type Guest } from '../model'
@@ -64,6 +65,14 @@ function parseOriginal(bytes:Uint8Array,artifact:string,selected:Set<string>,has
  if(artifact===RESY.artifact&&header){
   const columns=resyColumns(header.cells)
   return rows.some(({cells})=>{const {id,email,phone}=resyIdentity(cells,columns);return matches(id,email,phone)})
+ }
+ if(artifact===OPENTABLE.artifact&&header){
+  const columns=openTableColumns(header.cells)
+  return rows.some(({cells})=>{
+   const {id}=openTableIdentity(cells,columns)
+   const {emails,phones}=openTableContacts(cells,columns)
+   return selected.has(id)||emails.some(email=>matches(id,email,''))||phones.some(phone=>matches(id,'',phone))
+  })
  }
  return false
 }

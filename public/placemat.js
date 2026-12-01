@@ -243,7 +243,7 @@ function renderMoveIn() {
   const owner = isOwner();
   if (root.dataset.owner === String(owner)) return;
   root.dataset.owner = String(owner);
-  root.innerHTML = owner ? `<p class="help">Upload the Resy CSV from Guests → Guestbook, or a Tablein-shaped guest CSV. Each file can contain up to 100 data rows and 64 KiB. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details id="import-journal-section"><summary>Import journal & undo</summary><p class="help">Undo removes imported guest profiles that have no later edits or linked records.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
+  root.innerHTML = owner ? `<p class="help">Upload a Resy CSV from Guests → Guestbook, an OpenTable CSV from Reporting → Guest Export, or a Tablein-shaped guest CSV. Each file can contain up to 100 data rows and 64 KiB. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details id="import-journal-section"><summary>Import journal & undo</summary><p class="help">Undo removes imported guest profiles that have no later edits or linked records.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
   clearImportPlan();
 }
 function clearImportPlan() {
@@ -253,9 +253,16 @@ function clearImportPlan() {
 }
 function renderImportPlan() {
   const plan = importPlan;
+  const source = plan.sourceSummary;
   const rowLabel = plan.sourceRows === 1 ? 'data row' : 'data rows';
   const guestLabel = plan.counts.effects === 1 ? 'guest profile' : 'guest profiles';
-  $('#import-plan').innerHTML = `<article class="card"><h3>Import preview</h3><p>CSV: ${plan.sourceRows} ${rowLabel}. Import plan: ${plan.counts.effects} ${guestLabel}.</p>${plan.diagnostics.map(d => `<p>${badge(d.severity)} ${d.location?.row ? `Row ${d.location.row}: ` : ''}${esc(d.message)}</p>`).join('')}<details><summary>Guest preview</summary><pre class="code-block">${esc(JSON.stringify(plan.preview,null,2))}</pre></details><p class="help">Plan fingerprint: ${esc(plan.fingerprint)}</p>${plan.canApply ? `<label><input type="checkbox" id="import-confirm"> I reviewed this plan and want to import these records.</label><div class="actions">${button('Apply reviewed import','import-apply','',false)}</div>` : '<p>Resolve the reported errors and preview the file again before applying.</p>'}</article>`;
+  const counts = source
+    ? `<p>CSV: ${source.rows} data rows, ${source.rowsWithNotes} with guestbook notes and ${source.rowsWithTags} with tags.</p>
+       <p>Import plan: ${source.guests} guest profiles, ${source.guestsWithNotes} with notes or visit summaries and ${source.guestsWithTags} with tags.</p>
+       ${source.sourceOnly.length ? `<details open><summary>Fields kept in the source CSV only</summary><ul>${source.sourceOnly.map(({column, heading, rows}) =>
+         `<li>Column ${column}${heading ? ` (${esc(heading)})` : ''} · ${rows} ${rows === 1 ? 'row' : 'rows'}</li>`).join('')}</ul></details>` : ''}`
+    : `<p>CSV: ${plan.sourceRows} ${rowLabel}. Import plan: ${plan.counts.effects} ${guestLabel}.</p>`;
+  $('#import-plan').innerHTML = `<article class="card"><h3>Import preview</h3>${counts}${plan.diagnostics.map(d => `<p>${badge(d.severity)} ${d.location?.row ? `Row ${d.location.row}: ` : ''}${esc(d.message)}</p>`).join('')}<details><summary>Guest preview</summary><pre class="code-block">${esc(JSON.stringify(plan.preview,null,2))}</pre></details><p class="help">Plan fingerprint: ${esc(plan.fingerprint)}</p>${plan.canApply ? `<label><input type="checkbox" id="import-confirm"> I reviewed this plan and want to import these records.</label><div class="actions">${button('Apply reviewed import','import-apply','',false)}</div>` : '<p>Resolve the reported errors and preview the file again before applying.</p>'}</article>`;
 }
 const reversingImport = state => ['undoing', 'rolling_back'].includes(state);
 async function loadJournal() {
@@ -264,7 +271,7 @@ async function loadJournal() {
     const undo = ['undone', 'rolled_back'].includes(job.state) ? '' : button(
       reversingImport(job.state) ? 'Resume undo' : 'Review undo', 'import-review-undo', job.id,
     );
-    return `<article class="card"><h4>${job.namespace === 'resy-guestbook' ? 'Resy Guestbook' : 'Tablein guest import'}</h4><p>State: ${esc(job.state)} · ${esc(job.checkpoint)} / ${esc(job.total)}</p><p class="help">Fingerprint: ${esc(job.fingerprint)}</p><div class="actions">${button('View journal','import-job',job.id)}${undo}</div><div data-job-detail="${esc(job.id)}"></div></article>`;
+    return `<article class="card"><h4>${job.namespace === 'resy-guestbook' ? 'Resy Guestbook' : job.namespace === 'opentable-guest-export' ? 'OpenTable Guest Export' : 'Tablein guest import'}</h4><p>State: ${esc(job.state)} · ${esc(job.checkpoint)} / ${esc(job.total)}</p><p class="help">Fingerprint: ${esc(job.fingerprint)}</p><div class="actions">${button('View journal','import-job',job.id)}${undo}</div><div data-job-detail="${esc(job.id)}"></div></article>`;
   }).join('') || empty('No imports have been applied.');
 }
 function payloadFrom(formEl) {

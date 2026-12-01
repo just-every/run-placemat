@@ -1,7 +1,8 @@
 import { Buffer } from 'node:buffer'
 import { parseCsv, TABLEIN_HEADER, type CsvRow } from './csv'
 import { Problem, type Guest, type GuestFieldProvenance } from '../model'
-import { TABLEIN } from './formats'
+import { OPENTABLE, TABLEIN } from './formats'
+import { readOpenTableGuests } from './opentable'
 import { isResyGuestbook, readResyGuests, RESY } from './resy'
 import { canonicalJson, sha256, planD1Import, type D1ImportContext, type Diagnostic, type SourceBundle, type Json } from './kit'
 import { normalizedPhoneSql } from './adapter'
@@ -42,15 +43,16 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
  const [first, ...rows] = parseCsv(csv)
  if(!first)throw new Problem(400,'CSV must contain a header.')
  const header=first.cells
- const format = isResyGuestbook(header) ? RESY : TABLEIN
+ const format = isResyGuestbook(header) ? RESY : header.includes('guest_id') ? TABLEIN : OPENTABLE
  const {artifact, namespace, mappingVersion} = format
  const context = {...base, namespace, mappingVersion}
  const diagnostics: Diagnostic[] = []
  const diagnostic: Report = (severity,code,message,row) => diagnostics.push({severity,code,message,...row?{location:{artifact,row}}:{}})
  const artifactHash = sha256(csv)
- const groups = format === TABLEIN
-  ? readTableinGuests(header, rows, artifactHash, diagnostic)
-  : readResyGuests(header, rows, artifactHash, diagnostic)
+ const openTable = format === OPENTABLE ? readOpenTableGuests(header, rows, artifactHash, diagnostic) : undefined
+ const groups = openTable?.guests ?? (format === RESY
+  ? readResyGuests(header, rows, artifactHash, diagnostic)
+  : readTableinGuests(header, rows, artifactHash, diagnostic))
  if(!rows.length)diagnostic('error','EMPTY_CSV','CSV contains no guest rows.')
 
  const contacts=new Map<string,string>()
@@ -75,5 +77,5 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
   bundle.records.push({namespace,kind:'guest',sourceId:recordId,payload:guest as unknown as Json,payloadHash:sha256(canonicalJson(guest)),artifactHash,location:{artifact,row}})
  }
  const plan=await planD1Import(bundle,{version:mappingVersion,map:record=>({effects:[{targetKind:'guest',targetId:(record.payload as any).id,value:record.payload}]})},context)
- return {context,plan,sourceRows:rows.length,preview:[...groups.values()].map(g=>g.guest),canApply:!plan.diagnostics.some(d=>d.severity==='error')}
+ return {context,plan,sourceRows:rows.length,preview:[...groups.values()].map(g=>g.guest),sourceSummary:openTable?.sourceSummary,canApply:!plan.diagnostics.some(d=>d.severity==='error')}
 }
