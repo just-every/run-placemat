@@ -11,7 +11,7 @@ async function renderRepeatVisits(root,{api,esc,select,empty}) {
   const formatter=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',year:'numeric'});
   const label=month=>formatter.format(monthDate(month));
   const selected=report.cohorts.find(cohort=>cohort.returns.length)??report.cohorts[0];
-  root.innerHTML=`<h3 id="repeat-visits-heading">Repeat-visit cohorts</h3><p class="help">Across all reservation history, guests are grouped by their first seated or completed reservation’s start month in ${esc(report.timezone)}. Each guest counts once per later month they attended.</p>${select('First visit month','cohortMonth',report.cohorts.map(({firstMonth})=>[firstMonth,label(firstMonth)]),selected.firstMonth)}<div id="repeat-visits-result" aria-live="polite"></div>`;
+  root.innerHTML=`<h3 id="repeat-visits-heading">Repeat-visit cohorts</h3><p class="help">Guests are grouped by the start month of their first seated or completed Placemat reservation in ${esc(report.timezone)}. Each guest counts once per later month they attended.</p>${select('First visit month','cohortMonth',report.cohorts.map(({firstMonth})=>[firstMonth,label(firstMonth)]),selected.firstMonth)}<div id="repeat-visits-result" aria-live="polite"></div>`;
   const picker=root.querySelector('select'),result=root.querySelector('#repeat-visits-result');
   function showCohort(){
    const cohort=report.cohorts.find(item=>item.firstMonth===picker.value);

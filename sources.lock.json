@@ -926,7 +926,7 @@
       "executable": false
     },
     "public/placemat-reports.js": {
-      "sha256": "ab7ee4fc23d01c009890b868b0a1d8688fd465bb825753d9063cf80ad975c718",
+      "sha256": "457e522899353f3ba4e82e149fd679429d06e6e786fab6374d1be66a16193a99",
       "executable": false
     },
     "public/placemat-requests.js": {
@@ -4470,7 +4470,7 @@
       "executable": false
     },
     "src/placemat/delegation.ts": {
-      "sha256": "a153590292979865ef6e340cbbc1ab0e4b120087a260ec96be59edbde3f418fc",
+      "sha256": "644883b88736765abc02a94b24a5cb3b4d31dd3815714a366a0e08a5a7495922",
       "executable": false
     },
     "src/placemat/demo/approvals.ts": {
@@ -4642,7 +4642,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "fd09e9955caa908f9ff636ee4dd873740988aa24189b402b83165c4a54e14286",
+      "sha256": "bdf343b5736d22071db3232f4e8c73bccb4a01444b30c28753da1a90f87a58fd",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -4914,7 +4914,7 @@
       "executable": false
     },
     "src/placemat/reports.ts": {
-      "sha256": "1617167e6cbe01b9a061233b7e617e9985fc98e457b8576cdb53f7fa455da797",
+      "sha256": "b6206f95e181e6ae42916e9a7f611824d3a57bfb783b15d6a4015313c0195e9e",
       "executable": false
     },
     "src/placemat/reservation-search.ts": {
@@ -5022,7 +5022,7 @@
       "executable": false
     },
     "src/placemat/store.ts": {
-      "sha256": "273950fac1f831f9482d21058c8d43d8ac510dac6c51ba07105dfa8712232565",
+      "sha256": "6e95e40a1fa96a387001d75e0d672f5fb0024e60fec959b8d0bc5ef4590fb18e",
       "executable": false
     },
     "src/placemat/stripe-merchant-archive.mjs": {
@@ -5478,7 +5478,7 @@
       "executable": false
     },
     "tests/api/reports.test.mjs": {
-      "sha256": "363da0f0f5095e5b241143022f5ec07da56fc8263a436b44e64a822a91dd83e5",
+      "sha256": "6060b05e020794536617aa72663b49d7d7a97af08a8e69872f826ec7565fd626",
       "executable": false
     },
     "tests/api/reservation-api.test.mjs": {
@@ -5662,7 +5662,7 @@
       "executable": false
     },
     "tests/performance-ui.mjs": {
-      "sha256": "e4d5cea33b6de35cf163ee92264d4053d8a5f398cd31a2dee1ad33ca6f1bd95b",
+      "sha256": "b0b8017e6eba559f7c09f173a77ac7a1ca1a04bdf5d2399abdd7b9ce6add875f",
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {

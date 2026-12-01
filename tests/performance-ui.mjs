@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {extname,resolve} from 'node:path'
-import {chromium} from '@playwright/test'
-import {installation} from './api/harness.mjs'
+import {chromium,expect} from '@playwright/test'
+import {installation,publicGuest} from './api/harness.mjs'
 import {performanceService} from './api/performance-fixture.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
 if(shots)await mkdir(shots,{recursive:true})
@@ -13,6 +13,17 @@ try{
   const h=await installation(),context=await browser.newContext({viewport:{width,height:1000}})
   try{
    const fixture=await performanceService(h),errors=[]
+   const now=new Date()
+   const earlierMonth=offset=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-offset,15,18))
+   const firstVisit=earlierMonth(3),noReturns=earlierMonth(4),returnVisit=earlierMonth(1)
+   for(const [date,guest] of [[firstVisit,0],[noReturns,5],[returnVisit,0]]){
+    const shift=await h.command('service.save',{name:'Cohort fixture service',startAt:date.toISOString(),endAt:new Date(+date+3600000).toISOString(),turnMinutes:30,coverLimit:20})
+    const review=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:shift.id},reason:'Review the cohort fixture service'})
+    await h.command('proposal.approve',{proposalId:review.id})
+    const booking=await h.command('booking.walkin',publicGuest(shift,guest,{tableIds:[fixture.tables[0].id]}))
+    await h.command('booking.stage',{bookingId:booking.id,stage:'completed'})
+    await h.command('booking.stage',{bookingId:booking.id,stage:'ready'})
+   }
    await context.addCookies(h.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:h.origin,secure:true,sameSite:'Lax'}}))
    await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());if(url.origin!==h.origin){await route.abort();return}
@@ -25,8 +36,18 @@ try{
    await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
    await page.getByRole('link',{name:'Reservation reports',exact:true}).click()
    const cohorts=page.getByRole('region',{name:'Repeat-visit cohorts'})
-   await cohorts.getByLabel('First visit month').waitFor()
-   await cohorts.getByText(/3 guests in the .* cohort/).waitFor()
+   const monthPicker=cohorts.getByLabel('First visit month')
+   const monthKey=date=>date.toISOString().slice(0,7)
+   const monthLabel=date=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',year:'numeric'}).format(date)
+   const returns=cohorts.getByRole('table',{name:'Monthly returning guests'})
+   const monthlyCount=date=>returns.getByRole('row',{name:new RegExp('^'+monthLabel(date))}).getByRole('cell')
+   await expect(monthPicker).toHaveValue(monthKey(firstVisit))
+   await expect(cohorts.getByText(`1 guest in the ${monthLabel(firstVisit)} cohort.`)).toBeVisible()
+   await expect(monthlyCount(earlierMonth(2))).toHaveText('0')
+   await expect(monthlyCount(returnVisit)).toHaveText('1')
+   await monthPicker.selectOption(monthKey(noReturns))
+   await expect(cohorts.getByText(`1 guest in the ${monthLabel(noReturns)} cohort.`)).toBeVisible()
+   await expect(monthlyCount(returnVisit)).toHaveText('0')
    await page.locator('#performance-result [data-performance-publish]').waitFor()
    const shot=async(name,locator=page.locator('#performance-content'))=>{
     if(shots)await locator.screenshot({path:resolve(shots,`REPORT-002-${name}-${width}.png`)})
@@ -64,7 +85,7 @@ try{
    await page.locator(`#performance-parties [data-performance-trace="${fixture.overruns[0].id}"]`).click()
    assert.ok((await history.innerText()).includes(completed.id));assert.match(await history.innerText(),/Corrects/);await shot('correction-history',history)
    assert.deepEqual(errors,[])
-   console.log(`REPORT-002 distributions, service drilldowns, publication and traceable correction passed at ${width}`)
+   console.log(`REPORT-002 performance and REPORT-003 monthly cohorts passed at ${width}`)
   }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
  }
 }finally{await browser.close()}

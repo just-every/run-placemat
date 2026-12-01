@@ -39,11 +39,12 @@ export async function executeDelegation(db:D1Database,s:State,actor:Actor,comman
 }
 
 /** All report doors and immutable snapshot reads enforce the same service scope. */
-export async function authorizeReports(db:D1Database,actor:Actor,request:Request,url:URL){
+export async function authorizeReports(db:D1Database,actor:Actor,request:Request,url:URL,state?:State){
  if(actor.role==='owner'&&!actor.agent)return
  if(actor.agent||!['admin','lead'].includes(actor.role))fail(403,'A manager or explicitly authorized lead must open reports.')
  if(actor.role==='lead'&&(request.method!=='GET'||!['/api/reports/reservations','/api/reports/performance'].includes(url.pathname)))fail(403,'Shift leads have read-only reservation and performance JSON; no exports or report publication.')
- const {state}=await import('./store').then(m=>m.load(db)),scope=state.reportScopes?.[actor.id]
+ const reportState=state??(await import('./store').then(m=>m.load(db))).state
+ const scope=reportState.reportScopes?.[actor.id]
  if(scope===undefined&&actor.role==='admin')return
  if(url.pathname==='/api/reports/repeat-visits')fail(403,'Repeat-visit cohorts require venue-wide report access.')
  let serviceId=request.method==='POST'?(await jsonBody(request.clone())).serviceId:url.searchParams.get('serviceId')

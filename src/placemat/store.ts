@@ -16,6 +16,18 @@ export async function load(db:D1Database):Promise<{state:State;version:number}> 
  return {state,version:row!.version}
 }
 export async function guests(db:D1Database):Promise<Guest[]> {return (await db.prepare('SELECT data FROM pm_guests ORDER BY id').all<{data:string}>()).results.map(r=>JSON.parse(r.data)).filter(g=>!g.mergedInto)}
+
+export async function repeatVisitSnapshot(db:D1Database) {
+ // A merge can rewrite booking guest IDs and retire an alias in the same transaction.
+ const [venue,guests]=await db.batch<{data?:string;id?:string}>([
+  db.prepare('SELECT data FROM pm_state WHERE id=1'),
+  db.prepare("SELECT id FROM pm_guests WHERE COALESCE(json_extract(data,'$.erased'),0)=0 AND json_extract(data,'$.mergedInto') IS NULL"),
+ ])
+ const data=venue.results[0]?.data
+ const state:State=data===undefined?emptyState():JSON.parse(data)
+ return {state,guestIds:new Set(guests.results.map(row=>row.id!))}
+}
+
 export async function save(db:D1Database,state:State,version:number,before:D1PreparedStatement[]=[]) {
  const previous=await db.prepare('SELECT data FROM pm_state WHERE id=1 AND version=?').bind(version).first<{data:string}>()
  if(!previous)fail(409,'The floor changed. Refresh and review the current availability.')

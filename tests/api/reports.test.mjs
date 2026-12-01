@@ -20,7 +20,8 @@ test('REPORT-003: first attendance and distinct monthly returns use venue time a
   const january=await publish('01-20'),boundary=await publish('02-01',6)
   const february=await publish('02-06'),laterFebruary=await publish('02-17'),april=await publish('04-08')
   async function visit(shift,guest,status,startAt=shift.startAt){
-   const {result:booking}=await h.api('/api/public/book',publicGuest(shift,guest,{startAt}),{as:'',status:201})
+   const identity=guest===1||guest===2?{name:'Sam Patel',phone:'2025550182'}:{}
+   const {result:booking}=await h.api('/api/public/book',publicGuest(shift,guest,{...identity,startAt}),{as:'',status:201})
    if(status==='booked')return
    if(status==='completed')await h.command('booking.status',{bookingId:booking.id,status:'seated'})
    await h.command('booking.status',{bookingId:booking.id,status})
@@ -46,6 +47,8 @@ test('REPORT-003: first attendance and distinct monthly returns use venue time a
   const manager=await h.signIn('cohort-manager@example.test','admin'),member=await h.signIn('cohort-member@example.test')
   await h.api(path,undefined,{as:'',status:401})
   await h.api(path,undefined,{as:member,status:403})
+  const key=(await h.api('/api/agent-keys',{name:'Cohort test preparation key'})).result
+  await h.api(path,undefined,{as:'',headers:{authorization:'Bearer '+key.key},status:403})
   await h.api(path,{},{status:405})
   const report=await h.api(path,undefined,{as:manager})
   const expected=(guests,returns)=>[
@@ -58,12 +61,27 @@ test('REPORT-003: first attendance and distinct monthly returns use venue time a
   await h.command('team.reports',{operatorId:managerId,serviceIds:[february.id]})
   await h.api(path+'?serviceId='+february.id,undefined,{as:manager,status:403})
 
-  const erased=(await h.api('/api/state')).guests.find(guest=>guest.email==='guest3@example.test')
+  const profiles=(await h.api('/api/state')).guests
+  const erased=profiles.find(guest=>guest.email==='guest3@example.test')
   const rules=Object.fromEntries(['guestNotes','messageContent','imports','financialEvidence'].map(key=>[key,{days:365,ground:'Recorded venue retention review'}]))
   await h.api('/api/privacy/policy',{version:0,rules})
   const {review}=await h.api('/api/privacy/erase-preview',{guestId:erased.id})
   await h.api('/api/privacy/erase',{guestId:erased.id,confirm:'ERASE',review})
   assert.deepEqual((await h.api(path)).cohorts,expected(2,1))
+
+  const guestId=profiles.find(guest=>guest.email==='guest1@example.test').id
+  const duplicateId=profiles.find(guest=>guest.email==='guest2@example.test').id
+  const merge=await h.api('/api/guests/merge-preview?'+new URLSearchParams({guestId,duplicateId}))
+  await h.command('guest.merge',{guestId,duplicateId,review:merge.review,confirm:'MERGE'})
+  const reassigned=expected(2,2)
+  reassigned[0].guests=1
+  assert.deepEqual((await h.api(path)).cohorts,reassigned)
+
+  const other=await installation({origin:'https://other-venue.example.test'})
+  try{
+   await h.api(path,undefined,{as:other.cookie,status:401})
+   assert.deepEqual((await other.api(path)).cohorts,[])
+  }finally{await other.close()}
  }finally{await h.close()}
 })
 

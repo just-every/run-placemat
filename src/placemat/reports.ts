@@ -1,4 +1,4 @@
-import { fail, type Booking, type Guest, type State } from './model'
+import { fail, type Booking, type State } from './model'
 
 const sources = ['online', 'phone', 'walk-in', 'waitlist'] as const
 const statuses = ['booked', 'seated', 'completed', 'cancelled', 'no-show'] as const
@@ -142,13 +142,12 @@ export function reservationReport(state: State, search: URLSearchParams, now: Da
 export type ReservationReport = ReturnType<typeof reservationReport>
 
 /** Each guest belongs to their first attended reservation month and counts once per return month. */
-export function repeatVisitCohorts(state: State, guests: Guest[], now: Date = new Date()) {
+export function repeatVisitCohorts(state: State, guestIds: ReadonlySet<string>, now: Date = new Date()) {
   const formatter = new Intl.DateTimeFormat('en-US', { timeZone: state.venue.timezone, year: 'numeric', month: '2-digit' })
   const localMonth = (date: Date) => {
     const parts = formatter.formatToParts(date)
     return `${parts.find(part => part.type === 'year')!.value.padStart(4, '0')}-${parts.find(part => part.type === 'month')!.value}`
   }
-  const guestIds = new Set(guests.filter(guest => !guest.erased && !guest.mergedInto).map(guest => guest.id))
   const monthsByGuest = new Map<string, Set<string>>()
   let throughMonth = localMonth(now)
   for (const booking of state.bookings) {

@@ -66,7 +66,7 @@ import type { Bindings } from '../auth.server'
 import { Problem,fail,id,text,type Actor } from './model'
 import {outageReview} from './outage'
 import { actorFor,person,originCheck,jsonBody } from './access'
-import { load,guests,hash,save } from './store'
+import { load,guests,hash,save,repeatVisitSnapshot } from './store'
 import { slots } from './availability'
 import { execute,onlineBook } from './commands'
 import { productPage } from './views'
@@ -267,6 +267,16 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    return new Response(await financeExport(env.DB,kind),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="placemat-${kind}.csv"`}})
   }
   if(path==='/finance'||path==='/api/finance'||path.startsWith('/api/finance/'))fail(403,'The owner must grant finance access.')
+  if(path==='/api/reports/repeat-visits'){
+   person(actor!)
+   const snapshot=request.method==='GET'?await repeatVisitSnapshot(env.DB):undefined
+   await authorizeReports(env.DB,actor!,request,url,snapshot?.state)
+   if(!snapshot){
+    originCheck(request,env)
+    return json({error:'Method not allowed'},405)
+   }
+   return json(repeatVisitCohorts(snapshot.state,snapshot.guestIds))
+  }
   if(path.startsWith('/api/reports/'))await authorizeReports(env.DB,actor!,request,url)
   if(path==='/kitchen'||path==='/api/kitchen'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
@@ -383,11 +393,6 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    person(actor!)
    if(request.method==='POST')return json(await publishPerformance(env.DB,actor!,await jsonBody(request)),201)
    return json({error:'Method not allowed'},405)
-  }
-  if(path==='/api/reports/repeat-visits'){
-   if(request.method!=='GET')return json({error:'Method not allowed'},405)
-   const {state}=await load(env.DB)
-   return json(repeatVisitCohorts(state,await guests(env.DB)))
   }
   if(path.startsWith('/api/reports/')&&request.method==='GET'){
    if(actor!.role!=='lead')person(actor!);const {state}=await load(env.DB),report=reservationReport(state,url.searchParams)
