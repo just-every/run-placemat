@@ -8,7 +8,8 @@
     "pause",
     "audit",
     "idempotency",
-    "prompts"
+    "prompts",
+    "events"
   ],
   "tools": [
     {
@@ -110,6 +111,17 @@
       ],
       "clauses": [
         "PLAN-001"
+      ]
+    },
+    {
+      "name": "placemat.events.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BASE-AGENT-010"
       ]
     },
     {
@@ -470,6 +482,17 @@
           "pointer": "/id"
         }
       }
+    },
+    {
+      "id": "list-events",
+      "tool": "placemat.events.list",
+      "args": { "limit": 20 },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": { "measure": 1 }
+        }
+      ]
     },
     {
       "id": "revision-for-reminders",

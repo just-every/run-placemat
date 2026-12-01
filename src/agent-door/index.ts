@@ -4,8 +4,10 @@ import { operatorAuth, authConfig, type Bindings } from '../auth.server'
 import { hasDeviceCookie } from '../placemat/shared-device-cookie'
 import { hash } from '../placemat/store'
 import { coordinatorPrompts, coordinatorTools } from './prompts'
+import { proposalEventResource } from './proposal-events'
 
-const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts'] as const
+const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'events'] as const
+const localScopes = ['operations:read', 'plans:prepare', 'events:read']
 export const notTools = [
   { clauses: ['ACCESS-001'], reason: 'screen' as const },
   { clauses: ['FLOOR-008'], reason: 'device' as const },
@@ -23,17 +25,17 @@ export function companyDoor(env: Bindings) {
   const tools = coordinatorTools
   const door = createAgentDoor({ seed: 'placemat', name: 'Placemat', specialist: 'restaurant service coordinator', capabilities: [...capabilities], db: env.DB, origin: env.AUTH_ORIGIN, trust,
     people: operatorAuthPeople({ db: env.DB, allowList: authConfig(env).allowList, session: request => hasDeviceCookie(request) ? Promise.resolve(null) : operatorAuth(env).getSession(request) }),
-    tools, prompts: coordinatorPrompts, resources: [], notTools,
+    tools, prompts: coordinatorPrompts, resources: [proposalEventResource], notTools,
     async localCredentials(request) {
       const value = request.headers.get('authorization')
       if (!value?.startsWith('Bearer ')) return null
       const row = await env.DB.prepare("SELECT k.id,k.name,k.created_by FROM pm_agent_keys k JOIN oa_operators o ON o.id=k.created_by WHERE k.digest=? AND k.revoked_at IS NULL AND o.role='owner' AND o.status='active'").bind(await hash(value.slice(7))).first<{ id: string; name: string; created_by: string }>()
-      return row ? { sponsor: { id: row.created_by }, agent: { id: row.id, name: row.name }, scopes: ['operations:read', 'plans:prepare'] } : null
+      return row ? { sponsor: { id: row.created_by }, agent: { id: row.id, name: row.name }, scopes: [...localScopes] } : null
     },
     async currentScopes(principal) {
       if (principal.consent) return [...principal.scopes]
       const row = await env.DB.prepare("SELECT k.id FROM pm_agent_keys k JOIN oa_operators o ON o.id=k.created_by WHERE k.id=? AND k.created_by=? AND k.revoked_at IS NULL AND o.role='owner' AND o.status='active'").bind(principal.agent.id, principal.person.id).first()
-      return row ? ['operations:read', 'plans:prepare'] : []
+      return row ? [...localScopes] : []
     },
   })
   return door

@@ -1,4 +1,5 @@
 import {reviewsResponse} from './reviews'
+import {proposalEvent} from '../agent-door/proposal-events'
 import {reminderTemplates} from './message-templates'
 import {feedbackResponse} from './feedback-http'
 import {feedbackPage} from './feedback-view'
@@ -458,7 +459,10 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
     await erasureCheckpoint(env.DB)
     return json({result})
    }
-   return json({result:await execute(env.DB,actor!,text(p.command,'Command'),p.payload??{},env.SESSION_SECRET)})
+   const command=text(p.command,'Command'),author=actor!
+   const retainDecision=['proposal.approve','proposal.decline'].includes(command)
+   return json({result:await execute(env.DB,author,command,p.payload??{},env.SESSION_SECRET,
+    retainDecision?result=>proposalEvent(env.DB,result,author):undefined)})
   }
   if(path==='/api/reminders.csv'&&request.method==='GET'){
    person(actor!);const {state,version}=await load(env.DB)

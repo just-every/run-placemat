@@ -5,8 +5,8 @@ availability and guest history, inspects timeline, sections, pacing and activity
 computes allocation alternatives, and prepares exact native proposals. The live
 registry, schemas, scopes and classes are at `/docs/agents` and `/mcp`.
 
-This installation declares tools, policy, pause, audit, idempotency and prompts. Events,
-resources and subscriptions are undeclared and return typed refusals.
+This installation declares tools, policy, pause, audit, idempotency, prompts and
+retained events. Resource and subscription methods return typed refusals.
 The restaurant's wider contract describes future jobs; it does not grant them.
 In particular this coordinator does not book, seat, publish, approve a plan, send
 messages, charge, refund, manage credentials or grant authority. A person uses
@@ -28,8 +28,8 @@ setup owner maps to Business owner; roster admin maps to native admin and
 Business editor; roster member maps to native member with no Business policy
 role. Native member server/finance restrictions remain in force. A local admin
 promotion grants no Business editor role. Email does not select a sponsor.
-Existing preparation keys remain owner-bound and limited to operations reads
-and proposal preparation. Device sessions cannot enter the person controls.
+Owner-bound preparation keys grant operations reads, proposal preparation and
+retained event reads. Device sessions cannot enter the person controls.
 
 The company policy decides each admitted tool call. Missing, blocked, expired or
 paused policy and revoked sponsor/agent/consent prevent the next effect. Private
@@ -49,6 +49,17 @@ real dinner, tables, guest booking and draft through production HTTP doors in a
 disposable installation. No database fixture writes or provider credentials are
 used. Setup uses the existing setup-token `/auth/bootstrap` lifecycle; the
 separate signed `/auth/owner-claim` production handler retains its purpose.
+
+## Catch up on changes
+
+Call `placemat.events.list` at `/mcp` with the `events:read` scope. Results
+contain event IDs, types, record URIs, actors and timestamps. Native agent-prepared
+proposals add preparation and decision events, and the company door retains its
+approval and review events. Each read checks the sponsor's current access.
+
+Pass `limit` from 1 to 200 (default 100), then pass the returned `cursor` as
+`after` to read later events. Reusing a cursor replays visible events in their
+original order with the same IDs, which also lets clients deduplicate.
 
 ## Coordinator jobs
 
@@ -82,6 +93,7 @@ still require their own current scope, policy and native authority.
 | `placemat.capacity.check` | operations:read | standard | capacity-check |
 | `placemat.allocations.advise` | operations:read | sensitive | allocations-advise |
 | `placemat.audit.inspect` | operations:read | sensitive | audit-inspect |
+| `placemat.events.list` | events:read | standard | list-events |
 | `placemat.plans.prepare` | plans:prepare | standard, sensitive | prepare-publication; prepare-reminders |
 
 These existing fixtures are seeded through `tests/agent-fixtures.mjs` and checked
