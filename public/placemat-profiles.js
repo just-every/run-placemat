@@ -40,7 +40,7 @@ export function unmergePreview(preview,{esc,form,field}) {
  return `<article class="card"><h4>Review unmerge</h4><p class="help">${esc(preview.notice)}</p><p>Only records unchanged since the merge are restored. Later records stay as they are and need a person to assign them.</p><h4>Unchanged records to restore (${preview.restorable.length})</h4>${preview.restorable.length?`<ul>${preview.restorable.map(r=>`<li>${esc(r.kind)} ${esc(r.id)}</li>`).join('')}</ul>`:'<p>No unchanged records to restore.</p>'}<h4>Later records needing assignment</h4>${pendingRecords(preview.laterRecords,esc)}${form('guest.unmerge',`<input type="hidden" name="mergeId" value="${esc(preview.mergeId)}"><input type="hidden" name="guestId" value="${esc(preview.guestId)}"><input type="hidden" name="review" value="${esc(preview.review)}">`+field('Type UNMERGE to confirm this reviewed reversal','confirm','text','','required pattern="UNMERGE" autocomplete="off"'),'Unmerge unchanged records')}</article>`;
 }
 
-export function returnOffers(guestId,history,{esc,time,form,field,select,zone}) {
+export function returnOffers(guestId,history,{esc,time,who,form,field,select,zone}) {
  if(!history)return '';
  const guestField=`<input type="hidden" name="guestId" value="${esc(guestId)}">`;
  const cases=history.recoveryCases.map(c=>[c.id,`${c.visitDate} · ${c.status}`]);
@@ -48,16 +48,16 @@ export function returnOffers(guestId,history,{esc,time,form,field,select,zone}) 
   const recovery=cases.find(([id])=>id===offer.recoveryId);
   const options=offer.bookings.map(b=>[b.id,`${time(b.startAt)} · ${b.partySize} guests`]);
   const redeem=offer.redemption
-   ?`<p>Redeemed ${esc(time(offer.redemption.at))} · Return visit ${esc(time(offer.redemption.visitAt))}</p>`
+   ?`<p>Redeemed ${esc(time(offer.redemption.at))} by ${esc(who(offer.redemption.by))} · Return visit ${esc(time(offer.redemption.visitAt))}</p>`
    :offer.status==='available'&&(options.length
     ?form('return-offer.redeem',guestField+`<input type="hidden" name="offerId" value="${esc(offer.id)}">`
-      +select('Attended return reservation','bookingId',[['','Choose an attended booking'],...options]),'Record redemption')
+      +select('Attended return reservation','bookingId',[['','Choose an attended booking'],...options],'','required'),'Record redemption')
     :'<p class="help">No eligible attended return reservations.</p>');
   const status={available:'Available',expired:'Expired',redeemed:'Redeemed'}[offer.status];
-  return `<article class="card"><h4>${esc(offer.perk)}</h4><p>${status} · Expires ${esc(offer.expiresOn)} (${esc(offer.timezone)})</p><p>Issued ${esc(time(offer.issuedAt))}</p>
+  return `<article class="card"><h4>${esc(offer.perk)}</h4><p>${status} · Expires ${esc(offer.expiresOn)} (${esc(offer.timezone)})</p><p>Issued ${esc(time(offer.issuedAt))} by ${esc(who(offer.issuedBy))}</p>
    ${offer.recoveryId?`<p>Recovery case ${esc(recovery?.[1]??'on another profile')}</p>`:''}${redeem||''}</article>`;
  }).join('');
- return `<section aria-label="Return offers"><h4>Return offers</h4>${issued}
+ return `<section class="return-offers" aria-label="Return offers"><h4>Return offers</h4>${issued}
   <details><summary>Issue a return offer</summary>${form('return-offer.issue',guestField
    +field('Complimentary perk','perk','text','','required maxlength="500"')
    +field(`Expiry date (${zone})`,'expiresOn','date','','required')

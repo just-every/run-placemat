@@ -1,4 +1,5 @@
 import {person} from './access'
+import type {AuditChange} from './audit'
 import {fail,id,text,type Actor,type Booking,type State} from './model'
 import {localServiceDate} from './service-notes'
 import {load} from './store'
@@ -26,8 +27,22 @@ function status(offer:Offer,now:string){
  return localServiceDate(now,offer.timezone)>offer.expires_on?'expired':'available'
 }
 
-function eligible(offer:Offer,booking:Booking,recoveryBooking?:Booking){
- return booking.guestId===offer.guest_id&&['seated','completed'].includes(booking.status)
+const attended=(status:Booking['status'])=>status==='seated'||status==='completed'
+
+/** The floor can seat a reservation early. Use the start of its current attendance. */
+function attendanceByBooking(state:State){
+ const attendance=new Map<string,string>()
+ for(const event of state.serviceEvents??[]){
+  if(!attended(event.after.bookingStatus))attendance.delete(event.bookingId)
+  else if(!attendance.has(event.bookingId))attendance.set(event.bookingId,event.at)
+ }
+ return attendance
+}
+
+function eligible(offer:Offer,booking:Booking,attendance:Map<string,string>,recoveryBooking?:Booking){
+ const arrivedAt=attendance.get(booking.id)
+ return booking.guestId===offer.guest_id&&attended(booking.status)
+  &&arrivedAt!==undefined&&arrivedAt>offer.issued_at
   &&booking.startAt>offer.issued_at&&(!recoveryBooking||booking.startAt>recoveryBooking.startAt)
   &&localServiceDate(booking.startAt,offer.timezone)<=offer.expires_on
 }
@@ -36,6 +51,12 @@ function view(offer:Offer,now:string){
  return {id:offer.id,guestId:offer.guest_id,perk:offer.perk,expiresOn:offer.expires_on,timezone:offer.timezone,
   recoveryId:offer.recovery_id,issuedAt:offer.issued_at,issuedBy:offer.issued_by,status:status(offer,now),
   redemption:offer.booking_id?{bookingId:offer.booking_id,visitAt:offer.visit_at,at:offer.redeemed_at,by:offer.redeemed_by}:null}
+}
+
+export function filterReturnOfferAudit(state:State,actor:Actor){
+ if(actor.agent||actor.deviceId||!['owner','admin'].includes(actor.role))
+  state.audit=state.audit.filter(event=>event.action!=='return-offer.issue'&&event.action!=='return-offer.redeem')
+ return state
 }
 
 export async function returnOfferHistory(db:D1Database,actor:Actor,guestIds:string[]){
@@ -50,6 +71,7 @@ export async function returnOfferHistory(db:D1Database,actor:Actor,guestIds:stri
  const now=new Date().toISOString(),history=new Map(guestIds.map(guestId=>[guestId,{
   offers:[] as Offer[],cases:[] as Recovery[],bookings:[] as Booking[],
  }]))
+ const attendance=attendanceByBooking(state)
  for(const offer of offers.results)history.get(offer.guest_id)?.offers.push(offer)
  for(const recovery of cases.results)history.get(recovery.guest_id)?.cases.push(recovery)
  for(const booking of state.bookings)history.get(booking.guestId)?.bookings.push(booking)
@@ -60,7 +82,7 @@ export async function returnOfferHistory(db:D1Database,actor:Actor,guestIds:stri
     const entry=view(o,now),recovery=recoveryCases.find(c=>c.id===o.recovery_id)
     const recoveryBooking=bookings.find(b=>b.id===recovery?.booking_id)
     const bookingsForOffer=entry.status==='available'&&(!o.recovery_id||recoveryBooking)
-     ?bookings.filter(b=>eligible(o,b,recoveryBooking)).map(b=>({id:b.id,startAt:b.startAt,partySize:b.partySize})): []
+     ?bookings.filter(b=>eligible(o,b,attendance,recoveryBooking)).map(b=>({id:b.id,startAt:b.startAt,partySize:b.partySize})): []
     return {...entry,bookings:bookingsForOffer}
    }),
   }]
@@ -96,7 +118,9 @@ export async function prepareReturnOffer(db:D1Database,state:State,actor:Actor,c
    db.prepare('INSERT INTO pm_return_offers(id,guest_id,perk,expires_on,timezone,recovery_id,issued_at,issued_by) VALUES(?,?,?,?,?,?,?,?)')
     .bind(offer.id,guestId,perk,expiresOn,timezone,recoveryId,now,actor.id),
   )
-  return {result:view(offer,now),statements}
+  const result=view(offer,now)
+  const change:AuditChange={kind:'returnOffers',id:offer.id,before:null,after:result}
+  return {result,statements,change}
  }
  const offer=await db.prepare('SELECT * FROM pm_return_offers WHERE id=? AND guest_id=?').bind(text(p.offerId,'Return offer',100),guestId).first<Offer>()
   ??fail(404,'Return offer not found for this guest.')
@@ -106,12 +130,14 @@ export async function prepareReturnOffer(db:D1Database,state:State,actor:Actor,c
  const booking=state.bookings.find(b=>b.id===bookingId&&b.guestId===guestId)??fail(404,'Reservation not found for this guest.')
  const recovery=offer.recovery_id?await db.prepare('SELECT id,guest_id,booking_id,visit_date,case_state FROM pm_feedback_visits WHERE id=? AND guest_id=? AND case_state IS NOT NULL').bind(offer.recovery_id,guestId).first<Recovery>():null
  const recoveryBooking=recovery?state.bookings.find(b=>b.id===recovery.booking_id&&b.guestId===guestId):undefined
- if((offer.recovery_id&&!recoveryBooking)||!eligible(offer,booking,recoveryBooking))fail(409,'Choose an attended return reservation within the offer dates.')
+ if((offer.recovery_id&&!recoveryBooking)||!eligible(offer,booking,attendanceByBooking(state),recoveryBooking))fail(409,'Choose a return reservation seated after the offer was issued and within its dates.')
  // The command's floor revision fence covers the booking and its identity. The
  // offer fence also prevents a retry or concurrent request from spending it again.
  statements.push(
   db.prepare('INSERT INTO pm_assertions(ok) SELECT EXISTS(SELECT 1 FROM pm_return_offers WHERE id=? AND guest_id=? AND redeemed_at IS NULL)').bind(offer.id,guestId),
   db.prepare('UPDATE pm_return_offers SET booking_id=?,visit_at=?,redeemed_at=?,redeemed_by=? WHERE id=? AND redeemed_at IS NULL').bind(booking.id,booking.startAt,now,actor.id,offer.id),
  )
- return {result:view({...offer,booking_id:booking.id,visit_at:booking.startAt,redeemed_at:now,redeemed_by:actor.id},now),statements}
+ const result=view({...offer,booking_id:booking.id,visit_at:booking.startAt,redeemed_at:now,redeemed_by:actor.id},now)
+ const change:AuditChange={kind:'returnOffers',id:offer.id,before:view(offer,now),after:result}
+ return {result,statements,change}
 }

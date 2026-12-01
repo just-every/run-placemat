@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {installation,publicGuest,service} from './harness.mjs'
 import {feedbackFixture} from './feedback-fixture.mjs'
 import {csvRecords} from './business-fixture.mjs'
@@ -49,6 +50,15 @@ test('CRM-006 managers issue a recovery perk in Guest History and only one atten
   assert.ok(saved.redemption.at&&saved.redemption.by)
   assert.deepEqual(saved.bookings,[])
   await h.command(redeem,redemption,{as:manager,status:409})
+  const auditPath='/api/audit?subject='+offer.id
+  const {rows}=await h.api(auditPath,undefined,{as:manager})
+  assert.equal(rows.length,2)
+  assert.deepEqual(rows.map(row=>row.action),[redeem,issue])
+  assert.equal(rows[0].changes[0].before.perk,perk)
+  assert.deepEqual(rows[0].changes[0].after.redemption,saved.redemption)
+  assert.equal(rows[1].changes[0].before,null)
+  assert.deepEqual((await h.api(auditPath,undefined,{as:member})).rows,[])
+  assert.ok(!(await h.api('/api/state',undefined,{as:member})).state.audit.some(row=>row.subject===offer.id))
   assert.equal(h.messages.length,messageCount,'Issuing and redeeming never sends a message or changes permission')
   await assertPortability(h,saved,other)
  }finally{await h.close()}
@@ -64,8 +74,14 @@ test('CRM-006 expiry includes the named venue date and changes at venue midnight
   const expiresOn=localDate(booking.startAt),midnight=Date.parse(expiresOn+'T00:00:00+10:00')+86_400_000
   const payload={guestId,perk:'Complimentary starter',expiresOn}
   const valid=await h.command(issue,payload),expired=await h.command(issue,{...payload,perk:'Complimentary dessert'})
+  now+=1000
   await h.command('booking.status',{bookingId:booking.id,status:'seated'})
   await h.command('booking.status',{bookingId:booking.id,status:'completed'})
+  now+=1000
+  const afterSeating=await h.command(issue,{...payload,perk:'Complimentary coffee'})
+  assert.ok(booking.startAt>afterSeating.issuedAt,'The scheduled start is still in the future')
+  assert.deepEqual((await history(h,guestId)).offers.find(o=>o.id===afterSeating.id).bookings,[])
+  await h.command(redeem,{guestId,offerId:afterSeating.id,bookingId:booking.id},{status:409})
   now=midnight-1
   await h.command(redeem,{guestId,offerId:valid.id,bookingId:booking.id})
   now=midnight
@@ -78,6 +94,8 @@ test('CRM-006 expiry includes the named venue date and changes at venue midnight
 async function assertPortability(h,offer,other){
  const copy=await installation(),refused=await installation()
  try{
+  await refused.command(redeem,{guestId:offer.guestId,offerId:offer.id,bookingId:offer.redemption.bookingId},{status:404})
+  assert.deepEqual(await readCsv(refused),[])
   const access=await h.api('/api/privacy/access',{guestId:offer.guestId})
   assert.deepEqual(access.returnOffers.map(row=>row.id),[offer.id])
   assert.deepEqual((await h.api('/api/privacy/access',{guestId:other.guestId})).returnOffers,[])
@@ -118,15 +136,15 @@ test('CRM-006 reviewed guest splits preserve redeemed offer history without revi
   await h.api('/api/public/feedback/submit',{token:f.tokens[0],rating:1,comment:'Please follow up'},{as:''})
   const startAt=new Date(Date.parse(original.startAt)+60*60_000).toISOString()
   const {id:bookingId}=(await h.api('/api/public/book',publicGuest(f.service,0,{startAt}),{as:'',status:201})).result
-  await h.command('booking.status',{bookingId,status:'seated'})
   const guest=(await h.api('/api/guests?search=guest0')).guests[0]
   const csv='guest_id,name,email,phone,notes,visit_date,party_size,visit_status\noffer-duplicate,'+[guest.name,guest.email,'','','','',''].join(',')+'\n'
   const {fingerprint}=(await h.api('/api/import/dry-run',{csv})).result
   await h.api('/api/import/apply',{csv,confirm:fingerprint})
   const {id:guestId}=(await h.api('/api/guests?search=guest0')).guests.find(g=>g.id!==guest.id)
+  const offer=await h.command(issue,{guestId,perk:'Complimentary appetizer',expiresOn:localDate(startAt)})
+  await h.command('booking.status',{bookingId,status:'seated'})
   const {review}=await h.api('/api/guests/merge-preview?guestId='+guestId+'&duplicateId='+guest.id)
   const {id:mergeId}=await h.command('guest.merge',{guestId,duplicateId:guest.id,review,confirm:'MERGE'})
-  const offer=await h.command(issue,{guestId,perk:'Complimentary appetizer',expiresOn:localDate(startAt),recoveryId:f.visits[0].id})
   const open=await h.command(issue,{guestId,perk:'Complimentary dessert',expiresOn:localDate(startAt),recoveryId:f.visits[0].id})
   await h.command(redeem,{guestId,offerId:offer.id,bookingId})
 
@@ -137,8 +155,8 @@ test('CRM-006 reviewed guest splits preserve redeemed offer history without revi
   assert.deepEqual((await history(h,guestId)).recoveryCases,[])
   const subject=(await h.api('/api/privacy/access',{guestId})).returnOffers.find(r=>r.id===offer.id)
   assert.equal(subject.booking_id,null)
-  assert.equal(subject.recovery_id,null)
   assert.ok(subject.redeemed_at)
+  assert.equal((await h.api('/api/privacy/access',{guestId})).returnOffers.find(r=>r.id===open.id).recovery_id,null)
   await h.command(redeem,{guestId,offerId:open.id,bookingId},{status:404})
   await restored.api('/api/restore',{archive:await h.api('/api/backup'),confirm:'RESTORE'})
   assert.deepEqual(await readCsv(restored),await readCsv(h))
@@ -146,7 +164,37 @@ test('CRM-006 reviewed guest splits preserve redeemed offer history without revi
   await restored.command(redeem,{guestId,offerId:offer.id,bookingId},{status:409})
   await h.command('guest.erase',{guestId:guest.id,confirm:'ERASE'})
   assert.deepEqual(await readCsv(h),[])
+  const erased=JSON.stringify(await h.api('/api/backup'))
+  assert.ok(!erased.includes('Complimentary appetizer'))
+  assert.ok(!erased.includes('Complimentary dessert'))
  }finally{await restored.close();await h.close()}
+})
+
+test('CRM-006 restores a backup from before the additive return-offer migration',async()=>{
+ const source=await installation(),destination=await installation()
+ try{
+  const {migrations}=JSON.parse(await readFile('management/integration/deployment-spec.json','utf8'))
+  const names=migrations.filter(file=>file.binding==='DB').map(file=>file.name)
+  assert.equal(names.at(-1),'0059_return_offers.sql')
+  const earlier=names.slice(0,-1)
+  // Migration 0059 only creates the table and its index. Dropping it gives the
+  // fixture the previous schema while exercising the production backup door.
+  await source.db.prepare('DROP TABLE pm_return_offers').run()
+  for(const [installation,applied] of [[source,earlier],[destination,names]]){
+   await installation.db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)').run()
+   await installation.db.prepare("INSERT INTO d1_migrations SELECT key+1,value,'2026-01-01' FROM json_each(?)").bind(JSON.stringify(applied)).run()
+  }
+  const f=await service(source)
+  const booking=(await source.api('/api/public/book',publicGuest(f.service,0),{as:'',status:201})).result
+  const archive=await source.api('/api/backup')
+  assert.deepEqual(archive[0].migrations,earlier)
+  assert.ok(!archive[0].tables.some(table=>table.name==='pm_return_offers'))
+  const {result}=await destination.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual(result.bridge.tables,['pm_return_offers'])
+  assert.deepEqual((await destination.api('/api/state')).state.bookings,(await source.api('/api/state')).state.bookings)
+  const {guestId}=(await destination.api('/api/state')).state.bookings.find(b=>b.id===booking.id)
+  assert.deepEqual((await history(destination,guestId)).offers,[])
+ }finally{await source.close();await destination.close()}
 })
 
 test('CRM-006 undoing an import cannot remove a later manager-issued offer',async()=>{

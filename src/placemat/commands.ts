@@ -245,7 +245,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  }
  case 'return-offer.issue':case 'return-offer.redeem':{
   const offer=await prepareReturnOffer(db,s,actor,command,p,now)
-  before.push(...offer.statements);result=offer.result;break
+  before.push(...offer.statements);result=offer.result;guestChange=offer.change;break
  }
  case 'guest.update':case 'guest.profile':{
   const update=await updateGuestProfile(db,p.guestId,p,actor,version,now)

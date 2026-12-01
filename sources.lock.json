@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "69fb1f4d15a1a53002dc6c62347a7625426a1d8c5542692d9be794b659cd1ebd",
+      "sha256": "d419c408d714b6e4cfe48845a432e03eea6d876e906d07816a8b0df9f4bf9c51",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "27a57e3fb188648dd93f93498e92104177dffa419f761d61cdbb5b50890f08bd",
+      "sha256": "68717e5ee8128078aba54b34afa60e4f430abe503a6ee8610ad9358b09646672",
       "executable": false
     },
     "deploy-demo.json": {
@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "d1d785caa7f4ac525687cc43b7d7d9019c6d28f508d9f7de0103b8b0d1d438c5",
+      "sha256": "4756a2f43e785875fe8bdce5bbdbd1349adb7d98c66795f315c13e6aa6642d31",
       "executable": false
     },
     "docs/deploy.md": {
@@ -318,7 +318,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "40a88a22cdd72d1fc85dd7f6bf52a1920eb7ce2e4f349d5f9664789f24221a8e",
+      "sha256": "c695f27403d9403c828a930a0c42fc435f167d56f3beda7af16fab836a7940fb",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -902,7 +902,7 @@
       "executable": false
     },
     "public/placemat-profiles.js": {
-      "sha256": "6221233b43414333d2a7e2ed5ababa514905ce564e347a9c6fc67a459afcf081",
+      "sha256": "0c8f2b9ac8ce049874ade1a671ef7d036b4133cf7a4def182de4758731bb2ce7",
       "executable": false
     },
     "public/placemat-queue-guest-views.js": {
@@ -994,11 +994,11 @@
       "executable": false
     },
     "public/placemat.css": {
-      "sha256": "5ebff0d6b13f62702717b1cf84032758656dcc1675edd32589f15a822e2f9282",
+      "sha256": "f4ddc0aa499b178540197a1459b1cc893bd01e23b5de4bc11d49324e1e84d063",
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b96f0f7046c0188ecdb1d1d13f1eacf29004f3b3dc16935f8ea01845e455dc1a",
+      "sha256": "75e55158f5bc0537985466efe791a032b599b192d67c6adff2857673f9f4faac",
       "executable": false
     },
     "public/plan.css": {
@@ -4382,7 +4382,7 @@
       "executable": false
     },
     "src/placemat/backup.ts": {
-      "sha256": "795b3b81070faad13bde13928999ee4674c1c4257ff44fe2cc77abb8fa18f487",
+      "sha256": "45a2ff7901418a7acea8dddc6a2e66172e6d084f92e4c6e46b2aab379a4463bc",
       "executable": false
     },
     "src/placemat/booking-holds.ts": {
@@ -4454,7 +4454,7 @@
       "executable": false
     },
     "src/placemat/commands.ts": {
-      "sha256": "8178c59f500e071000cfcb460c307a3131871343d388054991259ef544da6804",
+      "sha256": "ba5d7f608454b35a2415ae01e5cee7677417815a6e8bb99b1b1d29e408657a71",
       "executable": false
     },
     "src/placemat/costs-archive.mjs": {
@@ -4626,7 +4626,7 @@
       "executable": false
     },
     "src/placemat/guest-state-erasure.ts": {
-      "sha256": "63288da71c622319190a589e8181b3caa756b60be1e8ad683aacb32ee0800b0e",
+      "sha256": "ad5519a3658258e2d8b84a9a818b9782052305fca1617179827a3abb14a73702",
       "executable": false
     },
     "src/placemat/guests.ts": {
@@ -4646,7 +4646,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "871b3b2f086f9f1da4be74e8b07442e1f065cd2f17a85393fd185588020b1665",
+      "sha256": "80792bd7085bd468c755123e91aaa753618e0bde2b74c941e986cafdac144f3f",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -4926,11 +4926,11 @@
       "executable": false
     },
     "src/placemat/return-offers-archive.mjs": {
-      "sha256": "26945e368178fdf7b0cdbbadfaeb42c45b034a0566cdd16678780e005dd2fba6",
+      "sha256": "b6d69200f776c436042d51783431b3ee812256732b70a397b3b7c11c17f6f095",
       "executable": false
     },
     "src/placemat/return-offers.ts": {
-      "sha256": "8e88c538f5b20858bc646df9f13f23dea0b272c9c0b2e9d12f6b351f85b524a8",
+      "sha256": "f3e11aede2c4b11a5d8a011a79a81abc0adab5e36cf1570fa2769e1397e77531",
       "executable": false
     },
     "src/placemat/reviews-archive.mjs": {
@@ -5498,7 +5498,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "9a90811481e65a2bca69a9ecf628daa8c87c1aee925685216eb3ebbfe9e7e439",
+      "sha256": "c728a3650fef3915f1fbf6ad8fcacf8834b5c62d7c6106eb6cbfada819d32bd0",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {
