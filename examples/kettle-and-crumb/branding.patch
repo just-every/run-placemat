@@ -1,0 +1,64 @@
+diff --git a/src/branding.json b/src/branding.json
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Placemat",
+-  "primaryColor": "#16583D"
++  "name": "Kettle & Crumb",
++  "primaryColor": "#713421"
+ }
+diff --git a/public/rer-theme.css b/public/rer-theme.css
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -49,8 +49,8 @@
+   --rer-surface: #FFFFFF;
+-  --rer-text: #0B2A20;
++  --rer-text: #351E16;
+   --rer-muted: #56605B;
+   --rer-border: #8E948F;
+-  --rer-focus: #16583D;
+-  --rer-link: #16583D;
+-  --rer-accent: #16583D;
++  --rer-focus: #713421;
++  --rer-link: #713421;
++  --rer-accent: #713421;
+   --rer-accent-text: #FFFFFF;
+diff --git a/public/fonts/fonts.css b/public/fonts/fonts.css
+--- a/public/fonts/fonts.css
++++ b/public/fonts/fonts.css
+@@ -19,3 +19,3 @@
+   --pm-surface: #FFFFFF;
+-  --pm-ink: #0B2A20;
++  --pm-ink: #351E16;
+   --pm-muted: #56605B;
+@@ -26,3 +26,3 @@
+   --pm-plan: #22332C;
+-  --pm-forest: #16583D;
++  --pm-forest: #713421;
+   --pm-forest-deep: #12482F;
+diff --git a/public/placemat.css b/public/placemat.css
+--- a/public/placemat.css
++++ b/public/placemat.css
+@@ -47,3 +47,3 @@
+ /* Controls */
+-.rer-themed button{display:inline-flex;justify-content:center;align-items:center;width:auto;min-height:44px;padding:0 22px;border:1px solid var(--pm-ink);border-radius:999px;background:var(--pm-ink);color:var(--rer-accent-text);font:600 15px/1.2 var(--pm-ui);text-decoration:none;cursor:pointer}
++.rer-themed button{display:inline-flex;justify-content:center;align-items:center;width:auto;min-height:44px;padding:0 22px;border:1px solid var(--pm-forest);border-radius:999px;background:var(--pm-forest);color:var(--rer-accent-text);font:600 15px/1.2 var(--pm-ui);text-decoration:none;cursor:pointer}
+ .rer-themed button:hover{background:#363d47}
+diff --git a/src/placemat/views.ts b/src/placemat/views.ts
+--- a/src/placemat/views.ts
++++ b/src/placemat/views.ts
+@@ -38,6 +38,6 @@
+     ? allowed
+-      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript></main>`
++      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a wholesale tasting</h1><p id="venue-line">Choose a tasting time.</p><p>Visit our Auckland bakery to sample the wholesale range and discuss a regular café order.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check tasting times and make a booking.</p></noscript></main>`
+       : `<main class="booking-shell widget-shell">${frame.brand}<h1>Booking is not available here</h1><p>This website is not on the venue’s list of sites allowed to show its booking widget. No booking can be made in this frame.</p></main>`
+     : publicPage
+-    ? `<main class="booking-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a></p><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
++    ? `<main class="booking-shell">${frame.brand}<h1>Book a wholesale tasting</h1><p id="venue-line">Choose a tasting time.</p><p>Visit our Auckland bakery to sample the wholesale range and discuss a regular café order.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a></p><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check tasting times and make a booking.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
+     : `<header class="app-header">${frame.brand}<div class="who"><span>${escape(actor?.name ?? 'Staff')}</span><span class="badge">${escape(actor?.role ?? '')}</span></div><a class="guest-link" href="/book">Guest booking page ↗</a></header>`
+@@ -47,3 +47,3 @@
+   const frameHeaders = widget ? bookFrameHeaders(embedOrigins) : { 'frame-ancestors': "'none'", 'x-frame-options': 'DENY' }
+-  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${publicPage ? 'Book a table' : 'Operations'} · ${escape(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css">${widget && !allowed ? '' : '<script type="module" src="/placemat.js"></script>'}${publicPage ? '' : staffPreloads}</head><body data-page="${publicPage ? 'public' : 'staff'}"${allowed ? ` data-embed-origin="${escape(host)}"` : ''}${editor ? ' data-editor' : ''}>${body}</body></html>`, { headers: {
++  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${publicPage ? 'Book a wholesale tasting' : 'Operations'} · ${escape(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css">${widget && !allowed ? '' : '<script type="module" src="/placemat.js"></script>'}${publicPage ? '' : staffPreloads}</head><body data-page="${publicPage ? 'public' : 'staff'}"${allowed ? ` data-embed-origin="${escape(host)}"` : ''}${editor ? ' data-editor' : ''}>${body}</body></html>`, { headers: {
+     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',

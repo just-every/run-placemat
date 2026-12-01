@@ -492,7 +492,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
     const withSms=<T extends {guest:{id:string}}>(entry:T)=>({...entry,smsPermissions:summaries.get(entry.guest.id)})
     return json({review:{...result,selected:withSms(result.selected),candidates:result.candidates.map(withSms),households:result.households.map(withSms)}})
    }
-   const matches=searchGuests(people,url.searchParams.get('search')??'')
+   const matches=searchGuests(people,url.searchParams.get('search')??'',url.searchParams.get('tag')??'')
    if(!canReviewSms)return json({guests:matches})
    const summaries=await guestSmsSummaries(env.DB,matches.map(guest=>guest.id))
    const history=await returnOfferHistory(env.DB,actor!,matches.map(guest=>guest.id))

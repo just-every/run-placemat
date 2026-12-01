@@ -43,9 +43,12 @@ export async function guestFor(db:D1Database,p:any,actor?:Actor):Promise<{guest:
 }
 const phoneDigits=(value:string)=>{const digits=value.replace(/\D/g,'');return digits.length===11&&digits.startsWith('1')?digits.slice(1):digits}
 /** Search is deliberately separate from the exact-email identity lookup above. */
-export function searchGuests(guests:Guest[],query:string):Guest[]{
+export function searchGuests(guests:Guest[],query:string,tag=''):Guest[]{
  const needle=normalizedGuestName(query),phoneQuery=/^[+()\d\s.-]+$/.test(query.trim())?phoneDigits(query):''
- return guests.filter(guest=>!guest.erased&&!(guest as MergeGuest).mergedInto&&(!needle||normalizedGuestName(guest.name).includes(needle)||normalizedGuestName(guest.email).includes(needle)||(phoneQuery.length>0&&phoneDigits(guest.phone).endsWith(phoneQuery))))
+ const category=tag.trim().toLowerCase()
+ return guests.filter(guest=>!guest.erased&&!(guest as MergeGuest).mergedInto
+  &&(!category||guest.profile?.tags?.some(value=>value.toLowerCase()===category))
+  &&(!needle||normalizedGuestName(guest.name).includes(needle)||normalizedGuestName(guest.email).includes(needle)||(phoneQuery.length>0&&phoneDigits(guest.phone).endsWith(phoneQuery))))
 }
 export function guestInsert(db:D1Database,g:Guest,version:number){return db.prepare('INSERT INTO pm_guests(id,version,data) SELECT ?,1,? WHERE EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)').bind(g.id,JSON.stringify(g),version)}
 

@@ -6,7 +6,7 @@ type ShiftTimes={startTime:string;endTime:string;turnMinutes:number;coverLimit:n
 export type ScheduleException={date:string;closed:boolean}&Partial<ShiftTimes>
 export type ScheduleTemplate=ShiftTimes&{
  id:string;name:string;shift:'breakfast'|'lunch'|'dinner';seasonStart:string;seasonEnd:string;weekdays:number[];
- exceptions:ScheduleException[];version:number;updatedAt:string;updatedBy:string
+ exceptions:ScheduleException[];onlineLeadMinutes?:number;version:number;updatedAt:string;updatedBy:string
 }
 type GeneratedService=Service
 type ScheduleState=State&{schedules?:ScheduleTemplate[]}
@@ -64,7 +64,10 @@ function normalize(p:any,current:ScheduleTemplate|undefined,actor:Actor,now:stri
   return entry.closed?{date:localDate,closed:true}:{date:localDate,closed:false,...times(entry,base)}
  }).sort((a:ScheduleException,b:ScheduleException)=>a.date.localeCompare(b.date))
  if(new Set(exceptions.map(e=>e.date)).size!==exceptions.length)fail(400,'Use one exception per local date.')
- return {id:current?.id??id(),name:text(p.name,'Schedule name',120),shift:p.shift,seasonStart,seasonEnd,weekdays:[...p.weekdays].sort(),...base,exceptions,version:(current?.version??0)+1,updatedAt:now,updatedBy:actor.id}
+ const lead=p.onlineLeadMinutes===undefined?current?.onlineLeadMinutes:p.onlineLeadMinutes
+ if(lead!=null&&typeof lead!=='number')fail(400,'Enter online lead time as a number of minutes.')
+ const onlineLeadMinutes=lead==null?{}:{onlineLeadMinutes:number(lead,'Online lead time',0,525600)}
+ return {id:current?.id??id(),name:text(p.name,'Schedule name',120),shift:p.shift,seasonStart,seasonEnd,weekdays:[...p.weekdays].sort(),...base,exceptions,...onlineLeadMinutes,version:(current?.version??0)+1,updatedAt:now,updatedBy:actor.id}
 }
 
 function occurrence(template:ScheduleTemplate,localDate:string):ShiftTimes|null{
@@ -108,7 +111,11 @@ function preview(s:ScheduleState,actor:Actor,p:any,now:string):Proposal{
    const start=resolve(localDate,settings.startTime,settings.startOffset),end=resolve(settings.endTime<=settings.startTime?nextDate(localDate):localDate,settings.endTime,settings.endOffset)
    const duration=(Date.parse(end.at)-Date.parse(start.at))/60000
    if(duration<settings.turnMinutes||duration>1440)fail(400,`${template.name} on ${localDate} must fit a full turn and be at most 24 elapsed hours.`)
-   service={...structuredClone(current??{}),...(!current&&s.venue.setup?{bookingRules:normalizeRules(s.venue.setup.bookingDefaults)}:{}),id:current?.id??id(),name:template.name,startAt:start.at,endAt:end.at,turnMinutes:settings.turnMinutes,coverLimit:settings.coverLimit,status:'published',version:(current?.version??0)+1,scheduleSource:{scheduleId:template.id,scheduleVersion:template.version,localDate}}
+   service={...structuredClone(current??{}),id:current?.id??id(),name:template.name,startAt:start.at,endAt:end.at,turnMinutes:settings.turnMinutes,coverLimit:settings.coverLimit,status:'published',version:(current?.version??0)+1,scheduleSource:{scheduleId:template.id,scheduleVersion:template.version,localDate}}
+   if(!current&&(s.venue.setup||template.onlineLeadMinutes!==undefined)){
+    service.bookingRules=normalizeRules(s.venue.setup?.bookingDefaults)
+    if(template.onlineLeadMinutes!==undefined)service.bookingRules.online.leadMinutes=template.onlineLeadMinutes
+   }
    delete service.closedAt;delete service.closedBy;delete service.closeReason
    startOffset=start.offset;endOffset=end.offset
   }
@@ -177,6 +184,7 @@ export function executeSchedule(s:State,actor:Actor,p:any,command:string,now:str
   if(current){
    const content=(t:ScheduleTemplate)=>{const {version,updatedAt,updatedBy,...rest}=t;return rest}
    if(plain(content(current))===plain(content(template)))return current
+   if(template.onlineLeadMinutes===undefined)delete current.onlineLeadMinutes
    Object.assign(current,template);return current
   }
   ;(state.schedules??=[]).push(template);return template

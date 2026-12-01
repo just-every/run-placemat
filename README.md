@@ -23,16 +23,20 @@ The installer adds rer for you alone, with its own Node if you have no Node 22 o
 
 To start it again later, run `cd run-placemat && rer dev`.
 
-The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Keep `RER_OPEN` private: it signs you in. Local development sends no email. A fresh installation is empty.
+If you already cloned Placemat to edit it, run `rer dev` from the checkout root to start the branch you are working on. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) if a runtime download fails.
+
+The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. The runner can print the same private sign-in link twice. Keep both copies private. Local development sends no email. A fresh installation is empty.
 
 If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
 
 For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
 
+To change the seed for your own business, follow [Adapt Placemat](ADAPTING.md). The guide covers branding, guest categories, recurring rules and preserving your adaptation through a restore or upgrade.
+
 ## Run Friday dinner
 
 1. In **Settings**, save the venue name and an IANA timezone, for example `America/New_York`. The app displays and accepts venue time even when your computer uses another timezone. Set it before creating a service.
-2. In **Services & tables**, add four two-seat tables, T1–T4, at distinct floor positions such as 15%, 38%, 61% and 84% across, 40% down. Create a future **Friday dinner**, 6:00 PM–10:00 PM, 90-minute turns and eight covers. Click **Prepare publication**, follow **Approvals & reminders**, expand **Exact plan**, and **Approve plan**. A draft is private until approved.
+2. In **Services & tables**, add an indoor room such as **Dining room**. Add four two-seat tables, T1–T4, select that room as their **Area**, and set distinct floor positions such as 15%, 38%, 61% and 84% across, 40% down. Create a future **Friday dinner**, 6:00 PM–10:00 PM, 90-minute turns and eight covers. Click **Prepare publication**, follow **Approvals & reminders**, expand **Exact plan**, and **Approve plan**. A draft is private until approved.
 3. Open **Guest booking page** (`/book`) in a private browser window. Book three parties of two at 6:00 PM with distinct guest emails. Each success displays its booking reference. The page lists only available 15-minute starts that fit a complete turn. Staff click **Refresh** to see new bookings.
 4. In **Floor & bookings**, expand **Add a walk-in** and seat a fourth party of two at 6:00 PM. Leave Tables empty for automatic assignment. The floor shows booked and seated tables at the selected time. Table combinations are automatic when one table cannot fit a party; table clashes and the service's cumulative cover limit cannot be overridden.
 5. In **Waitlist**, add the next party. In the bookings list change one booked party to **no-show**. Seat the waiting party at 6:00 PM. The no-show stays in guest history and its freed capacity is available. Staff can mark a booked guest seated, then completed; cancelled and no-show bookings remain in history.
@@ -59,17 +63,20 @@ An owner creates a preparation key under **Settings → Agent preparation keys**
 
 **Settings → Backup & restore** downloads a Base portability JSON archive. On an empty product installation, choose it, type `RESTORE` and submit. Restores check integrity, schema, relationships, emptiness and erasure fences. If restoring an older backup elsewhere, also choose a trusted later backup in the optional journal field. Auth identities, agent secrets, rate-limit state, local settings and mail outboxes are excluded. Set up a fresh owner separately.
 
-For a complete native local transfer, stop the server first:
+For a native transfer of local domain data, stop the server first:
 
 ```sh
 rer dev --stop
 rer export --output exports/venue.rer
 # In a fresh checkout with no product data:
 rer import --input /absolute/path/venue.rer --yes
+rer setup --owner-email you@example.com
 rer dev
 ```
 
 Both interfaces use the same product policy. Keep archives private and outside public/server folders. Erasure anonymizes a guest's live history, notes and import custody, withdraws affected original CSVs, and records contact hashes that block reimport. Known older backups are refused. When restoring an offline backup elsewhere, supply a trusted later archive via `rer import --journal /path/to/later.rer`; an isolated old backup cannot know later erasures. Erasure cannot delete files already downloaded outside the installation. Do not use `rer reset` as an erasure or migration workflow: it removes local owner/data/settings after confirmation.
+
+Keep the adapted source revision as well as a data backup. See the [upgrade rehearsal](docs/backup-and-restore.md#rehearse-an-adapted-seed-upgrade) for what to save and how to test a candidate upgrade.
 
 ## Deploy to your Cloudflare account
 
@@ -91,10 +98,13 @@ The dry run builds and validates without provider calls. The real deploy prints 
 
 ```sh
 rer dev --stop
+SEED_VERIFY_SHARD=source pnpm run verify:app
 pnpm test:api
 rer verify
 ```
 
 The API tests use real workerd/D1 and fake outbound provider and network calls. They cover bookings and floor service, sign-in and access boundaries, imports and restores, and payment and mail behavior. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel on branch pushes. Installer journeys also run nightly and on release tags. The source shard enforces the 200-test cap across both tiers. No tests run during build or deploy.
 
-Pinned RER: **0.2.42**. Foundation: [`runeditrun/base@c7cb0613`](https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd). Reuse and known shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).
+To run the bakery journey, use `node --test tests/api/adaptation.test.mjs`.
+
+The checkout's RER pin is the `@runeditrun/rer` version in [package.json](package.json). The foundation revision and shared modules are documented in [SOURCES.md](docs/SOURCES.md).

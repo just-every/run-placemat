@@ -8,6 +8,8 @@ Type a name, email or phone number into **Find a guest**. Search ignores case an
 
 Add explicit **Tags**, choose a **VIP level**, enter a **Seating preference** and write **Guest notes**, then press **Save profile**. Owners and managers edit these facts; read-only staff and authorized preparation keys read them under the same rules as guest notes.
 
+Use a tag for a category that follows a customer across visits. **Filter by guest tag** matches the exact tag, ignoring case and surrounding spaces. Combine it with **Find a guest** to narrow the results further. Owners can download the categories in the `profile_json` column of the [guest business CSV](data-portability.md). They also travel with the guest in a [venue backup](backup-and-restore.md).
+
 Each changed field shows who recorded it and when. **Contact and note sources** distinguishes imported, guest-supplied and staff-observed facts. Missing historical sources and original import dates say they were not recorded. **Dated service notes** keeps actual staff edits with their author and time. Placemat does not infer allergies, access needs or consent.
 
 When the guest books again with the same email, their preferences and sources appear beside their booking at arrival. The profile combines imported visits with current reservations.
