@@ -234,7 +234,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "92cf2d398f79ea9d846b8a0aeaf83837eceabe5cc73efba8fcc6124cfe2adc98",
+      "sha256": "2f4a9e9fdbb2e1d6c915459c7687dced6cea336674738a03a0b6609cbdf123fe",
       "executable": false
     },
     "agent-surface.json": {
@@ -1010,7 +1010,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b169fc0541d5878254f2725e4ea1152ad0ffddc4493f2939f8bcb876a2984662",
+      "sha256": "4302dce31699bb5711e99b55271eb76d6e9bf1829abb3bedfbfe52d9a3273869",
       "executable": false
     },
     "public/plan.css": {
@@ -1122,7 +1122,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "a3d4e52585e1e2183be78e666e8ef44758617a06e9bc6289550f2ad2bd60ed14",
+      "sha256": "288c1b358fd814fde794a3819d6fb6bcae413e9e1fa854cccf1479388d572d51",
       "executable": false
     },
     "scripts/booking-management-sandbox.mjs": {
@@ -1883,6 +1883,10 @@
     },
     "scripts/payment-operations-sandbox.mjs": {
       "sha256": "d034a9c9c10f10fddfe107cb54466caa40a6638c424eb1436d77131fe5fc8531",
+      "executable": false
+    },
+    "scripts/reap-local-processes.py": {
+      "sha256": "e5488ea81dd3c1f26e6ac5c216b1d41887bcd10bafe69dabe5dda6a670e7b83c",
       "executable": false
     },
     "scripts/recurring-reports-sandbox.mjs": {
@@ -4378,7 +4382,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "b83d687d3f6d2433eaac606ec1d13f6c46428d685cca7639bf7d4a6b1825c000",
+      "sha256": "da20bcb9c0c489424f220febeaa9d0b1d045eb876f14e1fdcc87f55bef449189",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -5238,7 +5242,7 @@
       "executable": false
     },
     "tests/api/adaptation.test.mjs": {
-      "sha256": "597fafe22e87d706f82dd4f2e500e860faef1633fe7202faa6411aa5a748220a",
+      "sha256": "074783b67a69a5058e47cd1b150e7a7de29119fc27733170dd6cf2bab017ed8b",
       "executable": false
     },
     "tests/api/agent-classification.test.mjs": {

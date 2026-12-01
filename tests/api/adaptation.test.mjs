@@ -1,18 +1,38 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {makePart,ContentVerifier,ArchiveVerifier} from '../../src/modules/portability/format.mjs'
 import {installation,publicGuest} from './harness.mjs'
 import {csvRecords} from './business-fixture.mjs'
 
 const example=JSON.parse(await readFile(new URL('../../examples/kettle-and-crumb/scenario.json',import.meta.url),'utf8'))
 const day=86400000
+const items=archive=>archive.filter(record=>record.kind==='part').flatMap(part=>part.items)
+
+async function withInvalidLeadTime(archive){
+ const invalid=structuredClone(archive)
+ const stateRow=items(invalid).find(item=>item.table==='pm_state').row
+ const state=JSON.parse(stateRow.data)
+ state.schedules[0].onlineLeadMinutes=-1
+ stateRow.data=JSON.stringify(state)
+ const content=new ContentVerifier(invalid[0]),integrity=new ArchiveVerifier(invalid[0])
+ for(let i=1;i<invalid.length-1;i++){
+  const part=invalid[i]=await makePart(invalid[i].index,invalid[i].items)
+  integrity.add(part)
+  for(const item of part.items)content.add(item)
+ }
+ invalid.at(-1).contentHash=content.digest()
+ invalid.at(-1).archiveHash=integrity.digest()
+ return invalid
+}
 
 test('Kettle & Crumb: a searchable café category and reviewed schedule policy survive export and restore',async()=>{
- const source=await installation(),target=await installation()
+ const source=await installation(),target=await installation({origin:'https://another-venue.example.test'})
  try{
   await source.command('venue.update',example.venue)
-  await source.command('table.save',{label:'Tasting bench 1',seats:2,x:25,y:40})
-  await source.command('table.save',{label:'Tasting bench 2',seats:2,x:65,y:40})
+  const room=await source.command('room.save',{name:'Tasting room',kind:'indoor'})
+  await source.command('table.save',{label:'Tasting bench 1',area:room.name,seats:2,x:25,y:40})
+  await source.command('table.save',{label:'Tasting bench 2',area:room.name,seats:2,x:65,y:40})
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:example.venue.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
   const date=offset=>new Date(Date.parse(today)+offset*day).toISOString().slice(0,10)
   const later=date(8)
@@ -47,6 +67,8 @@ test('Kettle & Crumb: a searchable café category and reviewed schedule policy s
   assert.deepEqual(await ids(source,tagQuery+'&search=patel'),[])
   assert.deepEqual(await ids(source,'/api/guests?tag=wholesale'),[])
   await source.api(tagQuery,undefined,{as:'',status:401})
+  await source.api(tagQuery,undefined,{as:target.cookie,status:401})
+  assert.deepEqual(await ids(target,tagQuery),[])
   const csv=async(h,kind)=>
    csvRecords(await (await h.request('/api/business-export/'+kind+'.csv')).text())
   const snapshot=async h=>{
@@ -58,9 +80,15 @@ test('Kettle & Crumb: a searchable café category and reviewed schedule policy s
    return {guests,schedules,services}
   }
   const before=await snapshot(source)
-  await target.api('/api/restore',{archive:await source.api('/api/backup'),confirm:'RESTORE'})
+  const archive=await source.api('/api/backup')
+  const refusal=await target.api('/api/restore',{archive:await withInvalidLeadTime(archive),confirm:'RESTORE'},{status:400})
+  assert.match(refusal.error,/invalid online lead time.*download a fresh backup/i)
+  assert.equal((await target.api('/api/state')).state.schedules?.length??0,0)
+  assert.deepEqual(await ids(target,tagQuery),[])
+  await target.api('/api/restore',{archive,confirm:'RESTORE'})
   assert.deepEqual(await ids(target,tagQuery),[guest.id])
   assert.deepEqual(await snapshot(target),before)
+  assert.deepEqual(items(await target.api('/api/backup')),items(archive))
   const restoredPlan=await next(target,later)
   assert.equal(restoredPlan.plan.candidates[0].service.bookingRules.online.leadMinutes,example.schedule.onlineLeadMinutes)
 

@@ -61,6 +61,7 @@ let openingBookingIds, bookOpenedAt;
 const isNewBooking = booking => openingBookingIds && !openingBookingIds.has(booking.id);
 const newBookingMarker = booking => isNewBooking(booking) ? '<span class="badge" data-new-booking>New</span>' : '';
 let data, state, actor, serviceId = '', floorTime = '', guestQuery = '', guestTag = '', importPlan, importCsv = '';
+let guestResultsRequest = 0;
 const outage=createOutage({api,esc,field,select});
 const isPublic = document.body.dataset.page === 'public';
 const publicSearch = isPublic ? createPublicSearch({api,esc,field,select,notice,analytics:createAnalyticsConsent({api,esc})}) : null;
@@ -190,11 +191,12 @@ function renderGuests() {
   return renderGuestResults(expanded);
 }
 async function renderGuestResults(expanded=expandedGuests()) {
+  const request=++guestResultsRequest;
   const query=guestQuery,tag=guestTag;
   const params=new URLSearchParams({search:query});
   if(tag.trim())params.set('tag',tag);
   const rows=(await api('/api/guests?'+params)).guests;
-  if(query!==guestQuery||tag!==guestTag)return;
+  if(request!==guestResultsRequest)return;
   $('#guest-results').innerHTML = rows.map(g => {
     const visits = [...(g.history || []), ...state.bookings.filter(b => b.guestId === g.id).map(b => ({date:b.startAt, partySize:b.partySize, status:b.status}))].sort((a,b) => b.date.localeCompare(a.date));
     return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;

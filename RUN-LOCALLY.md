@@ -60,6 +60,15 @@ Use the same prefix for later RER verbs, such as `rer dev --stop`. If another
 local process holds the checkout, wait for that command to finish before
 retrying. Stop the app before running verification.
 
+In a Linux container whose PID 1 leaves orphaned processes as zombies, setup
+can create the local owner and then fail while stopping its temporary Worker.
+Retry in the same checkout with the Python 3 process reaper and run dev in
+the foreground. This preserves the owner and data already created.
+
+```sh
+python3 scripts/reap-local-processes.py npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.144 -- rer dev --foreground
+```
+
 RER can print the same private sign-in URL in prose and on the `RER_OPEN`
 line. Keep both out of shared logs. Use the plain `RER_READY` address for
 signed-out checks.

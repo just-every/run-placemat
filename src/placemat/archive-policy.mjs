@@ -99,7 +99,10 @@ export default {
   validateGuestMerges(guests,await read('pm_guest_merges'),s)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
   validateOnboarding(s)
-  if(s.schedules!==undefined&&(!Array.isArray(s.schedules)||s.schedules.some(t=>!t||t.onlineLeadMinutes!==undefined&&(!Number.isInteger(t.onlineLeadMinutes)||t.onlineLeadMinutes<0||t.onlineLeadMinutes>525600))))throw Error('Invalid schedule online lead time')
+  if(s.schedules!==undefined){
+   if(!Array.isArray(s.schedules)||s.schedules.some(t=>!t||typeof t!=='object'||Array.isArray(t)))throw Object.assign(new Error('Nothing was restored. This backup has invalid recurring schedules. Download a fresh backup from the original installation.'),{status:400})
+   if(s.schedules.some(({onlineLeadMinutes:lead})=>lead!==undefined&&(!Number.isInteger(lead)||lead<0||lead>525600)))throw Object.assign(new Error('Nothing was restored. A recurring schedule has an invalid online lead time. Correct the schedule and download a fresh backup.'),{status:400})
+  }
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')
   if(s.reportScopes!==undefined&&(!s.reportScopes||typeof s.reportScopes!=='object'||Array.isArray(s.reportScopes)||Object.entries(s.reportScopes).some(([id,ids])=>!id||!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!s.services.some(service=>service.id===id)))))throw Error('Invalid report scope')
