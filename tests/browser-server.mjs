@@ -15,7 +15,7 @@ export async function browserServer(h){
   try{
    const path=new URL(req.url,'http://localhost').pathname,file=resolve('public','.'+path)
    if(file.startsWith(resolve('public')+'/')&&extname(file)){
-    try{const body=await readFile(file);res.writeHead(200,{'content-type':{'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream'});res.end(body);return}catch{}
+    try{const body=await readFile(file);res.writeHead(200,{'content-type':{'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.webmanifest':'application/manifest+json'}[extname(file)]||'application/octet-stream'});res.end(body);return}catch{}
    }
    const chunks=[];for await(const chunk of req)chunks.push(chunk)
    const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(','):value)

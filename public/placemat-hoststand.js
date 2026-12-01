@@ -5,10 +5,20 @@ import {readRequests} from './placemat-requests.js';
 import {renderPacingWarning} from './placemat-pacing.js';
 
 const root=document.querySelector('#host-stand'),notice=document.querySelector('#host-notice');
-let data,serviceId='',working=false,lockAt=0,epoch=0,roster=[],lockPending=false,renewalWarning=false,pacingReviews=new WeakMap();
+const reconnectLock='placemat-hoststand-reconnect-lock';
+let data,serviceId='',working=false,lockAt=0,epoch=0,roster=[],lockPending=false,renewalWarning=false,pacingReviews=new WeakMap(),offline=false;
 async function api(path,body){
- const r=await fetch('/api/hoststand/'+path,{credentials:'same-origin',cache:'no-store',headers:body?{'content-type':'application/json'}:{},...(body?{method:'POST',body:JSON.stringify(body)}:{})});
- const result=await r.json();
+ const at=epoch;
+ let r,result;
+ try{
+  const operation=body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{signal:AbortSignal.timeout?.(8000)};
+  r=await fetch('/api/hoststand/'+path,{credentials:'same-origin',cache:'no-store',...operation});
+  if(!body&&r.status>=500)throw new Error('Host stand unavailable');
+  result=await r.json();
+ }catch(error){
+  if(at===epoch)showOffline();
+  throw error;
+ }
  if(!r.ok){const error=new Error(result.error||'Host stand action failed.');error.status=r.status;throw error}
  return result;
 }
@@ -16,6 +26,13 @@ function message(text,error=false){notice.textContent=text;notice.setAttribute('
 const renewalMarkup=()=>renewalWarning?'<p class="help" role="status">This host stand lease needs renewal within seven days. Ask the owner to renew it to keep this stand available.</p>':'';
 const renewalNotice=()=>`<div id="host-renewal">${renewalMarkup()}</div>`;
 function clear(){epoch++;data=undefined;lockAt=0;working=false;pacingReviews=new WeakMap();message('');root.replaceChildren()}
+function showOffline(){
+ if(offline)return;
+ offline=true;clear();roster=[];serviceId='';renewalWarning=false;lockPending=false;
+ localStorage.setItem(reconnectLock,'1');
+ message('Connection lost. The host stand is locked.',true);
+ root.innerHTML='<p>Reconnect to the internet, then unlock with your personal PIN. <a href="/hoststand">Reconnect</a></p>';
+}
 function rosterMarkup(){
  return `${renewalNotice()}<article class="card"><h2>Host stand locked</h2><p>Tap your name, then enter your personal PIN.</p><div class="actions" aria-label="Enrolled staff">${roster.map(p=>`<button type="button" data-host-operator="${esc(p.id)}"${lockPending?' disabled':''}>${esc(p.name)}</button>`).join('')||'<p>No enrolled hosts. Ask the owner to grant host access and set up a personal PIN.</p>'}</div><div id="host-pin"></div></article>`;
 }
@@ -36,7 +53,14 @@ async function refresh(at=epoch){
  data=next;roster=next.roster;renderFloor();return true;
 }
 async function load(at=epoch){
+ if(!navigator.onLine){showOffline();return}
  try{
+  // Relock the server session before requesting any booking data after a disconnect.
+  if(localStorage.getItem(reconnectLock)){
+   try{await api('lock',{})}catch(error){if(![401,403].includes(error.status))throw error}
+   if(at!==epoch)return;
+   localStorage.removeItem(reconnectLock);
+  }
   const status=await api('status');if(at!==epoch)return;
   roster=status.roster;renewalWarning=status.renewalWarning;
   if(status.locked)locked();else await refresh(at);
@@ -127,7 +151,14 @@ setInterval(async()=>{
  try{const status=await api('status');if(at!==epoch)return;roster=status.roster;renewalWarning=status.renewalWarning;if(status.locked){locked();message('Host stand locked.')}else root.querySelector('#host-renewal').innerHTML=renewalMarkup()}
  catch{if(at!==epoch)return;locked();message('Host stand access is unavailable. Unlock again.',true)}
 },10000);
-document.addEventListener('visibilitychange',()=>{if(data&&Date.now()>=lockAt)void lockNow()});
+document.addEventListener('visibilitychange',()=>{
+ if(!navigator.onLine)showOffline();
+ else if(data&&Date.now()>=lockAt)void lockNow();
+});
+window.addEventListener('offline',showOffline);
 window.addEventListener('pagehide',()=>{clear()});
-window.addEventListener('pageshow',e=>{if(e.persisted)void load()});
+window.addEventListener('pageshow',e=>{
+ if(e.persisted){offline=false;void load()}
+});
+if('serviceWorker' in navigator)void navigator.serviceWorker.register('/placemat-hoststand-sw.js',{scope:'/hoststand'}).catch(()=>{});
 void load();

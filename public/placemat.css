@@ -170,6 +170,12 @@ body[data-page=public]::before{content:'';position:fixed;inset:0;z-index:-1;poin
 .booking-shell #public-content{margin-top:16px;padding:28px 32px;border:1px solid var(--pm-rule);border-radius:14px;background:var(--pm-surface);box-shadow:var(--pm-shadow);text-align:left}
 .booking-shell .form-grid{grid-template-columns:1fr}
 .booking-shell button[type=submit]{width:100%;min-height:48px;font-size:16px}
+.rer-themed main.host-stand-shell{max-width:1100px;text-align:left;overflow-wrap:anywhere}
+.host-stand-tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:0 0 20px;padding:0;list-style:none}
+.host-stand-tables>.card{margin:0;padding:12px}
+.host-stand-tables .badge{white-space:normal}
+@media (min-width:760px){.host-stand-overview{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px}}
+@media (display-mode:standalone){.host-stand-install{display:none}}
 .booking-confirmation h2{margin:0 0 10px;font-size:32px}
 .booking-confirmation code{word-break:break-all}
 .staff-link{display:inline-block;margin-top:28px;font-size:15px}

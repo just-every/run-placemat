@@ -129,7 +129,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | API-001 | done | `docs/HTTP-CONTRACT.md`; `src/placemat/http.ts`; `tests/api/flows.test.mjs`; `tests/api/privacy.test.mjs` |
 | API-002 | partial | `docs/HTTP-CONTRACT.md`; `tests/api/flows.test.mjs`; `tests/api/integration-schema.test.mjs`; `tests/api/reservation-api.test.mjs` |
 | VOICE-001 | missing |  |
-| MOBILE-001 | partial | `src/placemat/views.ts`; `public/placemat.css`; `public/placemat.js` |
+| MOBILE-001 | partial | `src/placemat/shared-device-view.ts`; `public/placemat-hoststand.webmanifest`; `public/placemat-hoststand.js`; `public/placemat-hoststand-sw.js`; `tests/hoststand-mobile-ui.mjs` |
 | OPS-001 | partial | `src/placemat/backup.ts`; `src/placemat/store.ts`; `tests/api/flows.test.mjs` |
 | DATA-004 | partial | `tests/api/privacy.test.mjs`; `tests/privacy-ui.mjs` |
 | SITE-002 | partial | `src/site/landing/hero.ts`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/demo.ts`; `tests/api/demo.test.mjs` |
