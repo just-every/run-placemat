@@ -278,7 +278,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "859403be7574bc369fe4e3291f0179fe124651f0d5a0b241a745748d05620dc8",
+      "sha256": "cfd2881ac147aeae302c80fd59570ba2636040a9cc6315982f90f4682c517a29",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1090,7 +1090,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "1edbd68d279673293e30eb65a16a46a09bd137c28d415ecafdec52ccbe4d88ff",
+      "sha256": "a1fa8a591e4e5fe8f14416136955f30b003b5c81ffb6c1747c5dd453f2c7eece",
       "executable": false
     },
     "RELEASE.json": {

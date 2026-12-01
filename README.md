@@ -57,17 +57,20 @@ An owner creates a preparation key under **Settings → Agent preparation keys**
 
 **Settings → Backup & restore** downloads a Base portability JSON archive. On an empty product installation, choose it, type `RESTORE` and submit. Restores check integrity, schema, relationships, emptiness and erasure fences. If restoring an older backup elsewhere, also choose a trusted later backup in the optional journal field. Auth identities, agent secrets, rate-limit state, local settings and mail outboxes are excluded. Set up a fresh owner separately.
 
-For a complete native local transfer, stop the server first:
+For a native transfer of local domain data, stop the server first:
 
 ```sh
 rer dev --stop
 rer export --output exports/venue.rer
 # In a fresh checkout with no product data:
 rer import --input /absolute/path/venue.rer --yes
+rer setup --owner-email you@example.com
 rer dev
 ```
 
 Both interfaces use the same product policy. Keep archives private and outside public/server folders. Erasure anonymizes a guest's live history, notes and import custody, withdraws affected original CSVs, and records contact hashes that block reimport. Known older backups are refused. When restoring an offline backup elsewhere, supply a trusted later archive via `rer import --journal /path/to/later.rer`; an isolated old backup cannot know later erasures. Erasure cannot delete files already downloaded outside the installation. Do not use `rer reset` as an erasure or migration workflow: it removes local owner/data/settings after confirmation.
+
+Keep the adapted source revision as well as a data backup. See the [upgrade rehearsal](docs/backup-and-restore.md#rehearse-an-adapted-seed-upgrade) for what to save and how to test a candidate upgrade.
 
 ## Deploy to your Cloudflare account
 

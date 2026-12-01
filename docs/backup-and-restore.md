@@ -22,14 +22,28 @@ When you erase a guest, Placemat refuses to restore an older backup it knows sti
 
 ## From the command line
 
-For a complete move of a local installation, stop it first, then export and import with `rer`:
+To move a local installation's domain data, stop it first, then export and import with `rer`:
 
 ```sh
 rer dev --stop
 rer export --output exports/venue.rer
 # in a fresh checkout with no venue data:
 rer import --input /absolute/path/venue.rer --yes
+rer setup --owner-email you@example.com
 rer dev
 ```
 
 Keep archives outside the project's public and server folders. `rer reset` is not a way to erase guests or move data: it removes the local owner, data and settings.
+
+## Rehearse an adapted seed upgrade
+
+Keep these items before updating:
+
+- The exact Git commit for the adapted source, including branding, configuration and forward migrations. An archive carries database records and migration history. It does not carry source files.
+- A fresh structured archive from the running version. Business CSVs let you inspect or transfer individual collections. Use the structured archive to restore the relationships and erasure journal.
+- The owner and integration setup instructions in private storage. The target needs its own local configuration, owner sign-in, staff invitations and provider credentials.
+
+1. Commit the adaptation and merge the prospective seed update into a separate branch. Keep already-applied SQL migrations byte-for-byte. Put new schema changes in forward migrations.
+2. In a separate empty checkout of the candidate, run `rer install`, `rer import --input /absolute/path/venue.rer --yes`, then `rer setup --owner-email you@example.com`. Start it with `rer dev` and finish owner setup. Supply the most recent trusted erasure journal if the archive predates it.
+3. Compare an adapted record before and after. Check the staff list and search, the owner's business CSV, and a new record made under the candidate's workflow. Use stable record IDs to compare the structured data. Keep the original checkout and its data until those checks pass.
+4. If import refuses schema or migration history, keep the original and the archive intact. Rehearse the candidate's forward migrations on disposable data from the original revision or add and test an explicit archive upgrade for the changed schema. A fresh installation alone cannot verify upgrade compatibility.
