@@ -1,3 +1,4 @@
+import {checkHistory} from './check-matches'
 import { fail,id,text,type Actor,type Guest,type State,type GuestFieldProvenance } from './model'
 import { guestIdentityHashes } from './import/index'
 import type {MergeGuest} from './guest-merge-types'
@@ -51,12 +52,12 @@ export function guestGuard(db:D1Database,entry:{guest:{id:string};fresh:boolean;
 }
 
 /** Suggestions never establish identity or change contact permissions. */
-export function duplicateReview(people:Guest[],state:State,guestId:string){
+export function duplicateReview(people:Guest[],state:State,guestId:string,includeSpend=false){
  const guest=people.find(g=>g.id===guestId&&!g.erased&&!(g as MergeGuest).mergedInto)??fail(404,'Guest not found.')
  const sameEmail=(g:Guest)=>!!normalizedGuestEmail(guest.email)&&normalizedGuestEmail(guest.email)===normalizedGuestEmail(g.email)
  const samePhone=(g:Guest)=>!!normalizedGuestPhone(guest.phone)&&normalizedGuestPhone(guest.phone)===normalizedGuestPhone(g.phone)
  const sameName=(g:Guest)=>!!normalizedGuestName(guest.name)&&normalizedGuestName(guest.name)===normalizedGuestName(g.name)
- const preview=(g:Guest)=>({guest:g,importedVisits:g.history??[],bookings:state.bookings.filter(b=>b.guestId===g.id).map(b=>({id:b.id,serviceId:b.serviceId,startAt:b.startAt,partySize:b.partySize,status:b.status,source:b.source})),queueContactPermissions:state.waitlist.filter(w=>w.guestId===g.id).map(w=>({entryId:w.id,serviceId:w.serviceId,contactConsent:w.contactConsent??null})),marketingPermission:'Not recorded',spend:null})
+ const preview=(g:Guest)=>({guest:g,importedVisits:g.history??[],bookings:state.bookings.filter(b=>b.guestId===g.id).map(b=>({id:b.id,serviceId:b.serviceId,startAt:b.startAt,partySize:b.partySize,status:b.status,source:b.source})),queueContactPermissions:state.waitlist.filter(w=>w.guestId===g.id).map(w=>({entryId:w.id,serviceId:w.serviceId,contactConsent:w.contactConsent??null})),marketingPermission:'Not recorded',spend:includeSpend?checkHistory(state,g.id).lifetimeNetCents:null})
  const facts=(g:Guest)=>({name:g.name,email:g.email,phone:g.phone,notes:g.notes,tags:g.profile?.tags??[],vipLevel:g.profile?.vipLevel??'none',seatingPreference:g.profile?.seatingPreference??''})
  const others=people.filter(g=>g.id!==guest.id&&!g.erased&&!(g as MergeGuest).mergedInto)
  const candidates=others.filter(g=>!(samePhone(g)&&!sameName(g))&&(sameEmail(g)||samePhone(g)&&sameName(g))).map(other=>{

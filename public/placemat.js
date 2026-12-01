@@ -25,6 +25,7 @@ import {renderSchedules,scheduleEditor,parseSchedule,schedulePlan} from './place
 import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagementLink} from './placemat-queue.js';
 import {turnPolicyFields,parseTurnPolicy} from './placemat-turns.js';
 import {bookingRuleFields,parseBookingRules} from './placemat-rules.js';
+import {renderCheckHistory,parseCheckAmount} from './placemat-check-history.js';
 import { guestProfile,profileSummary,duplicatePreview,mergePreview,mergeJournal,unmergePreview } from './placemat-profiles.js';
 import { renderReports } from './placemat-reports.js';
 import {assignmentEditor,hostGrant} from './placemat-assignments.js';
@@ -184,19 +185,41 @@ function renderWaitlist() {
 }
 
 function expandedGuests() {return [...document.querySelectorAll('#guest-results > details[open]')].map(card=>card.querySelector('[data-action=guest-review]')?.dataset.id);}
-function renderGuests() {
-  const expanded=expandedGuests();
-  $('#guests-content').innerHTML = `${canEdit()?'<p><a href="/feedback/manage">Visit feedback and recovery</a> · <a href="/reviews/manage">Public reviews and replies</a></p>':''}<label class="search-field"><span class="search-label">${searchIcon}Find a guest</span><input type="search" id="guest-search" value="${esc(guestQuery)}" placeholder="Name, email or phone"></label><div id="guest-results"></div>`;
-  return renderGuestResults(expanded);
+function openCheckPanels() {
+  return new Map([...document.querySelectorAll('[data-action="guest-checks"][aria-expanded="true"]')]
+    .map(button=>[button.dataset.id,openCheckDetails(button.parentElement)]));
 }
-async function renderGuestResults(expanded=expandedGuests()) {
+function openCheckDetails(panel) {
+  return new Set([...panel.querySelectorAll('[data-check-detail][open]')].map(detail=>detail.dataset.checkDetail));
+}
+async function loadGuestChecks(button,open=openCheckDetails(button.parentElement)) {
+  const target=button.parentElement.querySelector('[data-check-history]');
+  button.setAttribute('aria-expanded','true');
+  target.textContent='Loading check history…';
+  try {
+    const history=await api('/api/guests/checks?guestId='+encodeURIComponent(button.dataset.id));
+    if(button.getAttribute('aria-expanded')!=='true')return;
+    target.innerHTML=renderCheckHistory(history,{esc,form,field,select,guest,time,open,profileId:button.dataset.id});
+  } catch(error) {
+    target.textContent=error.message;
+    throw error;
+  }
+}
+function renderGuests() {
+  const expanded=expandedGuests(),checks=openCheckPanels();
+  $('#guests-content').innerHTML = `${canEdit()?'<p><a href="/feedback/manage">Visit feedback and recovery</a> · <a href="/reviews/manage">Public reviews and replies</a></p>':''}<label class="search-field"><span class="search-label">${searchIcon}Find a guest</span><input type="search" id="guest-search" value="${esc(guestQuery)}" placeholder="Name, email or phone"></label><div id="guest-results"></div>`;
+  return renderGuestResults(expanded,checks);
+}
+async function renderGuestResults(expanded=expandedGuests(),checks=openCheckPanels()) {
   const query=guestQuery;
   const rows=(await api('/api/guests?search='+encodeURIComponent(query))).guests;
   if(query!==guestQuery)return;
   $('#guest-results').innerHTML = rows.map(g => {
     const visits = [...(g.history || []), ...state.bookings.filter(b => b.guestId === g.id).map(b => ({date:b.startAt, partySize:b.partySize, status:b.status}))].sort((a,b) => b.date.localeCompare(a.date));
-    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
+    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${canEdit()?`<section class="guest-check-history"><button type="button" class="secondary" data-action="guest-checks" data-id="${esc(g.id)}" aria-expanded="false">Check history</button><div data-check-history aria-live="polite"></div></section>`:''}${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
   }).join('') || empty(guestQuery ? 'No guests match your search.' : 'Guests appear here after a booking, walk-in, waitlist entry or import.');
+  await Promise.allSettled([...document.querySelectorAll('[data-action="guest-checks"]')]
+    .filter(button=>checks.has(button.dataset.id)).map(button=>loadGuestChecks(button,checks.get(button.dataset.id))));
 }
 async function loadGuestReview(button) {
   const target=button.parentElement.querySelector('[data-guest-review]');
@@ -297,6 +320,13 @@ async function prepare(kind, plan, reason) {
 }
 async function submitForm(el) {
   const command = el.dataset.command, payload = payloadFrom(el);
+  if(command.startsWith('check.')) {
+    if(command==='check.entry')parseCheckAmount(payload);
+    await execute(command,payload);
+    await loadStaff();
+    notice(command==='check.match'?'Payer match saved.':'Check history saved.','success');
+    return;
+  }
   if(['guest.merge','guest.unmerge'].includes(command)) {
     if(!canEdit())throw new Error('A venue manager must review guest merges.');
     const guestId=payload.guestId;
@@ -399,6 +429,14 @@ document.addEventListener('click', event => {
   const action = el.dataset.action, id = el.dataset.id;
   if(action==='device-clear-code'){$('#device-registration').textContent='';return;}
   if(action==='device-revoke'){busy(async()=>{await api('/api/hoststand/revoke',{deviceId:id});await loadStaff();notice('Host stand revoked.','success')});return;}
+  if(action==='guest-checks'){
+    if(el.getAttribute('aria-expanded')==='true'){
+      el.setAttribute('aria-expanded','false');el.parentElement.querySelector('[data-check-history]').replaceChildren();
+    }else{
+      loadGuestChecks(el).catch(error=>notice(error.message,'error'));
+    }
+    return;
+  }
   if(action==='guest-review'){
     busy(async()=>{await loadGuestReview(el);notice('Duplicate review loaded. Profiles and permissions are unchanged.','success');},'Loading duplicate review…');return;
   }

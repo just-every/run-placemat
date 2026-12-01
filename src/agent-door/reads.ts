@@ -2,6 +2,7 @@ import type { ToolDefinition, ToolContext, JsonSchema } from '../modules/agent-d
 import { load, guests } from '../placemat/store'
 import { filterNotes } from '../placemat/service-notes'
 import { filterMergeAudit } from '../placemat/guest-merge-store'
+import { filterCheckHistory } from '../placemat/check-matches'
 import { projectAuthority } from '../placemat/delegation'
 import { searchGuests } from '../placemat/guests'
 import { timeline } from '../placemat/timeline'
@@ -18,7 +19,7 @@ type Args = Record<string, unknown>
 const params = (args: Args) => new URLSearchParams(Object.entries(args).filter(([, value]) => value !== undefined).flatMap(([key, value]) => (Array.isArray(value) ? value : [value]).map(item => [key, String(item)])))
 export async function snapshot(ctx: ToolContext) {
   const actor = await nativeActor(ctx), { state, version } = await load(ctx.db)
-  const visible = projectAuthority(filterMergeAudit(filterNotes(state, actor), actor), actor)
+  const visible = projectAuthority(filterCheckHistory(filterMergeAudit(filterNotes(state, actor), actor), actor), actor)
   // Explicit operational fields: no client, provider, payment or guest-link credentials.
   return { version, venue: visible.venue, tables: visible.tables, services: visible.services,
     bookings: visible.bookings, waitlist: visible.waitlist.map(({ managementTokenHash: _, ...row }: any) => row), proposals: visible.proposals,
@@ -53,6 +54,6 @@ export const readTools: ToolDefinition[] = [
   }),
   read('audit.inspect', 'Inspect native operational activity', ['PLAN-001'], { action: { type: 'string' }, subject: { type: 'string' } }, [], true, async (args, ctx) => {
     const actor = await nativeActor(ctx), { state } = await load(ctx.db)
-    return { rows: auditRows(filterMergeAudit(filterNotes(state, actor), actor), params(args)) }
+    return { rows: auditRows(filterCheckHistory(filterMergeAudit(filterNotes(state, actor), actor), actor), params(args)) }
   }),
 ]

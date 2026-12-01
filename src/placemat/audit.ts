@@ -1,4 +1,6 @@
 import type {SettlementView} from './money-ledger-archive.mjs'
+import {checkTotals} from './check-match-records.mjs'
+import type {CheckSplit} from './check-matches'
 import {fail,id,type Actor,type State,type AuditEntry} from './model'
 
 export type AuditChange={kind:string;id:string;before:unknown;after:unknown}
@@ -8,6 +10,11 @@ function snapshot(value:unknown):unknown {
  if(Array.isArray(value))return value.map(snapshot)
  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([key])=>!/token|secret|password|credential|bearer|authorization|cookie|session/i.test(key)).map(([key,item])=>[key,snapshot(item)]))
  return value
+}
+function checkSnapshot(split:CheckSplit|undefined) {
+ if(!split)return null
+ const {entries,...receipt}=split
+ return {...receipt,...checkTotals(entries),entryCount:entries.length,lastEntry:entries.at(-1)??null}
 }
 
 /** Attach all committed state changes to the command's existing accountable event. */
@@ -24,7 +31,11 @@ export function captureAudit(previous:State,next:State):void {
    const old=new Map((before??[]).map((row:any)=>[row.id,row])),current=new Map((after??[]).map((row:any)=>[row.id,row]))
    // Primitive grant lists are a single policy record rather than anonymous rows.
    if([...(before??[]),...(after??[])].some(row=>!row||typeof row!=='object'||!row.id))changes.push({kind,id:kind,before:snapshot(before??null),after:snapshot(after??null)})
-   else for(const key of new Set([...old.keys(),...current.keys()]))if(!same(old.get(key),current.get(key)))changes.push({kind,id:String(key),before:snapshot(old.get(key)??null),after:snapshot(current.get(key)??null)})
+   else for(const key of new Set([...old.keys(),...current.keys()]))if(!same(old.get(key),current.get(key))){
+    const prior=old.get(key),next=current.get(key)
+    changes.push({kind,id:String(key),before:kind==='checkSplits'?checkSnapshot(prior as CheckSplit|undefined):snapshot(prior??null),
+     after:kind==='checkSplits'?checkSnapshot(next as CheckSplit|undefined):snapshot(next??null)})
+   }
   }else changes.push({kind,id:kind,before:snapshot(before??null),after:snapshot(after??null)})
  }
  event.changes=[...(event.changes??[]),...changes]

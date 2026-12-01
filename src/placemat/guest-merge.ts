@@ -1,16 +1,17 @@
 import {fail,id,type Actor,type State} from './model'
 import type {AuditChange} from './audit'
 import {canonicalJson} from './import/kit'
+import {checkHistory} from './check-matches'
 import {hash} from './store'
 import type {GuestContact,GuestMergeJournal,GuestMergeLaterRecord,GuestMergePayload,GuestUnmergePayload,MergeGuest,MergeRecord,MergeRecordKind} from './guest-merge-types'
 import {normalizedGuestPhone,normalizedGuestEmail,normalizedGuestName} from './guests'
 
-const kinds:MergeRecordKind[]=['bookings','waitlist','reminders','inquiries']
+const kinds:MergeRecordKind[]=['bookings','waitlist','reminders','inquiries','checkSplits']
 type Row={version:number;data:string}
 type GuestRow=Row&{guest:MergeGuest}
 const same=(a:unknown,b:unknown)=>canonicalJson(a)===canonicalJson(b)
 const records=(state:State,kind:MergeRecordKind):MergeRecord[]=>(state[kind]??[]) as MergeRecord[]
-const linked=(state:State,ids:string[])=>kinds.flatMap(kind=>records(state,kind).filter(row=>ids.includes(row.guestId)).map(row=>({kind,id:row.id,record:structuredClone(row)})))
+const linked=(state:State,ids:string[])=>kinds.flatMap(kind=>records(state,kind).filter(row=>row.guestId!==null&&ids.includes(row.guestId)).map(row=>({kind,id:row.id,record:structuredClone(row)})))
 async function guestRow(db:D1Database,guestId:string):Promise<GuestRow>{
  const row=await db.prepare('SELECT version,data FROM pm_guests WHERE id=?').bind(guestId).first<Row>()
  if(!row)fail(404,'Guest not found.')
@@ -56,7 +57,10 @@ function permissionPlan(state:State,survivor:MergeGuest,duplicate:MergeGuest){
   return {entryId:row.id,phone,contactConsent:row.contactConsent??null,afterConsent:afterConsent??null}
  })
 }
-function counts(state:State,ids:string[]){return Object.fromEntries(kinds.map(kind=>[kind,records(state,kind).filter(row=>ids.includes(row.guestId)).length])) as Record<MergeRecordKind,number>}
+function counts(state:State,ids:string[]){
+ return Object.fromEntries(kinds.map(kind=>[kind,records(state,kind).filter(row=>row.guestId!==null&&ids.includes(row.guestId)).length])
+  .filter(([kind,count])=>kind!=='checkSplits'||count))
+}
 function conflicts(a:MergeGuest,b:MergeGuest){
  const facts=(g:MergeGuest)=>({name:g.name,email:g.email,phone:g.phone,notes:g.notes,tags:g.profile?.tags??[],vipLevel:g.profile?.vipLevel??'none',seatingPreference:g.profile?.seatingPreference??''})
  const left=facts(a),right=facts(b)
@@ -67,7 +71,7 @@ async function mergeToken(state:State,survivor:GuestRow,duplicate:GuestRow){
 }
 export async function mergeReview(db:D1Database,state:State,guestId:string,duplicateId:string){
  const {survivor,duplicate}=await pair(db,guestId,duplicateId)
- return {guestId,duplicateId,review:await mergeToken(state,survivor,duplicate),survivor:survivor.guest,duplicate:duplicate.guest,conflicts:conflicts(survivor.guest,duplicate.guest),linkedCounts:counts(state,[guestId,duplicateId]),permissions:permissionPlan(state,survivor.guest,duplicate.guest),notice:'Selected profile values stay selected. Both originals, notes, provenance and history are retained in the private merge journal. Contact permissions stay with their original contact; restrictive or unrecorded consent is never promoted. No message is sent.'}
+ return {guestId,duplicateId,review:await mergeToken(state,survivor,duplicate),survivor:survivor.guest,duplicate:duplicate.guest,conflicts:conflicts(survivor.guest,duplicate.guest),linkedCounts:counts(state,[guestId,duplicateId]),spend:{survivor:checkHistory(state,guestId).lifetimeNetCents,duplicate:checkHistory(state,duplicateId).lifetimeNetCents},permissions:permissionPlan(state,survivor.guest,duplicate.guest),notice:'Selected profile values stay selected. Both originals, notes, provenance and history are retained in the private merge journal. Contact permissions stay with their original contact; restrictive or unrecorded consent is never promoted. No message is sent.'}
 }
 function contacts(guest:MergeGuest):GuestContact[]{
  const entries:GuestContact[]=[...(guest.contacts??[]),...(['email','phone'] as const).filter(kind=>!!guest[kind]).map(kind=>({kind,value:guest[kind],sourceGuestId:guest.id,...guest.provenance?.[kind]?{provenance:guest.provenance[kind]}:{}}))]

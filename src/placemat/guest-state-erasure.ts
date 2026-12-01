@@ -1,6 +1,7 @@
 import {localServiceDate} from './service-notes'
 import {eraseAudit} from './audit'
 import {normalizeBookingRequests} from './booking-requests'
+import type {GuestMergeJournal} from './guest-merge-types'
 import type {State} from './model'
 import type {D1Database,D1Sql} from './import/kit'
 
@@ -11,6 +12,24 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
  const row=await db.prepare('SELECT version,data FROM pm_state WHERE id=1').first()
  if(!row)return []
  const state=JSON.parse(row.data) as State
+ const identities=new Set(typeof guestIds==='string'?[guestIds]:guestIds)
+ const erasedBookings=new Set(state.bookings.filter(booking=>identities.has(booking.guestId)).map(booking=>booking.id))
+ const removedSplits=new Set((state.checkSplits??[]).filter(split=>erasedBookings.has(split.bookingId)||
+  split.guestId!==null&&identities.has(split.guestId)).map(split=>split.id))
+ const checkJournalStatements:D1Sql[]=[]
+ if(removedSplits.size){
+  state.checkSplits=state.checkSplits!.filter(split=>!removedSplits.has(split.id))
+  const journals=await db.prepare('SELECT id,version,data FROM pm_guest_merges').all()
+  for(const journal of journals.results){
+   const entry=JSON.parse(journal.data) as GuestMergeJournal
+   if(!entry.snapshots||identities.has(entry.guestId)||identities.has(entry.duplicateId))continue
+   const remove=(record:{kind:string;id:string})=>record.kind==='checkSplits'&&removedSplits.has(record.id)
+   if(!entry.snapshots.records.some(remove)&&!entry.pendingAssignment?.some(remove))continue
+   entry.snapshots.records=entry.snapshots.records.filter(record=>!remove(record))
+   if(entry.pendingAssignment)entry.pendingAssignment=entry.pendingAssignment.filter(record=>!remove(record))
+   checkJournalStatements.push({sql:'UPDATE pm_guest_merges SET data=?,version=version+1 WHERE id=? AND version=?',params:[JSON.stringify(entry),journal.id,journal.version]})
+  }
+ }
  for(const guestId of typeof guestIds==='string'?[guestIds]:guestIds){
  const noteDates=new Set(state.services.filter(s=>state.bookings.some(b=>b.guestId===guestId&&b.serviceId===s.id)).map(s=>localServiceDate(s.startAt,state.venue.timezone)))
  const noteIds=new Set((state.serviceNotes??[]).filter(n=>noteDates.has(n.date)).map(n=>n.id))
@@ -66,9 +85,10 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
  }
 
  }
- const dinerGuests=JSON.stringify(typeof guestIds==='string'?[guestIds]:guestIds)
- const erasedIds=JSON.stringify(state.bookings.filter(b=>(typeof guestIds==='string'?[guestIds]:guestIds).includes(b.guestId)).map(b=>b.id))
+ const dinerGuests=JSON.stringify([...identities])
+ const erasedIds=JSON.stringify([...erasedBookings])
  return [
+  ...checkJournalStatements,
   {sql:'DELETE FROM pm_booking_mail WHERE guest_id IN (SELECT value FROM json_each(?))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_review_events WHERE review_id IN (SELECT id FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_review_reports WHERE review_id IN (SELECT id FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},

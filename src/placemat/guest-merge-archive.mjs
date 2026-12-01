@@ -1,9 +1,13 @@
+import {validateCheckSplit} from './check-match-records.mjs'
+import {canonicalJson} from '../modules/portability/hash.mjs'
+
 const invalid=message=>{throw Object.assign(new Error(message+'. Nothing was restored; correct the source records and download a fresh backup.'),{status:400})}
 const instant=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))
 const guest=value=>value&&typeof value.id==='string'&&['name','email','phone','notes'].every(key=>typeof value[key]==='string')
-const kinds=['bookings','waitlist','reminders','inquiries']
+const kinds=['bookings','waitlist','reminders','inquiries','checkSplits']
 /** Reject broken identity and reversal relationships before restoring any product row. */
 export function validateGuestMerges(people,rows,state){
+ const bookings=new Map(state.bookings.map(booking=>[booking.id,booking]))
  const guests=new Map(people.map(row=>[row.id,JSON.parse(row.data)])),ids=new Set()
  for(const [id,g] of guests){
   if(g.mergedInto!==undefined){const target=guests.get(g.mergedInto);if(!target||target.erased||target.mergedInto||g.erased||g.mergedInto===id)invalid('Invalid merged guest alias')}
@@ -29,6 +33,11 @@ export function validateGuestMerges(people,rows,state){
   for(const record of snapshots.records){
    const key=record.kind+':'+record.id
    if(!record||!kinds.includes(record.kind)||records.has(key)||!record.before||!record.after||record.before.id!==record.id||record.after.id!==record.id||![j.guestId,j.duplicateId].includes(record.before.guestId)||record.after.guestId!==j.guestId)invalid('Invalid guest merge record snapshot')
+   if(record.kind==='checkSplits'){
+    validateCheckSplit(record.before,bookings)
+    validateCheckSplit(record.after,bookings)
+    if(canonicalJson({...record.before,guestId:j.guestId})!==canonicalJson(record.after))invalid('Invalid check split merge snapshot')
+   }
    records.add(key)
    if(!(state[record.kind]??[]).some(row=>row.id===record.id))invalid('Broken guest merge record relationship')
   }
