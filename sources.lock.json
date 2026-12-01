@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "07f909a6034f731de1099dec71adb972c19c8a387bb40b49871a3ea8266472d5",
+      "sha256": "346276a2296098a7d5236f943abf1d2fc52a52e08c72369f5abfecfc85a38525",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5bd08f4a60b3c7043861f62e76486814fbe276b6b6eb5ccea9ba6ab6dfa885b0",
+      "sha256": "cb42342bbc81bea753b6128c2b5c6af7436ce56534b9a796fe9e190f6bfa6ae9",
       "executable": false
     },
     "deploy-demo.json": {
@@ -853,8 +853,12 @@
       "sha256": "4868d09eafcdd6bb7ea93a993743e9023f6152f8f7c46e9422eddaa720ecd39d",
       "executable": false
     },
+    "public/placemat-outage-worker.js": {
+      "sha256": "18c7ad49fdf7aebc37deb0ba31a9c1abe8a149623f3e565529d11e88e6d59678",
+      "executable": false
+    },
     "public/placemat-outage.js": {
-      "sha256": "ece815b2a7fd98fbaeeee9e1d7d585ee69ec43a5ed7bf233b80f7e0a237dd4dc",
+      "sha256": "22fdde9972e27dce52c02d6de007a8c6b51c7990b6892c97e32f21a07e6fb707",
       "executable": false
     },
     "public/placemat-pacing.js": {
@@ -985,6 +989,10 @@
       "sha256": "6d6e046068e4e1d3e51c34ef120f1499104ec1e5389768a2ea53552427b9031c",
       "executable": false
     },
+    "public/placemat-ui.js": {
+      "sha256": "6a1adb7ab48252b15fb33bd4a2cd9165a1a1fb0bd8b151480b71c8837f1b74ca",
+      "executable": false
+    },
     "public/placemat-widget.js": {
       "sha256": "49f9663868eaf70cb67353c75a7ea7e0c7578728c99ee84246b55804ebf6464f",
       "executable": false
@@ -994,7 +1002,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b7de5c9d0e8e66b3bff97f83605ea6ee750f867ddf499da9986d4fb07b0371a5",
+      "sha256": "bed47d0e472bc01dc78c36336cf7ca5dad70a8397a52ad7e9510c899f63830e8",
       "executable": false
     },
     "public/plan.css": {
@@ -4642,7 +4650,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "f73b350904f97db82caddd1403230972c7bde058124afeb283cd3b431e45ab42",
+      "sha256": "900accbcf59cd35f427b92caa1806235b9960278b654f254f87b2ef2a122bf68",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -5046,7 +5054,7 @@
       "executable": false
     },
     "src/placemat/views.ts": {
-      "sha256": "3ac9fb1853d654089f4693aa27bfbe19588a0014350ee74944a90304c82f8bed",
+      "sha256": "f458ee383e0c62d768ea7d2df4565baf1ca213b23b4bf769fc2d0d798830aa3d",
       "executable": false
     },
     "src/placemat/wait-join.ts": {
@@ -5614,7 +5622,7 @@
       "executable": false
     },
     "tests/floor-plan-ui.mjs": {
-      "sha256": "60ea5242864c7313082b079c6fbb08b0fbfa7e21883d71f6ee5dabcad9f22ea5",
+      "sha256": "ebca74ab5a9df58322ad7f76e9fa38a566cd754bac99c39096a6ae202ca2ee5a",
       "executable": false
     },
     "tests/floor-ui.mjs": {

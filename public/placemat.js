@@ -1,7 +1,7 @@
 import {templateSettings,reminderPreview} from './placemat-message-templates.js'
 import {renderExperiences} from './placemat-experiences.js'
 import {mountReportSchedules} from './placemat-report-schedules.js'
-import {createOutage} from './placemat-outage.js'
+import {api,esc,field,select} from './placemat-ui.js'
 import {phoneIntake,parsePhone,selectReturningGuest} from './placemat-phone.js'
 import {parseFeeForm,merchantSettings} from './placemat-fees.js'
 import {managementWork} from './placemat-booking-management-staff.js'
@@ -38,15 +38,11 @@ import {activeTables,roomNames,renderRooms,roomEditor,tableEditor as physicalTab
 import {createStaffing,servingLabel} from './placemat-staffing.js';
 /* Live restaurant screens: transport, venue time, rendering, and form actions. */
 const $ = (selector, root = document) => root.querySelector(selector);
-const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const options = (rows, selected) => rows.map(([value, text]) => `<option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(text)}</option>`).join('');
 const empty = text => `<p class="empty">${esc(text)}</p>`;
 const emptyRoom = text => `<div class="empty-room"><img src="/brand/empty-room.svg" alt="" width="160" height="90"><p>${esc(text)}</p></div>`;
 const badge = value => `<span class="badge" data-status="${esc(String(value).toLowerCase())}">${esc(value)}</span>`;
 const searchIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>';
 const button = (text, action, id = '', secondary = true) => `<button type="button" ${secondary ? 'class="secondary"' : ''} data-action="${action}" data-id="${esc(id)}">${esc(text)}</button>`;
-const field = (label, name, type = 'text', value = '', attributes = '') => `<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${attributes}></label>`;
-const select = (label, name, choices, selected = '', attributes = 'required') => `<label>${esc(label)}<select name="${name}" ${attributes}>${options(choices, selected)}</select></label>`;
 const form = (command, content, submit, disabled = false, className = '') => `<form data-command="${command}"${className ? ` class="${className}"` : ''}><fieldset ${disabled ? 'disabled' : ''}><div class="form-grid">${content}<div class="wide"><button type="submit">${esc(submit)}</button></div></div></fieldset></form>`;
 let serviceStatusId='',assignmentId='',floorArea='',floorSection='',floorServer='',busyCount=0;
 function reviewingGuest() {
@@ -61,7 +57,6 @@ let openingBookingIds, bookOpenedAt;
 const isNewBooking = booking => openingBookingIds && !openingBookingIds.has(booking.id);
 const newBookingMarker = booking => isNewBooking(booking) ? '<span class="badge" data-new-booking>New</span>' : '';
 let data, state, actor, serviceId = '', floorTime = '', guestQuery = '', importPlan, importCsv = '';
-const outage=createOutage({api,esc,field,select});
 const isPublic = document.body.dataset.page === 'public';
 const publicSearch = isPublic ? createPublicSearch({api,esc,field,select,notice,analytics:createAnalyticsConsent({api,esc})}) : null;
 const canEdit = () => actor && !actor.agent && ['owner', 'admin'].includes(actor.role);
@@ -82,13 +77,6 @@ const staffing=createStaffing({api,esc,field,select,form,button,guest,time,who,t
 function notice(message, kind = '') {
   const el = $('#notice'); el.textContent = message; el.dataset.kind = kind; el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   if (kind === 'error' && el.getBoundingClientRect().top < 0) el.scrollIntoView({block:'center'});
-}
-async function api(path, body, method = 'POST') {
-  const response = await fetch(path, {credentials:'same-origin', headers:body === undefined ? {} : {'Content-Type':'application/json'}, ...(body === undefined ? {} : {method, body:JSON.stringify(body)})});
-  const json = await response.json().catch(() => null);
-  if (!response.ok) { const error = new Error(json?.error || `Request failed (${response.status}). Please try again.`); error.status = response.status; throw error; }
-  if (!json) throw new Error('The server returned an unreadable response. Please refresh.');
-  return json;
 }
 function partsAt(value, timezone) {
   return Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value)).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
@@ -116,7 +104,6 @@ async function loadStaff(polling = false) {
   const floorReady=renderFloor(); renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
   await Promise.all([floorReady,guestsReady]);
   floorSync.synced(data.version);
-  outage.mount(state,actor);
 }
 // During its service the floor opens at the current quarter hour, otherwise at the service's start.
 function floorStart(s) { const now = Date.now(); return localTime(now >= Date.parse(s.startAt) && now < Date.parse(s.endAt) ? now - now % 900000 : s.startAt); }

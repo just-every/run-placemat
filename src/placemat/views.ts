@@ -5,6 +5,17 @@ import type { Actor } from './model'
 import { bookFrameHeaders, embedOrigin, isWidgetRequest } from './embed'
 
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+const placematFrame = () => themeFrame({ href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor })
+
+/** The service worker keeps this same identity-free document for offline navigation. */
+export async function outagePage(request: Request): Promise<Response> {
+  const frame = await placematFrame()
+  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Outage sheet · ${escape(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/placemat.css"><script type="module" src="/placemat-outage.js"></script></head><body data-page="outage"><header class="app-header">${frame.brand}<a class="guest-link" href="/app#floor">Live floor &amp; bookings</a></header><main class="app-main"><section class="panel"><h1>Outage sheet</h1><p>Prepare an anonymous service snapshot while online. Bookmark this page to reopen it during an outage.</p><div id="outage-preparation"><p role="status">Opening outage tools…</p></div><noscript><p>Enable JavaScript to use the encrypted outage sheet.</p></noscript></section></main></body></html>`, { headers: {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
+    'content-security-policy': `default-src 'self'; script-src 'self'; ${frame.policy}; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`,
+    'x-frame-options': 'DENY', 'x-placemat-outage-shell': '1',
+  } })
+}
 
 // 20px ink line icons for the staff navigation, as drawn.
 const icon = (paths: string) => `<svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true">${paths}</svg>`
@@ -32,8 +43,9 @@ export async function productPage(request: Request, _env: unknown, actor?: Actor
   const editor = !!actor && !actor.agent && ['owner', 'admin'].includes(actor.role)
   // The staff screen's first reads and its empty-room drawing start with the document, not after the script runs.
   const staffPreloads = `<link rel="preload" href="/api/state" as="fetch" crossorigin>${editor ? '<link rel="preload" href="/auth/operators" as="fetch" crossorigin>' : ''}<link rel="preload" href="/brand/empty-room.svg" as="image">`
-  const frame = await themeFrame({ href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor })
-  const section = (id: string, title: string, copy: string) => `<section id="${id}" class="panel"><div class="section-heading"><h2>${title}</h2><p>${copy}</p></div><div id="${id}-content"><p>Loading…</p></div></section>`
+  const frame = await placematFrame()
+  const outageLink = actor?.role === 'owner' && !actor.agent && !actor.deviceId ? '<p><a href="/app/outage">Outage sheet</a></p>' : ''
+  const section = (id: string, title: string, copy: string) => `<section id="${id}" class="panel"><div class="section-heading"><h2>${title}</h2><p>${copy}</p></div><div id="${id}-content"><p>Loading…</p></div>${id === 'floor' ? outageLink : ''}</section>`
   const body = widget
     ? allowed
       ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript></main>`
