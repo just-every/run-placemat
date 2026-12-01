@@ -158,6 +158,7 @@ export default async function journey({ request, origin, cookie, tool, docsOrigi
 
 export async function retainedEvents() {
   const h = await installation({ entry: 'tests/api/agent-worker.ts' })
+  let peer
   try {
     const manager = await h.signIn('event-manager@example.test', 'admin')
     const { actor } = await h.api('/api/state', undefined, { as: manager })
@@ -169,7 +170,7 @@ export async function retainedEvents() {
     } }, { method: 'PUT' })
     const issue = async name => (await h.api('/api/agent-keys', { name })).result
     const credential = await issue('Plan updates reader')
-    const client = token => promptClient({ request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, token })
+    const client = (token, venue = h) => promptClient({ request: (url, init) => venue.mf.dispatchFetch(url, init), origin: venue.origin, token })
     const mcp = client(credential.key)
     const discovery = await mcp(methods.discover)
     assert.ok(discovery.result._meta['com.runeditrun/capabilities'].declared.includes('events'))
@@ -219,10 +220,7 @@ export async function retainedEvents() {
     assert.equal(decision.state, 'approved')
     assert.equal(decision.at, approved.approvedAt)
     assert.equal(flagged.uri, h.origin + '/agents/reviews/' + reviewId)
-    assert.equal(flagged.decision_id, review.decision_id)
-    assert.deepEqual(flagged.classes, review.classes)
     assert.deepEqual(decision.actor, { kind: 'person', person: { id: actor.id, name: actor.name } })
-    assert.deepEqual(flagged.actor, decision.actor)
     const ids = [preparation.id, decision.id, flagged.id]
     assert.equal(new Set(ids).size, 3)
     assert.ok(ids.every(id => typeof id === 'string' && id.length))
@@ -234,15 +232,55 @@ export async function retainedEvents() {
     assert.deepEqual(await read({ after: page.cursor }), { events: [], cursor: page.cursor })
     assert.ok([reason, draft.name, draft.id].every(value => !JSON.stringify([preparation, ...page.events]).includes(value)))
 
+    const declinedPlan = await h.command('proposal.prepare', {
+      kind: 'floor.change', plan: { tableId: (await h.api('/api/state')).state.tables[0].id, retire: true },
+      reason: 'Private retirement note',
+    }, { as: manager })
+    await h.command('proposal.decline', { proposalId: declinedPlan.id }, { as: manager })
+    await h.command('proposal.approve', { proposalId: declinedPlan.id }, { as: manager, status: 409 })
+    const reviewPath = '/agents/api/reviews/' + reviewId
+    await h.api(reviewPath + '/reviewed', {}, { as: manager })
+    await h.api(reviewPath + '/reviewed', {}, { as: manager })
+    const update = await read({ after: page.cursor })
+    assert.deepEqual(update.events.map(event => event.type), ['proposal.decided', 'review.reviewed'])
+    const [decline, reviewed] = update.events
+    assert.equal(decline.uri, 'placemat://proposals/' + declinedPlan.id)
+    assert.equal(decline.state, 'declined')
+    assert.deepEqual(decline.actor, decision.actor)
+    for (const [event, state] of [[flagged, 'flagged'], [reviewed, 'reviewed']]) {
+      assert.equal(event.state, state)
+      assert.equal(event.decision, 'review')
+      assert.equal(event.decision_id, review.decision_id)
+      assert.deepEqual(event.classes, review.classes)
+      assert.deepEqual(event.actor, decision.actor)
+    }
+    assert.deepEqual(await read({ after: page.cursor }), update)
+
+    peer = await installation({ entry: 'tests/api/agent-worker.ts', origin: 'https://other-venue.example.test' })
+    const foreign = await client(credential.key, peer)(methods.call, eventRequest({ after: first.cursor }))
+    assert.equal(foreign.status, 401)
+    assert.equal(foreign.result, undefined)
+
     await h.api('/api/agent-keys/' + credential.id, undefined, { method: 'DELETE' })
     const revoked = await mcp(methods.call, eventRequest({ after: first.cursor }))
     assert.equal(revoked.status, 401)
     assert.equal(revoked.result, undefined)
     assert.ok(ids.every(id => !JSON.stringify(revoked.message).includes(id)))
     const active = await issue('Second plan updates reader')
-    assert.deepEqual(await read({ after: first.cursor }, client(active.key)), page)
-    console.log('PROBE BASE-AGENT-010: manager approval and flagged review replay in order with stable IDs; revoked credential receives no events')
-  } finally { await h.close() }
+    const complete = { events: [...page.events, ...update.events], cursor: update.cursor }
+    assert.deepEqual(await read({ after: first.cursor }, client(active.key)), complete)
+
+    const archive = await h.api('/api/backup')
+    const eventRows = records => records.filter(record => record.kind === 'part').flatMap(part => part.items)
+      .filter(item => item.table === 'agent_door_events').map(item => item.row)
+    const before = eventRows(archive)
+    assert.deepEqual(before.map(row => JSON.parse(row.event)), [preparation, ...complete.events])
+    await peer.api('/api/restore', { archive, confirm: 'RESTORE' })
+    assert.deepEqual(eventRows(await peer.api('/api/backup')), before)
+    const restored = (await peer.api('/api/agent-keys', { name: 'Restored plan updates reader' })).result
+    assert.deepEqual(await read({ after: first.cursor }, client(restored.key, peer)), { events: [decision, decline], cursor: decline.id })
+    console.log('PROBE BASE-AGENT-010: manager approvals, declines and review changes replay in order; foreign and revoked credentials are refused; retained rows survive restore')
+  } finally { await Promise.all([h.close(), peer?.close()]) }
 }
 
 export async function beforeStep(context) {

@@ -1,9 +1,9 @@
 import type { Evidence } from './audit.ts'
-import type { ClassAndFacts, Principal, Runtime, Person, ToolContext, ApprovalDisplaySummary } from './types.ts'
+import type { AgentEvent, ClassAndFacts, Principal, Runtime, Person, ToolContext, ApprovalDisplaySummary } from './types.ts'
 import { undoContext, type Effect } from './execution.ts'
 import { error, json, ToolRefusal } from './errors.ts'
 import { matchingRefs } from './people.ts'
-import { appendEvents } from './events.ts'
+import { appendEvents, eventInsert } from './events.ts'
 
 interface SavedReview { decision_id: string; tool: string; classes: ClassAndFacts[]; principal: Principal; reviewers: string[]; undo?: unknown; door: ToolContext['door']; summary?: ApprovalDisplaySummary }
 interface ReviewRecord { id: string; state: string; saved: string; marked_by: string | null; marked_at: string | null }
@@ -32,6 +32,9 @@ export async function reviewDoor(rt: Runtime, request: Request, person: Person, 
   if (request.method !== 'POST' || !['reviewed', 'flag', 'undo'].includes(action ?? '')) return error('method_not_allowed', 405)
   if (row.state === 'undoing') return error('review_conflict', 409)
   if (row.state === 'undone') return action === 'undo' ? json({ review: reviewView(rt, row) }) : error('review_closed', 409)
+  const state = action === 'flag' ? 'flagged' : action === 'undo' ? 'undone' : 'reviewed'
+  if (row.state === state) return json({ review: reviewView(rt, row) })
+  const db = rt.options.db
   const effects: Effect[] = []
   if (action === 'undo') {
     const tool = rt.tools.find(tool => tool.name === saved.tool)
@@ -39,19 +42,24 @@ export async function reviewDoor(rt: Runtime, request: Request, person: Person, 
     // Undo is a person's act with that person's current authority.
     const current = await rt.options.people.person(person.id)
     if (!current?.active || current.id !== person.id) return error('forbidden', 403)
-    const changed = await rt.options.db.prepare("UPDATE agent_door_reviews SET state='undoing' WHERE id=? AND state=?").bind(id, row.state).run()
+    const changed = await db.prepare("UPDATE agent_door_reviews SET state='undoing' WHERE id=? AND state=?").bind(id, row.state).run()
     if (!changed.meta.changes) return error('review_conflict', 409)
     try { const ctx = undoContext(rt, current, saved.door, effects); await tool.undo(saved.undo, ctx) }
-    catch (cause) { await rt.options.db.prepare('UPDATE agent_door_reviews SET state=? WHERE id=?').bind(row.state, id).run(); if (cause instanceof ToolRefusal) return error(cause.code, 409, cause.details); throw cause }
+    catch (cause) { await db.prepare('UPDATE agent_door_reviews SET state=? WHERE id=?').bind(row.state, id).run(); if (cause instanceof ToolRefusal) return error(cause.code, 409, cause.details); throw cause }
   }
-  if (action !== 'undo') {
-    const marked = await rt.options.db.prepare('UPDATE agent_door_reviews SET state=? WHERE id=? AND state=?').bind(action === 'flag' ? 'flagged' : 'reviewed', id, row.state).run()
-    if (!marked.meta.changes) return error('review_conflict', 409)
+  const event: AgentEvent = {
+    id: crypto.randomUUID(), type: 'review.' + state, uri: `${rt.options.origin}/agents/reviews/${id}`,
+    actor: { kind: 'person', person: { id: person.id, name: person.name } }, at: new Date(rt.now()).toISOString(),
+    state, decision: 'review', decision_id: saved.decision_id, classes: saved.classes,
   }
-  row.state = action === 'flag' ? 'flagged' : action === 'undo' ? 'undone' : 'reviewed'
-  row.marked_by = person.id; row.marked_at = new Date(rt.now()).toISOString()
-  await rt.options.db.prepare('UPDATE agent_door_reviews SET state=?,marked_by=?,marked_at=? WHERE id=?').bind(row.state, person.id, row.marked_at, id).run()
-  if (action === 'flag') effects.push({ type: 'review.flagged', uri: `${rt.options.origin}/agents/reviews/${id}`, data: { classes: saved.classes, decision_id: saved.decision_id } })
-  await appendEvents(rt, effects.map(effect => ({ ...effect, actor: { kind: 'person', person: { id: person.id, name: person.name } } })))
-  return json({ review: reviewView(rt, row) })
+  // A conflicting mark has no event. Commit the transition and its event together.
+  const [marked] = await db.batch([
+    db.prepare('UPDATE agent_door_reviews SET state=?,marked_by=?,marked_at=? WHERE id=? AND state=?')
+      .bind(state, person.id, event.at, id, action === 'undo' ? 'undoing' : row.state),
+    eventInsert(db, event, true),
+  ])
+  if (!marked!.meta.changes) return error('review_conflict', 409)
+  await rt.options.onEvent?.(event)
+  await appendEvents(rt, effects.map(effect => ({ ...effect, actor: event.actor })))
+  return json({ review: reviewView(rt, { ...row, state, marked_by: person.id, marked_at: event.at }) })
 }

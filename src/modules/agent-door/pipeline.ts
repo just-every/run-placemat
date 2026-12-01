@@ -171,7 +171,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
         result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) })
       effected = true
       await saveCall(rt, principal, claimKey, result)
-      await appendEvents(rt, [{ type: 'approval.pending', uri: result.approval!.url, actor: { kind: 'agent', ...preparedBy(principal) }, data: { decision_id: row.id, classes } }])
+      await appendEvents(rt, [{ type: 'approval.pending', uri: result.approval!.url, actor: { kind: 'agent', ...preparedBy(principal) }, data: { decision_id: row.id, classes, decision: 'approval', state: 'pending' } }])
     } else {
       // Once execution begins, retain the claim even on an unexpected failure:
       // an action may already have committed and must never be executed twice.

@@ -55,11 +55,19 @@ separate signed `/auth/owner-claim` production handler retains its purpose.
 Call `placemat.events.list` at `/mcp` with the `events:read` scope. Results
 contain event IDs, types, record URIs, actors and timestamps. Native plan
 approvals and declines, agent preparation, and company-door approvals and
-review flags appear in the feed. Each read checks the sponsor's current access.
+review changes appear in the feed. For native plans, `proposal.prepared` and
+`proposal.decided` include the plan state. Company-door events include
+`approval.pending`, `approval.decided`, `review.flagged` and `review.reviewed`
+with the class, policy decision and state. Each read checks the sponsor's
+current access.
 
 Pass `limit` from 1 to 200 (default 100), then pass the returned `cursor` as
 `after` to read later events. Reusing a cursor replays visible events in their
 original order with the same IDs, which also lets clients deduplicate.
+
+Owner backups retain event rows and IDs. After a restore at a new origin,
+native proposal updates remain readable with new credentials. Company-door
+approval and review URLs belong to the origin that issued them.
 
 ## Coordinator jobs
 
