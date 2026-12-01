@@ -85,6 +85,19 @@ async function manager(db:D1Database,actor:Actor){
  const native=await db.prepare('SELECT role,status FROM oa_operators WHERE id=?').bind(actor.id).first<{role:string;status:string}>()
  if(!native||native.status!=='active'||native.role!==actor.role)fail(403,'An active native venue manager is required.')
 }
+function isInquiryHost(s:State,actor:Actor){
+ return actor.role==='host'&&!actor.agent&&!actor.deviceId&&s.hostIds?.includes(actor.id)
+}
+function staffThread(row:Inquiry){
+ return {...row,tokenHash:undefined}
+}
+export function staffInquiryState(s:State,actor:Actor):State{
+ if(!actor.agent&&!actor.deviceId&&['owner','admin'].includes(actor.role))return s
+ const inquiries=isInquiryHost(s,actor)?(s.inquiries??[]).filter(row=>row.ownerId===actor.id).map(staffThread):[]
+ const audit=s.audit.map(entry=>entry.changes?.some(change=>change.kind==='inquiries')
+  ?{...entry,changes:entry.changes.filter(change=>change.kind!=='inquiries')}:entry)
+ return {...s,inquiries,audit}
+}
 function offeredFit(s:State,row:Inquiry,offer:Pick<InquiryOffer,'serviceId'|'startAt'|'partySize'|'requiredArea'|'requiredAccessTags'>,now:string){
  const service=serviceBy(s,offer.serviceId)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
@@ -116,14 +129,22 @@ function makeOffer(s:State,row:Inquiry,p:any,now:string):InquiryOffer{
 
 /** The existing dispatcher performs its atomic save and common command audit. */
 export async function executeInquiry(s:State,actor:Actor,command:string,p:any,now:string,db:D1Database){
- await manager(db,actor)
+ const hostReply=command==='inquiry.reply'&&isInquiryHost(s,actor)
+ if(!hostReply)await manager(db,actor)
  now=instant(now,'Command time')
- const row=rows(s).find(row=>row.id===(p.inquiryId??p.id))??fail(404,'Inquiry not found.')
+ const row=rows(s).find(row=>row.id===(p.inquiryId??p.id))
+ if(hostReply){
+  if(!row||row.ownerId!==actor.id)fail(403,'Hosts can reply only to inquiries assigned to them.')
+  if(Object.keys(p).some(key=>!['inquiryId','id','message'].includes(key)))fail(403,'A venue manager is required to change an inquiry or make an offer.')
+  const native=await db.prepare("SELECT id FROM oa_operators WHERE id=? AND role='member' AND status='active'").bind(actor.id).first()
+  if(!native)fail(403,'An active native host is required.')
+ }
+ if(!row)return fail(404,'Inquiry not found.')
  if(!active(row))fail(409,'This inquiry is resolved.')
  if(command==='inquiry.assign'){
   const ownerId=text(p.ownerId,'Inquiry owner',100)
-  const owner=await db.prepare("SELECT id FROM oa_operators WHERE id=? AND role IN ('owner','admin') AND status='active'").bind(ownerId).first<{id:string}>()
-  if(!owner)fail(409,'Choose an active native venue manager as inquiry owner.')
+  const owner=await db.prepare("SELECT role FROM oa_operators WHERE id=? AND status='active'").bind(ownerId).first<{role:string}>()
+  if(!owner||!(['owner','admin'].includes(owner.role)||owner.role==='member'&&s.hostIds?.includes(ownerId)))fail(409,'Choose an active venue manager or host as inquiry owner.')
   row.ownerId=ownerId;if(p.replyDueAt!==undefined)row.replyDueAt=due(p.replyDueAt,now)
  }else if(command==='inquiry.reply'){
   const offerPayload=p.offer??p,hasOffer=p.offer!==undefined||p.serviceId!==undefined||p.startAt!==undefined
@@ -151,5 +172,5 @@ export async function executeInquiry(s:State,actor:Actor,command:string,p:any,no
   return {id:row.id,inquiry:row,booking,before:[guestGuard(db,{guest:{id:row.guestId},fresh:false,hashes:[]})]}
  }else fail(400,'Unknown inquiry command.')
  row.updatedAt=now
- return row
+ return hostReply?staffThread(row):row
 }

@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 45 partial, 47 missing; 148 total.
+Inventory: 57 done, 45 partial, 46 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | ROLE-001 | done | `src/placemat/access.ts`; `src/placemat/http.ts`; `src/placemat/group.ts`; `src/placemat/group-access.ts`; `src/placemat/group-store.ts`; `tests/api/group.test.mjs`; `tests/group-ui.mjs` |
 | ROLE-002 | done | `tests/api/flows.test.mjs`; `tests/pacing-ui.mjs` |
 | ROLE-003 | done | `src/placemat/access.ts`; `src/placemat/http.ts`; `src/placemat/preshift.ts`; `src/placemat/service-notes.ts`; `tests/api/server-role.test.mjs`; `tests/api/preshift.test.mjs`; `tests/server-ui.mjs`; `tests/api/pacing.test.mjs`; `tests/pacing-ui.mjs` |
-| ROLE-009 | missing |  |
+| ROLE-009 | done | `src/placemat/inquiries.ts`; `src/placemat/commands.ts`; `src/placemat/http.ts`; `public/placemat-inquiries.js`; `tests/api/inquiries.test.mjs`; `tests/inquiries-ui.mjs` |
 | ROLE-010 | missing |  |
 | ROLE-004 | partial | `src/placemat/access.ts`; `src/placemat/http.ts`; `src/placemat/finance.ts`; `src/placemat/finance-view.ts`; `tests/api/finance-role.test.mjs`; `tests/finance-ui.mjs` |
 | SEC-001 | partial | `src/modules/operator-auth/accounts/admin.mjs`; `src/modules/operator-auth/accounts/native.mjs`; `tests/runtime.mjs`; `tests/api/flows.test.mjs` |
