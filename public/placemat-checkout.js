@@ -1,7 +1,9 @@
 import {cartSummary} from './placemat-experience-options.js'
 /* Recovery keeps only this tab's random checkout capability, never contact or request text. */
 export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onReleased}){
- const key='placemat-checkout',random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
+ const {socialLinkId}=document.body.dataset
+ const key=socialLinkId?`placemat-checkout:${socialLinkId}`:'placemat-checkout'
+ const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
  let capability,payload,expiryTimer
  // Embedded browsers may refuse web storage. The frame's own history still
  // retains its random capability across reloads, without contact or request text.
@@ -16,8 +18,8 @@ export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onRel
  }
  async function reserve(booking){
   if(!capability)retain({requestId:crypto.randomUUID(),token:random()})
-  payload=booking
-  const view=await api('/api/public/booking-holds',{...capability,booking,ttlSeconds:300})
+  payload=socialLinkId?{...booking,socialLinkId}:booking
+  const view=await api('/api/public/booking-holds',{...capability,booking:payload,ttlSeconds:300})
   if(view.status==='completed'){clearInterval(expiryTimer);onConfirmed(view.result);return view}
   if(view.status!=='active')throw new Error('This hold expired or was released. Release it and choose a new time.')
   return view
@@ -26,7 +28,7 @@ export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onRel
   if(!booking)throw new Error('Recover this hold or release it before starting a new reservation.')
   const view=await reserve(booking)
   if(view.status==='completed')return view.result
-  const result=(await api('/api/public/book',{...booking,checkout:capability})).result
+  const result=(await api('/api/public/book',{...payload,checkout:capability})).result
   clearInterval(expiryTimer);return result
  }
  async function recover(){

@@ -4,6 +4,7 @@ import {bookingFit,instant,serviceBy} from './availability'
 import {checkBookingRules} from './booking-rules'
 import {searchTables} from './reservation-search'
 import {servingFor} from './staffing-capacity'
+import {socialBookingAttribution} from './social-booking-links'
 import {fail,id,number,type CombinationSnapshot,type ServingAssignment} from './model'
 import {hash,load} from './store'
 
@@ -58,6 +59,7 @@ export async function createHold(db:D1Database,p:HoldInput){
  const {requestHash,tokenHash,payloadHash}=await identity(p,true),previous=await find(db,requestHash)
  if(previous)return view(await protectCompleted(db,authorize(previous,tokenHash,payloadHash)))
  const {state:s,version}=await load(db),booking=p.booking!,service=serviceBy(s,booking.serviceId)
+ socialBookingAttribution(s,booking.socialLinkId,booking.embedOrigin)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
  const partySize=number(booking.partySize,'Party size',1,500),startAt=instant(booking.startAt,'Arrival')
  if(Date.parse(startAt)<=Date.now())fail(409,'Choose a future arrival.')
