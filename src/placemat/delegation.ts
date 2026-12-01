@@ -45,6 +45,7 @@ export async function authorizeReports(db:D1Database,actor:Actor,request:Request
  if(actor.role==='lead'&&(request.method!=='GET'||!['/api/reports/reservations','/api/reports/performance'].includes(url.pathname)))fail(403,'Shift leads have read-only reservation and performance JSON; no exports or report publication.')
  const {state}=await import('./store').then(m=>m.load(db)),scope=state.reportScopes?.[actor.id]
  if(scope===undefined&&actor.role==='admin')return
+ if(url.pathname==='/api/reports/repeat-visits')fail(403,'Repeat-visit cohorts require venue-wide report access.')
  let serviceId=request.method==='POST'?(await jsonBody(request.clone())).serviceId:url.searchParams.get('serviceId')
  const snapshot=url.searchParams.get('snapshot')
  if(snapshot){const row=await db.prepare('SELECT service_id FROM pm_performance_reports WHERE id=?').bind(snapshot).first<{service_id:string}>();if(!row||serviceId&&serviceId!==row.service_id)fail(403,'Choose a report inside your permitted service scope.');serviceId=row!.service_id}

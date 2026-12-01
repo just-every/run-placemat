@@ -1,4 +1,4 @@
-import { fail, type Booking, type State } from './model'
+import { fail, type Booking, type Guest, type State } from './model'
 
 const sources = ['online', 'phone', 'walk-in', 'waitlist'] as const
 const statuses = ['booked', 'seated', 'completed', 'cancelled', 'no-show'] as const
@@ -140,6 +140,41 @@ export function reservationReport(state: State, search: URLSearchParams, now: Da
 }
 
 export type ReservationReport = ReturnType<typeof reservationReport>
+
+/** Each guest belongs to their first attended reservation month and counts once per return month. */
+export function repeatVisitCohorts(state: State, guests: Guest[], now: Date = new Date()) {
+  const formatter = new Intl.DateTimeFormat('en-US', { timeZone: state.venue.timezone, year: 'numeric', month: '2-digit' })
+  const localMonth = (date: Date) => {
+    const parts = formatter.formatToParts(date)
+    return `${parts.find(part => part.type === 'year')!.value.padStart(4, '0')}-${parts.find(part => part.type === 'month')!.value}`
+  }
+  const guestIds = new Set(guests.filter(guest => !guest.erased && !guest.mergedInto).map(guest => guest.id))
+  const monthsByGuest = new Map<string, Set<string>>()
+  let throughMonth = localMonth(now)
+  for (const booking of state.bookings) {
+    if (!guestIds.has(booking.guestId) || (booking.status !== 'seated' && booking.status !== 'completed')) continue
+    const month = localMonth(new Date(booking.startAt))
+    const months = monthsByGuest.get(booking.guestId) ?? new Set<string>()
+    months.add(month)
+    monthsByGuest.set(booking.guestId, months)
+    if (month > throughMonth) throughMonth = month
+  }
+  const cohorts = new Map<string, { guests: number; returning: Map<string, number> }>()
+  for (const months of monthsByGuest.values()) {
+    const [firstMonth, ...laterMonths] = [...months].sort()
+    const cohort = cohorts.get(firstMonth) ?? { guests: 0, returning: new Map<string, number>() }
+    cohort.guests++
+    for (const month of laterMonths) cohort.returning.set(month, (cohort.returning.get(month) ?? 0) + 1)
+    cohorts.set(firstMonth, cohort)
+  }
+  return {
+    venue: state.venue.name, timezone: state.venue.timezone, throughMonth,
+    cohorts: [...cohorts].sort(([a], [b]) => b.localeCompare(a)).map(([firstMonth, { guests, returning }]) => ({
+      firstMonth, guests,
+      returns: [...returning].sort(([a], [b]) => a.localeCompare(b)).map(([month, guests]) => ({ month, guests })),
+    })),
+  }
+}
 
 function csvCell(value: unknown): string {
   let text = value === null || value === undefined ? '' : String(value)

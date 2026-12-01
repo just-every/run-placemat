@@ -24,6 +24,9 @@ try{
    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
    await page.getByRole('link',{name:'Reservation reports',exact:true}).click()
+   const cohorts=page.getByRole('region',{name:'Repeat-visit cohorts'})
+   await cohorts.getByLabel('First visit month').waitFor()
+   await cohorts.getByText(/3 guests in the .* cohort/).waitFor()
    await page.locator('#performance-result [data-performance-publish]').waitFor()
    const shot=async(name,locator=page.locator('#performance-content'))=>{
     if(shots)await locator.screenshot({path:resolve(shots,`REPORT-002-${name}-${width}.png`)})

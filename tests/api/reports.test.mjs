@@ -3,6 +3,70 @@ import assert from 'node:assert/strict'
 import {installation,publicGuest} from './harness.mjs'
 import {performanceService} from './performance-fixture.mjs'
 
+test('REPORT-003: first attendance and distinct monthly returns use venue time and respect privacy and report access',async()=>{
+ const h=await installation();try{
+  const path='/api/reports/repeat-visits',timezone='America/Los_Angeles'
+  await h.command('venue.update',{name:'Cedar & Salt',timezone})
+  for(let i=1;i<=4;i++)await h.command('table.save',{label:`T${i}`,seats:4,x:20*i,y:30})
+  assert.deepEqual((await h.api(path)).cohorts,[])
+  const year=new Date().getUTCFullYear()+1
+  async function publish(date,startHour=18){
+   const at=hour=>`${year}-${date}T${String(hour).padStart(2,'0')}:00:00Z`
+   const shift=await h.command('service.save',{name:`Dinner ${date}`,startAt:at(startHour),endAt:at(startHour+5),turnMinutes:60,coverLimit:40})
+   const review=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:shift.id},reason:'Open cohort fixture dinner'})
+   await h.command('proposal.approve',{proposalId:review.id})
+   return shift
+  }
+  const january=await publish('01-20'),boundary=await publish('02-01',6)
+  const february=await publish('02-06'),laterFebruary=await publish('02-17'),april=await publish('04-08')
+  async function visit(shift,guest,status,startAt=shift.startAt){
+   const {result:booking}=await h.api('/api/public/book',publicGuest(shift,guest,{startAt}),{as:'',status:201})
+   if(status==='booked')return
+   if(status==='completed')await h.command('booking.status',{bookingId:booking.id,status:'seated'})
+   await h.command('booking.status',{bookingId:booking.id,status})
+   if(status==='completed')await h.command('booking.stage',{bookingId:booking.id,stage:'ready'})
+  }
+  // Record later visits first. The boundary shift starts in January locally;
+  // its 08:00 UTC booking starts in February, two hours after the first booking.
+  await visit(april,0,'completed')
+  await visit(february,0,'completed')
+  await visit(boundary,0,'completed')
+  await visit(boundary,0,'completed',`${year}-02-01T08:00:00Z`)
+  await visit(boundary,1,'completed')
+  await visit(february,1,'cancelled')
+  await visit(laterFebruary,1,'no-show')
+  await visit(april,1,'booked')
+  await visit(january,2,'cancelled')
+  await visit(boundary,2,'no-show')
+  await visit(february,2,'completed')
+  await visit(january,3,'completed')
+  await visit(february,3,'completed')
+  await visit(laterFebruary,4,'seated')
+
+  const manager=await h.signIn('cohort-manager@example.test','admin'),member=await h.signIn('cohort-member@example.test')
+  await h.api(path,undefined,{as:'',status:401})
+  await h.api(path,undefined,{as:member,status:403})
+  await h.api(path,{},{status:405})
+  const report=await h.api(path,undefined,{as:manager})
+  const expected=(guests,returns)=>[
+   {firstMonth:`${year}-02`,guests:2,returns:[]},
+   {firstMonth:`${year}-01`,guests,returns:[{month:`${year}-02`,guests:returns},{month:`${year}-04`,guests:1}]},
+  ]
+  assert.deepEqual(report,{venue:'Cedar & Salt',timezone,throughMonth:`${year}-04`,cohorts:expected(3,2)})
+
+  const managerId=(await h.api('/api/state',undefined,{as:manager})).actor.id
+  await h.command('team.reports',{operatorId:managerId,serviceIds:[february.id]})
+  await h.api(path+'?serviceId='+february.id,undefined,{as:manager,status:403})
+
+  const erased=(await h.api('/api/state')).guests.find(guest=>guest.email==='guest3@example.test')
+  const rules=Object.fromEntries(['guestNotes','messageContent','imports','financialEvidence'].map(key=>[key,{days:365,ground:'Recorded venue retention review'}]))
+  await h.api('/api/privacy/policy',{version:0,rules})
+  const {review}=await h.api('/api/privacy/erase-preview',{guestId:erased.id})
+  await h.api('/api/privacy/erase',{guestId:erased.id,confirm:'ERASE',review})
+  assert.deepEqual((await h.api(path)).cohorts,expected(2,1))
+ }finally{await h.close()}
+})
+
 // Real commands and booking doors supply every row; reports never use a seeded store.
 test('REPORT-001: venue-local shift filters, cover denominators, drilldowns and CSV reconcile through manager HTTP doors',async()=>{
  const h=await installation();try{
