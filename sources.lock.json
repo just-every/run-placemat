@@ -361,6 +361,10 @@
       "sha256": "c2e3e19e5dc89386db3061c1b3b7ef6f2a6d93264c6ca48f534e56acf32fdf3a",
       "executable": false
     },
+    "fixtures/resy-guestbook.csv": {
+      "sha256": "5503803d5144d5546d9e38523e1ed7f81293d0b76697e27a6c1f2713c18b08dd",
+      "executable": false
+    },
     "fixtures/tablein-guests.csv": {
       "sha256": "2ad232b8a4ff4a7ce555224bb1301a46feaf100cafd3be10e466dcc462622de2",
       "executable": false
@@ -4646,7 +4650,7 @@
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
-      "sha256": "3c61a168a44061581637703ec480c79b974883b4596b435a19dfb19fb294f605",
+      "sha256": "ec6d16be5b6b149054bf89091b79c8dd296cb330d10bcc2913ddbfb5450c1942",
       "executable": false
     },
     "src/placemat/import/conflict.ts": {
@@ -4654,15 +4658,19 @@
       "executable": false
     },
     "src/placemat/import/context.ts": {
-      "sha256": "ec3c540cd349bc29dce9775b8dcc50ab9b75ef2d80d13f80782842120661a53c",
+      "sha256": "7730ce752016dc9c44fd5f09c9adb53098fe371f1b63b3dd66900f404a0612bd",
       "executable": false
     },
     "src/placemat/import/csv.ts": {
-      "sha256": "8fe318ae70bbeff480d06f14f31e2b21c2422e1de95bedabe6828a9e562e3ac0",
+      "sha256": "65bd229c900a13e4e9633b5d74b8e7f7062eca725e9bf10ce5fdf0234e55111f",
       "executable": false
     },
     "src/placemat/import/erase.ts": {
-      "sha256": "2d6ff47834e1ae382e90a96c4c0064a57297fe982716ddba39052ce6cb19be78",
+      "sha256": "395f3b20a2c6a23ec1dd3b3d5a927fd6904613bcf66bc12fc8bd8078774760f6",
+      "executable": false
+    },
+    "src/placemat/import/formats.ts": {
+      "sha256": "408653852c5ad1e9296b23025b80108ed59241ac9bbcbd2aadd98917479c542b",
       "executable": false
     },
     "src/placemat/import/identity.ts": {
@@ -4670,7 +4678,7 @@
       "executable": false
     },
     "src/placemat/import/index.ts": {
-      "sha256": "551fb7043168ca2e712217e85691162c00bd339703f90e987af9e21f32d3aba7",
+      "sha256": "52121ce4d49cc963fc410f0c5a4d1952a208cdc56d0179357b4976bf45167bd0",
       "executable": false
     },
     "src/placemat/import/kit.ts": {
@@ -4678,7 +4686,11 @@
       "executable": false
     },
     "src/placemat/import/plan.ts": {
-      "sha256": "a624b25152a3e5e4fea887335a4bc6ab78feadcc2e20418ce25d39fa01df462f",
+      "sha256": "57ed6b024b5bfb89d743abf7479bb482f61e5089034ea9240fd9e4c8a74f7e62",
+      "executable": false
+    },
+    "src/placemat/import/resy.ts": {
+      "sha256": "6251f16d427b7b45fc5874dec97bce9ee2e6c679fcea39e2a14aded0895da1dd",
       "executable": false
     },
     "src/placemat/inquiries.ts": {

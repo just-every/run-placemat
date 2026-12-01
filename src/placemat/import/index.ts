@@ -1,6 +1,7 @@
 import type { Bindings } from '../../auth.server'
 import { Problem,type Actor } from '../model'
 import { requestContext } from './context'
+import { guestImportFormats } from './formats'
 import { reviewCsv } from './plan'
 import { editedAfterImport } from './conflict'
 import { applyD1ImportBatches,createD1ImportJob,readD1ImportJob,undoD1Import,rollbackD1Import,sha256,type D1ImportContext } from './kit'
@@ -20,10 +21,28 @@ async function body(request:Request):Promise<Record<string,unknown>>{
  return value
 }
 function required(value:unknown,name:string,max=256):string{if(typeof value!=='string'||!value||value.length>max)throw new Problem(400,name+' is required.');return value}
-async function journal(context:D1ImportContext){
- const predicate=context.authorization.predicate('read',context.destination)
- const {results}=await context.storage.database.prepare(`SELECT id FROM ik_jobs WHERE destination=? AND namespace=? AND principal_id=? AND (${predicate.sql}) ORDER BY rowid DESC LIMIT 30`).bind(context.destination,context.namespace,context.authorization.principalId,...predicate.params??[]).all()
- const jobs=[];for(const row of results)jobs.push(await readD1ImportJob(row.id,context))
+async function journalRows(context: D1ImportContext, jobId?: string) {
+ const predicate = context.authorization.predicate('read', context.destination)
+ const scope = jobId ? ' AND id=?' : ''
+ const formats = JSON.stringify(guestImportFormats.map(f => [f.namespace, f.mappingVersion]))
+ const {results} = await context.storage.database.prepare(`SELECT id, namespace, mapping_version FROM ik_jobs
+  WHERE destination=? AND principal_id=? AND EXISTS(SELECT 1 FROM json_each(?)
+   WHERE json_extract(value,'$[0]')=namespace AND json_extract(value,'$[1]')=mapping_version)
+  AND (${predicate.sql})${scope} ORDER BY rowid DESC LIMIT 30`)
+  .bind(context.destination, context.authorization.principalId, formats, ...predicate.params ?? [], ...jobId ? [jobId] : [])
+  .all<{id:string; namespace:string; mapping_version:string}>()
+ return results.map(row => ({id:row.id, context:{...context, namespace:row.namespace, mappingVersion:row.mapping_version}}))
+}
+
+async function jobContext(context: D1ImportContext, jobId: string) {
+ const [job] = await journalRows(context, jobId)
+ if (!job) throw new Problem(404, 'Import job not found.')
+ return job.context
+}
+
+async function journal(context: D1ImportContext) {
+ const jobs = []
+ for (const row of await journalRows(context)) jobs.push(await readD1ImportJob(row.id, row.context))
  return {jobs}
 }
 
@@ -34,16 +53,16 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
  try{
   if(!['GET','POST'].includes(request.method))throw new Problem(405,'Method not allowed.')
   if(request.method==='POST'&&request.headers.get('Origin')!==env.AUTH_ORIGIN)throw new Problem(403,'Exact same-origin request required.')
-  const context=await requestContext(request,env,actor)
+  const base=await requestContext(request,env,actor)
   if(request.method==='GET'){
-   if(path==='/api/import/journal')return response(await journal(context))
+   if(path==='/api/import/journal')return response(await journal(base))
    const match=/^\/api\/import\/journal\/([a-zA-Z0-9-]+)$/.exec(path)
-   if(match)return response({job:await readD1ImportJob(match[1],context)})
+   if(match)return response({job:await readD1ImportJob(match[1],await jobContext(base,match[1]))})
    throw new Problem(404,'Move-in endpoint not found.')
   }
   const input=await body(request)
   if(path==='/api/import/dry-run'||path==='/api/import/apply'){
-   const csv=required(input.csv,'csv',64*1024),review=await reviewCsv(csv,context),{plan}=review
+   const csv=required(input.csv,'csv',64*1024),review=await reviewCsv(csv,base),{plan,context}=review
    if(path.endsWith('/dry-run'))return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,preview:review.preview,canApply:review.canApply})
    if(input.confirm!==plan.fingerprint)throw new Problem(409,'Plan confirmation differs. Run dry-run again and confirm its exact fingerprint.')
    if(!review.canApply)throw new Problem(422,'Resolve every dry-run error before applying.')
@@ -54,6 +73,7 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
   if(path==='/api/import/undo'){
    if(input.confirm!=='UNDO')throw new Problem(400,'Confirm undo with UNDO.')
    const jobId=required(input.jobId,'jobId'),fingerprint=required(input.fingerprint,'fingerprint')
+   const context=await jobContext(base,jobId)
    context.reviewedFingerprint=fingerprint
    const job=await readD1ImportJob(jobId,context)
    try{return response({job:await (['queued','applying','failed','rolling_back','rolled_back'].includes(job.state)?rollbackD1Import(jobId,context):undoD1Import(jobId,context))})}

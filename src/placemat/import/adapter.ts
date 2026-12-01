@@ -2,8 +2,6 @@ import { guestIdentityHashes } from './identity'
 import { canonicalJson, type D1TargetAdapter, type TargetRow, type D1Sql } from './kit'
 
 export const DESTINATION='placemat'
-export const NAMESPACE='tablein-documented-csv'
-export const MAPPING_VERSION='tablein-guests-history-v1'
 const sql=(sql:string,...params:any[]):D1Sql=>({sql,params})
 const revisionSql="CASE WHEN r.native_version=g.version THEN r.revision ELSE 'native:'||g.version END"
 export const normalizedPhoneSql="(WITH RECURSIVE digits(rest,out) AS (SELECT coalesce(json_extract(data,'$.phone'),''),'' UNION ALL SELECT substr(rest,2),out||CASE WHEN substr(rest,1,1) GLOB '[0-9]' THEN substr(rest,1,1) ELSE '' END FROM digits WHERE length(rest)>0) SELECT out FROM digits WHERE rest='' LIMIT 1)"

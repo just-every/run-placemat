@@ -1,10 +1,11 @@
 import { operatorAuth, type Bindings } from '../../auth.server'
 import { Problem, type Actor } from '../model'
-import { guestTargets, DESTINATION,NAMESPACE,MAPPING_VERSION } from './adapter'
+import { guestTargets, DESTINATION } from './adapter'
+import { TABLEIN } from './formats'
 import type { D1ImportContext,D1Database,D1Sql } from './kit'
 
 export function requireOwner(actor:Actor){if(actor.agent||actor.role!=='owner')throw new Problem(403,'A native owner must approve move-in and erasure.')}
-export function contextWithAuthority(db:D1Database,principalId:string,predicate:()=>D1Sql):D1ImportContext{return {destination:DESTINATION,namespace:NAMESPACE,mappingVersion:MAPPING_VERSION,batchSize:10,maxBatches:3,storage:{database:db,targets:guestTargets},authorization:{principalId,predicate}}}
+export function contextWithAuthority(db:D1Database,principalId:string,predicate:()=>D1Sql):D1ImportContext{return {destination:DESTINATION,namespace:TABLEIN.namespace,mappingVersion:TABLEIN.mappingVersion,batchSize:10,maxBatches:3,storage:{database:db,targets:guestTargets},authorization:{principalId,predicate}}}
 export async function requestContext(request:Request,env:Bindings,actor:Actor){
  requireOwner(actor)
  const session=await operatorAuth(env).getSession(request)
