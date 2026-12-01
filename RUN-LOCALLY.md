@@ -63,6 +63,14 @@ rer dev
 Apply the same PATH in a new shell before running checks. The checkout's
 `package.json` also specifies the exact RER package version for project verbs.
 
+## Launch in a Linux container
+
+If first-run setup reaches the application and then fails during process
+cleanup, check that the container has an init process that reaps exited
+children. Start a Docker container with `--init`, or, inside a container with
+Tini installed, run `tini -s -- rer dev --foreground` from the checkout.
+Rerunning the launch keeps the saved owner and resumes setup.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

@@ -26,7 +26,7 @@ If you already have a clone or worktree, change into its root and run `rer dev`.
 
 The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open `RER_OPEN` on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Treat the link as a credential. Some launcher versions print it again in the ready summary. Local development sends no email. A fresh installation is empty.
 
-Rerun `rer dev` from the checkout to resume an interrupted launch. Use the address printed as `RER_READY`. Stop with `rer dev --stop` or Ctrl-C. For a real owner mailbox, see [Install for a real owner](RUN-LOCALLY.md#install-for-a-real-owner). For runtime download failures, see [the pinned toolchain fallback](RUN-LOCALLY.md#use-the-pinned-toolchain-from-npm).
+Rerun `rer dev` from the checkout to resume an interrupted launch. Use the address printed as `RER_READY`. Stop with `rer dev --stop` or Ctrl-C. For a real owner mailbox, see [Install for a real owner](RUN-LOCALLY.md#install-for-a-real-owner). For runtime download failures, see [the pinned toolchain fallback](RUN-LOCALLY.md#use-the-pinned-toolchain-from-npm). For Linux containers, see [launch with an init process](RUN-LOCALLY.md#launch-in-a-linux-container).
 
 ## Run Friday dinner
 

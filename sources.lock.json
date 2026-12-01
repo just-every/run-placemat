@@ -1106,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2e5b8352e23493e395ac866f69779a9b17dc30b8ede095d6180e2ecdb5444108",
+      "sha256": "3229160bfaf0fdd309b5ee7e3dafe53deeb11d854c01f8ca194a4eab4b203e63",
       "executable": false
     },
     "RELEASE.json": {
@@ -1122,7 +1122,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "4a5360fd212cb4d1371094be437b389ee8ad59749bfeb2e356d3c1c0ac6813bf",
+      "sha256": "c6eaf3c0e00391369bc566dc142ee8e2a549b64264d1036e0df978c3264807da",
       "executable": false
     },
     "scripts/booking-management-sandbox.mjs": {
