@@ -251,12 +251,11 @@ test('Declared needs: exact staff review, stale clarification, dated corrections
  }finally{await h.close();await restored.close()}
 })
 
-test('Diner verification attaches only one booking and supports independent devices with revocable venue preferences',async()=>{
+test('Diner verification and revocation preserve booking scope and account custody',async()=>{
  const {verifiedDinerJourney,dinerManagementJourney}=await import('./diner-journeys.mjs')
  await verifiedDinerJourney()
  await dinerManagementJourney()
-})
-test('Diner credentials expire and stay out of archives while guest erasure removes account custody',async()=>{
+
  const {dinerCustodyJourney,failedDinerMailJourney}=await import('./diner-journeys.mjs')
  const {groupGuestCustodyJourney}=await import('./group-guest-journey.mjs')
  await groupGuestCustodyJourney()

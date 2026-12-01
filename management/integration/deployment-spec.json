@@ -342,6 +342,12 @@
       "name": "0061_group_benchmark.sql",
       "sha256": "38e4bf88a932c39815ab33a3da492c06a4dff31318c4bcd3776f20e498f5a2a6",
       "sql": "-- Participation is local to the current group and is not restored from backups.\nCREATE TABLE pm_group_benchmark (\n id INTEGER PRIMARY KEY CHECK(id=1)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0062_pos_check_matches.sql",
+      "sha256": "8d6c09d752cba0f812f0518282e4978fec54e452a41c1b8b7b920e129319e68b",
+      "sql": "CREATE TABLE pm_pos_checks (\n id TEXT PRIMARY KEY NOT NULL,\n group_id TEXT NOT NULL,\n position INTEGER NOT NULL CHECK(position > 0),\n reference TEXT NOT NULL,\n local_date TEXT NOT NULL,\n table_id TEXT NOT NULL,\n table_label TEXT NOT NULL,\n checked_at TEXT NOT NULL,\n recorded_at TEXT NOT NULL,\n recorded_by TEXT NOT NULL,\n UNIQUE(local_date, reference),\n UNIQUE(group_id, position)\n);\n\nCREATE TABLE pm_pos_check_splits (\n id TEXT PRIMARY KEY NOT NULL,\n check_id TEXT NOT NULL REFERENCES pm_pos_checks(id),\n position INTEGER NOT NULL CHECK(position > 0),\n amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 100000000),\n UNIQUE(check_id, position)\n);\n\nCREATE TABLE pm_pos_match_events (\n split_id TEXT NOT NULL REFERENCES pm_pos_check_splits(id),\n revision INTEGER NOT NULL CHECK(revision > 0),\n action TEXT NOT NULL CHECK(action IN ('matched','reversed')),\n guest_id TEXT REFERENCES pm_guests(id) ON DELETE SET NULL,\n booking_id TEXT,\n actor_id TEXT NOT NULL,\n at TEXT NOT NULL,\n reason TEXT NOT NULL DEFAULT '',\n PRIMARY KEY(split_id, revision)\n);\n\nCREATE INDEX pm_pos_match_events_guest ON pm_pos_match_events(guest_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

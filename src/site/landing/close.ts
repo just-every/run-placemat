@@ -8,7 +8,7 @@ const fact = (icon: Parameters<typeof glyph>[0], label: string, value = '') => `
 const line = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`
 
 export const close = () => section('close', '10:40',
-  `<div class="cl-copy">${eyebrow('10:40 PM · Close', sky.moon, true)}${heading('close', 'Every guest, remembered.')}${lede('Each check from your POS lands on the guest. Next visit, the host already knows.')}</div>`
+  `<div class="cl-copy">${eyebrow('10:40 PM · Close', sky.moon, true)}${heading('close', 'Every guest, remembered.')}${lede('Record checks from your POS and match each split to a guest profile. Next visit, their attributed spend is there.')}</div>`
   + `<div class="cl-cards"><div class="card cl-guest"><p class="who">${avatar('PR', 'sky')}<b>Priya Raman</b></p>`
   + `<p class="tags"><span class="tg tg-green">Regular · ${priya.visits} visits</span><span class="tg tg-amber">Anniversary Oct 23</span><span class="tg tg-red">Shellfish allergy</span><span class="tg">Window table</span></p>`
   + `<ul>${fact('card', 'Average check', `$${priya.average}`)}${fact('cutlery', `Tonight · Table ${priya.table} · $${priya.tonight}`)}${fact('cloche', 'Usually orders halibut, Sancerre')}${fact('chat', 'Texts: opted in')}</ul>`

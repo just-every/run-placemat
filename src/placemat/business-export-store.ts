@@ -3,6 +3,13 @@ import {emptyState,type Guest,type State} from './model'
 
 /** One D1 batch keeps venue, guest, journal and financial records in the same read transaction. */
 export async function readBusinessCsv(db:D1Database,kind:string):Promise<string>{
+ if(kind==='pos-check-splits'){
+  const {results:posCheckSplits}=await db.prepare(`SELECT c.group_id,c.id AS check_id,c.position AS check_position,c.reference,c.local_date,c.table_id,c.table_label,c.checked_at,c.recorded_at,c.recorded_by,
+   s.id AS split_id,s.position AS split_position,s.amount_cents,e.revision,e.action,e.guest_id,e.booking_id,e.actor_id,e.at,e.reason
+   FROM pm_pos_checks c JOIN pm_pos_check_splits s ON s.check_id=c.id LEFT JOIN pm_pos_match_events e ON e.split_id=s.id
+   ORDER BY c.recorded_at,c.group_id,c.position,s.position,e.revision`).all()
+  return businessCsv(emptyState(),[],kind,[],[],{posCheckSplits,paymentRequests:[],refundCharges:[],refunds:[],refundEvents:[]})
+ }
  const [guestSmsPermissions,groupGuestConsent,bookingMail,bookingMailEvents,reviews,reviewReports,reviewEvents,feedbackVisits,feedbackMessages,returnOffers,dinerAccounts,dinerBookings,paymentCases,paymentReviews,accountingExports,moneyItems,moneyReceipts,moneyPayouts,moneyAdjustments,floor,people,merges,reports,payments,charges,refunds,events,contacts,links,admins,notices,webhooks,followups,feePolicies,feeConsents,feeAssessments,feeEvents,feeDisputes,cardCollections,cardGuarantees,reportSchedules,reportDeliveries]=await db.batch<{data:string}>([
   db.prepare('SELECT * FROM pm_guest_sms_permissions ORDER BY guest_id,phone,purpose'),
   db.prepare('SELECT * FROM pm_group_guests ORDER BY account_id'),

@@ -98,6 +98,33 @@ function validateStaffing(s,tables){
  }
  for(const b of s.bookings)if(b.servingHistory!==undefined&&(!Array.isArray(b.servingHistory)||b.servingHistory.some(e=>!e||typeof e.id!=='string'||typeof e.at!=='string'||!Number.isFinite(Date.parse(e.at))||typeof e.actor!=='string'||typeof e.action!=='string'||!validServing(e.from)||!validServing(e.to)||e.reason!==undefined&&typeof e.reason!=='string')))throw Error('Invalid serving history')
 }
+async function validateCheckMatches(read,state,guests,merges){
+ const [checks,splits,events]=await Promise.all(['pm_pos_checks','pm_pos_check_splits','pm_pos_match_events'].map(read))
+ const checkIds=new Set(checks.map(row=>row.id)),splitIds=new Set(splits.map(row=>row.id)),checksWithSplits=new Set(splits.map(row=>row.check_id))
+ const tableIds=new Set(state.tables.filter(table=>table.inventoryKind!=='pool').map(table=>table.id))
+ const activeIds=new Set(guests.filter(row=>!JSON.parse(row.data).erased).map(row=>row.id))
+ const bookingGuests=new Map(state.bookings.map(row=>[row.id,new Set([row.guestId])]))
+ // A confirmed match retains its original guest and visit after a reviewed merge or reversal.
+ for(const {data} of merges)for(const record of JSON.parse(data).snapshots?.records??[]){
+  if(record.kind!=='bookings')continue
+  bookingGuests.get(record.id)?.add(record.before.guestId).add(record.after.guestId)
+ }
+ const invalid=message=>{throw Object.assign(new Error(`${message}. Nothing was restored. Download a fresh backup and try again.`),{status:400})}
+ const hasTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value
+ const hasDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&hasTime(`${value}T00:00:00.000Z`)
+ const hasText=(value,max=Infinity)=>typeof value==='string'&&value.trim().length>0&&value.length<=max
+ if(checks.some(row=>!checksWithSplits.has(row.id)||!hasText(row.reference,120)||!hasText(row.group_id)||!tableIds.has(row.table_id)||!hasText(row.table_label)||!hasText(row.recorded_by)||!hasDate(row.local_date)||!hasTime(row.checked_at)||!hasTime(row.recorded_at))||splits.some(row=>!checkIds.has(row.check_id)||!Number.isInteger(row.amount_cents)||row.amount_cents<1||row.amount_cents>100000000))invalid('Invalid recorded POS check or split')
+ const latest=new Map()
+ for(const row of events.sort((a,b)=>a.revision-b.revision)){
+  const prior=latest.get(row.split_id)
+  if(!splitIds.has(row.split_id)||row.revision!==(prior?.revision??0)+1||!hasText(row.actor_id)||!hasTime(row.at))invalid('Invalid POS split match history')
+  if(row.guest_id===null?row.booking_id!==null||row.reason!=='':!activeIds.has(row.guest_id)||row.booking_id!==null&&!bookingGuests.get(row.booking_id)?.has(row.guest_id))invalid('Invalid POS split guest or visit')
+  if(row.action==='reversed'){
+   if(prior?.action!=='matched'||row.guest_id!==prior.guest_id||row.booking_id!==prior.booking_id||row.guest_id!==null&&!hasText(row.reason,1000))invalid('Invalid POS split reversal')
+  }else if(row.action!=='matched'||row.reason!==''||prior?.action==='matched'&&prior.guest_id!==null)invalid('Invalid POS split match history')
+  latest.set(row.split_id,row)
+ }
+}
 // Both native rer export/import and the owner HTTP backup use this policy.
 export default {
  product:'hospitality/placemat',
@@ -124,7 +151,7 @@ export default {
   return table==='pm_refunds'?{...row,processing_until:0}:row
  },
  requiredConfiguration:['OWNER_EMAIL','SESSION_SECRET','SETUP_TOKEN','AUTH_ORIGIN','MAIL_PROVIDER','MAIL_FROM'],
- async validateStaged({read}) {
+ async validateStaged({read,tables:stagedTables}) {
   const rows=await read('pm_state'),guests=await read('pm_guests'),reports=await read('pm_performance_reports')
   await validateMoneyLedger(read,rows)
   await validatePaymentOperations(read,rows,guests)
@@ -150,10 +177,15 @@ export default {
   }
   for(const row of guests){const g=JSON.parse(row.data);if(g.id!==row.id||typeof g.name!=='string'||typeof g.email!=='string'||typeof g.notes!=='string')throw Error('Invalid guest')}
   const merges=await read('pm_guest_merges')
-  if(!rows.length){if(reports.length||merges.length||(await read('pm_return_offers')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
+  if(!rows.length){
+   if(reports.length||merges.length||(await read('pm_return_offers')).length)throw Error('Business journals need their venue state')
+   if(stagedTables?.pm_pos_checks)await validateCheckMatches(read,{bookings:[],tables:[]},guests,merges)
+   await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return
+  }
   const s=JSON.parse(rows[0].data)
-  validateGuestMerges(guests,merges,s)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
+  validateGuestMerges(guests,merges,s)
+  if(stagedTables?.pm_pos_checks)await validateCheckMatches(read,s,guests,merges)
   validateSocialBookingLinks(s)
   await validateReturnOffers(read,s,guests)
   validateOnboarding(s)

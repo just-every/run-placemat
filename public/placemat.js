@@ -27,6 +27,7 @@ import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagem
 import {turnPolicyFields,parseTurnPolicy} from './placemat-turns.js';
 import {bookingRuleFields,parseBookingRules} from './placemat-rules.js';
 import { guestProfile,profileSummary,returnOffers,duplicatePreview,mergePreview,mergeJournal,unmergePreview,mountGuestSegments } from './placemat-profiles.js';
+import {checkCommandPayload,checkFields,checkReviewQueue,checkSpend} from './placemat-check-matches.js';
 import { renderReports } from './placemat-reports.js';
 import {assignmentEditor,hostGrant} from './placemat-assignments.js';
 import {createTimeline} from './placemat-timeline.js';
@@ -62,6 +63,7 @@ const newBookingMarker = booking => isNewBooking(booking) ? '<span class="badge"
 let openTableInput,openTablePlan;
 let data, state, actor, serviceId = '', floorTime = '', guestQuery = '', guestTag = '', importPlan, importCsv = '';
 let guestResultsRequest = 0;
+let checkData;
 const isPublic = document.body.dataset.page === 'public';
 const publicSearch = isPublic ? createPublicSearch({api,esc,field,select,notice,analytics:createAnalyticsConsent({api,esc})}) : null;
 const canEdit = () => actor && !actor.agent && ['owner', 'admin'].includes(actor.role);
@@ -96,7 +98,10 @@ function personFields() { return field('Guest name', 'name', 'text', '', 'requir
 function startField(value = '') { return field(`Arrival (${zone()})`, 'startAt', 'datetime-local', value || floorTime, 'required'); }
 async function loadStaff(polling = false) {
   const editor = actor ? canEdit() : 'editor' in document.body.dataset;
-  const [next, people] = await Promise.all([api('/api/state'), editor ? api('/auth/operators').then(rows => ({rows}), error => ({error})) : null]);
+  const nextState=api('/api/state');
+  const checks=nextState.then(({actor})=>!actor.agent&&['owner','admin'].includes(actor.role)
+    ?api('/api/check-matches').then(data=>({data}),error=>({error})):null);
+  const [next, people, checkResult] = await Promise.all([nextState, editor ? api('/auth/operators').then(rows => ({rows}), error => ({error})) : null, checks]);
   if (polling && !floorSync.canRefresh()) return;
   if (!openingBookingIds) { openingBookingIds = new Set(next.state.bookings.map(booking => booking.id)); bookOpenedAt = new Date().toISOString(); }
   data = next; state = next.state; actor = next.actor;
@@ -106,7 +111,7 @@ async function loadStaff(polling = false) {
   if (!state.services.some(s => s.id === serviceId)) { serviceId = state.services[0]?.id || ''; floorTime = ''; }
   if (!floorTime && service()) floorTime = floorStart(service());
   $('#venue-name').textContent = state.venue.name; $('#venue-zone').textContent = `${state.venue.timezone} · ${actor.agent ? 'Agent preparation access' : actor.role === 'member' ? 'Read-only access' : 'Live operations'}`;
-  const floorReady=renderFloor(),servicesReady=renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,actor,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
+  const floorReady=renderFloor(),servicesReady=renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,actor,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(checkResult); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
   await Promise.all([floorReady,servicesReady,guestsReady]);
   floorSync.synced(data.version);
 }
@@ -198,9 +203,15 @@ function renderWaitlist() {
 }
 
 function expandedGuests() {return [...document.querySelectorAll('#guest-results > details[open]')].map(card=>card.querySelector('[data-action=guest-review]')?.dataset.id);}
+function checkUI() {
+  return {esc,field,select,form,who,time,zone,localTime,tables:state.tables.filter(t=>t.inventoryKind!=='pool')};
+}
 let updateGuestSegments;
-function renderGuests() {
+function renderGuests(checkResult) {
   const expanded=expandedGuests();
+  const reviewOpen=$('#check-review')?.open??false;
+  const openGroups=new Set([...document.querySelectorAll('[data-check-group][open]')].map(el=>el.dataset.checkGroup));
+  checkData=checkResult?.data;
   const segments=$('#guest-segments');
   if(canEdit()){
     updateGuestSegments??=mountGuestSegments(segments,{api,esc,field,select});
@@ -209,6 +220,13 @@ function renderGuests() {
     segments.replaceChildren();updateGuestSegments=undefined;
   }
   $('#guests-content').innerHTML = `${canEdit()?'<p><a href="/feedback/manage">Visit feedback and recovery</a> · <a href="/reviews/manage">Public reviews and replies</a></p>':''}<label class="search-field"><span class="search-label">${searchIcon}Find a guest</span><input type="search" id="guest-search" value="${esc(guestQuery)}" placeholder="Name, email or phone"></label><label>Filter by guest tag<input type="search" id="guest-tag" value="${esc(guestTag)}" maxlength="40" placeholder="Exact tag"></label><div id="guest-results"></div>`;
+  if(checkData){
+    $('#guests-content > .search-field').insertAdjacentHTML('beforebegin',checkReviewQueue(checkData,data.guests,checkUI()));
+    $('#check-review').open=reviewOpen;
+    for(const el of document.querySelectorAll('[data-check-group]'))el.open=openGroups.has(el.dataset.checkGroup);
+  }else if(checkResult?.error){
+    $('#guests-content > .search-field').insertAdjacentHTML('beforebegin','<p role="status">Check matches are unavailable. Refresh the venue to try again.</p>');
+  }
   return renderGuestResults(expanded);
 }
 async function renderGuestResults(expanded=expandedGuests()) {
@@ -220,13 +238,14 @@ async function renderGuestResults(expanded=expandedGuests()) {
   if(request!==guestResultsRequest)return;
   $('#guest-results').innerHTML = rows.map(g => {
     const visits = [...(g.history || []), ...state.bookings.filter(b => b.guestId === g.id).map(b => ({date:b.startAt, partySize:b.partySize, status:b.status}))].sort((a,b) => b.date.localeCompare(a.date));
-    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${g.openTable?`<p class="help">OpenTable email status · ${esc(g.openTable.consentStatus??'Unknown')} (export status only)${g.openTable.visitCount===undefined?'':` · ${esc(g.openTable.visitCount)} reported visits`}</p>`:''}${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}${returnOffers(g.id,returnOfferHistory?.[g.id],{esc,time,who,form,field,select,zone:zone()})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
+    const spend=checkData?`<p data-check-spend>Attributed check spend ${checkSpend(checkData.spendByGuest[g.id]??0)}</p>`:'';
+    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits">${spend}<p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${g.openTable?`<p class="help">OpenTable email status · ${esc(g.openTable.consentStatus??'Unknown')} (export status only)${g.openTable.visitCount===undefined?'':` · ${esc(g.openTable.visitCount)} reported visits`}</p>`:''}${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}${returnOffers(g.id,returnOfferHistory?.[g.id],{esc,time,who,form,field,select,zone:zone()})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
   }).join('') || empty(query||tag.trim() ? 'No guests match your search.' : 'Guests appear here after a booking, walk-in, waitlist entry or import.');
 }
 async function loadGuestReview(button) {
   const target=button.parentElement.querySelector('[data-guest-review]');
   target.textContent='Loading current duplicate review…';button.setAttribute('aria-expanded','true');
-  try{const {review}=await api('/api/guests?review='+encodeURIComponent(button.dataset.id));target.innerHTML=duplicatePreview(review,{esc,time,canEdit:canEdit()});}
+  try{const {review}=await api('/api/guests?review='+encodeURIComponent(button.dataset.id));target.innerHTML=duplicatePreview(review,{esc,time,canEdit:canEdit(),spend:checkData?.spendByGuest});}
   catch(error){target.textContent='Duplicate review unavailable. Try again with current guest records.';throw error;}
 }
 async function loadGuestMergeJournal(button) {
@@ -372,7 +391,18 @@ async function prepare(kind, plan, reason) {
   location.hash = 'approvals';
 }
 async function submitForm(el) {
-  const command = el.dataset.command, payload = payloadFrom(el);
+  const command = el.dataset.command;
+  if(command.startsWith('check.')){
+    const result=await execute(command,checkCommandPayload(el,toUtc));
+    await loadStaff();
+    if(command==='check.record'){
+      const group=$(`[data-check-group="${result.id}"]`);
+      if(group)group.open=true;
+    }
+    notice({'check.record':'Checks recorded. Review each split below.','check.match':'Split matched. Guest spend updated.','check.reverse':'Match reversed. The split is ready for review.'}[command],'success');
+    return;
+  }
+  const payload = payloadFrom(el);
   if(command==='return-offer.issue'||command==='return-offer.redeem'){
     await execute(command,payload);
     await loadStaff();
@@ -517,6 +547,19 @@ document.addEventListener('click', event => {
       el.nextElementSibling.innerHTML=renderLiveWait(review,{esc,time,form});
       notice('Live wait estimate ready for review.');
     },'Checking service pace…');return;
+  }
+  if(action==='check-add-row'){
+    const rows=el.form.querySelector('[data-check-fields]');
+    if(rows.children.length>=8){notice('Record up to 8 checks at a time.','error');return;}
+    rows.insertAdjacentHTML('beforeend',checkFields(checkUI(),true));
+    rows.lastElementChild.querySelector('input').focus();
+    return;
+  }
+  if(action==='check-remove-row'){
+    const form=el.form;
+    el.closest('[data-pos-check]').remove();
+    form.querySelector('[data-action="check-add-row"]').focus();
+    return;
   }
   if(action==='device-clear-code'){$('#device-registration').textContent='';return;}
   if(action==='device-revoke'){busy(async()=>{await api('/api/hoststand/revoke',{deviceId:id});await loadStaff();notice('Host stand revoked.','success')});return;}

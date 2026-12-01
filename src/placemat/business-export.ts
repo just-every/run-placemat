@@ -8,12 +8,13 @@ export const businessCsvVersion=1
 export const businessExportKinds=[
  'guest-sms-permissions','group-guest-consent','booking-mail','booking-mail-events','reviews','review-reports','review-events','feedback-visits','feedback-messages','return-offers','diner-accounts','diner-bookings','venue','inventories','rooms','tables','allocation-tables','combinations','services','schedules',
  'message-templates','guest-merges','guest-segments','service-notes','service-changes','social-booking-links','bookings','waitlist','guests','inquiries','risk-tasks','audit','service-events','proposals','reminders','performance-reports',
- 'experiences','payment-cases','payment-reviews','accounting-exports','money-items','money-receipts','money-payouts','money-adjustments','card-guarantees','card-collections','fee-policies','fee-consents','fee-assessments','fee-events','fee-disputes','payment-requests','refund-charges','refunds','refund-events','refund-webhooks','refund-followups','refund-notices','group-links','group-admins','report-schedules','report-deliveries',
+ 'experiences','pos-check-splits','payment-cases','payment-reviews','accounting-exports','money-items','money-receipts','money-payouts','money-adjustments','card-guarantees','card-collections','fee-policies','fee-consents','fee-assessments','fee-events','fee-disputes','payment-requests','refund-charges','refunds','refund-events','refund-webhooks','refund-followups','refund-notices','group-links','group-admins','report-schedules','report-deliveries',
 ] as const
 export type BusinessExportKind=typeof businessExportKinds[number]
 /** Native pm_performance_reports row; parse data before recursive credential scrubbing. */
 export type BusinessPerformanceReport={id:string;service_id:string;published_at:string;published_by:string;floor_version:number;data:string}
 type RecordValue=Record<string,unknown>
+type PosCheckRecords={posCheckSplits?:RecordValue[]}
 export type BusinessFinancialRecords={guestSmsPermissions?:RecordValue[];groupGuestConsent?:RecordValue[];bookingMail?:RecordValue[];bookingMailEvents?:RecordValue[];reviews?:RecordValue[];reviewReports?:RecordValue[];reviewEvents?:RecordValue[];feedbackVisits?:RecordValue[];feedbackMessages?:RecordValue[];returnOffers?:RecordValue[];dinerAccounts?:RecordValue[];dinerBookings?:RecordValue[];paymentCases?:RecordValue[];paymentReviews?:RecordValue[];accountingExports?:RecordValue[];moneyItems?:RecordValue[];moneyReceipts?:RecordValue[];moneyPayouts?:RecordValue[];moneyAdjustments?:RecordValue[];reportSchedules?:RecordValue[];reportDeliveries?:RecordValue[];cardGuarantees?:RecordValue[];cardCollections?:RecordValue[];feePolicies?:RecordValue[];feeConsents?:RecordValue[];feeAssessments?:RecordValue[];feeEvents?:RecordValue[];feeDisputes?:RecordValue[];paymentRequests:RecordValue[];refundCharges:RecordValue[];refunds:RecordValue[];refundEvents:RecordValue[];refundNotices?:RecordValue[];refundWebhooks?:RecordValue[];refundFollowups?:RecordValue[];bookingContacts?:RecordValue[];groupLinks?:RecordValue[];groupAdmins?:RecordValue[]}
 const noFinancialRecords:BusinessFinancialRecords={paymentRequests:[],refundCharges:[],refunds:[],refundEvents:[]}
 type Dataset={fields:readonly string[];rows:readonly unknown[]}
@@ -45,9 +46,10 @@ function refundHistory(finance:BusinessFinancialRecords){
  const refunds=new Map(finance.refunds.map(row=>[row.id,row]))
  return finance.refundEvents.map(row=>({id:'refund-'+row.id,at:row.at,actor:row.actor_id,action:'payment.refund',subject:refunds.get(row.refund_id)?.booking_id,source:'person',changes:[{kind:'refunds',id:row.refund_id,before:row.before_data?JSON.parse(String(row.before_data)):null,after:JSON.parse(String(row.after_data))}]}))
 }
-function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:BusinessPerformanceReport[],merges:unknown[],finance:BusinessFinancialRecords):Dataset {
+function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:BusinessPerformanceReport[],merges:unknown[],finance:BusinessFinancialRecords&PosCheckRecords):Dataset {
  switch(kind) {
   case 'guest-sms-permissions':return {fields:['guest_id','phone','purpose','booking_id','granted_at','policy','withdrawn_at','withdrawal_source','historical'],rows:finance.guestSmsPermissions??[]}
+  case 'pos-check-splits':return {fields:['group_id','check_id','check_position','reference','local_date','table_id','table_label','checked_at','recorded_at','recorded_by','split_id','split_position','amount_cents','revision','action','guest_id','booking_id','actor_id','at','reason'],rows:finance.posCheckSplits??[]}
   case 'booking-mail':return {fields:['delivery_id','booking_id','guest_id','provider','tenant_id','event_namespace','provider_message_id','recipient','actor_id','accepted_at','historical','status','occurred_at','event_id'],rows:finance.bookingMail??[]}
   case 'booking-mail-events':return {fields:['provider','tenant_id','event_namespace','event_id','fingerprint','event_json'],rows:finance.bookingMailEvents??[]}
   case 'reviews':return {fields:['id','booking_id','guest_id','visit_date','rating','comment','published_at','consent_at','historical','reply','reply_at','reply_by','revision'],rows:(finance.reviews??[]).map(r=>({...r,historical:1}))}
@@ -114,7 +116,7 @@ function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:Busi
 }
 
 /** Current records only. Caller owns native owner authorization and snapshot loading. */
-export function businessCsv(state:State,people:Guest[],kind:string,reports:BusinessPerformanceReport[]=[],merges:unknown[]=[],finance:BusinessFinancialRecords=noFinancialRecords):string {
+export function businessCsv(state:State,people:Guest[],kind:string,reports:BusinessPerformanceReport[]=[],merges:unknown[]=[],finance:BusinessFinancialRecords&PosCheckRecords=noFinancialRecords):string {
  if(!businessExportKinds.includes(kind as BusinessExportKind))fail(404,'Unknown business export.')
  const {fields,rows}=dataset(state,people,kind as BusinessExportKind,reports,merges,finance)
  const lines:unknown[][]=[['csv_version',...fields,'data_json']]

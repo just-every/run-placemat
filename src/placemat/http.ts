@@ -66,6 +66,7 @@ import {groupBenchmark,groupBenchmarkContribution,groupBenchmarkForMember,groupI
 import {financeSummary,financeExport,isFinance} from './finance'
 import {financePage} from './finance-view'
 import {timeline} from './timeline'
+import {readCheckMatches} from './check-matches'
 import {floorStage} from './service-status'
 import type { Bindings } from '../auth.server'
 import { Problem,fail,id,text,type Actor } from './model'
@@ -101,6 +102,7 @@ paths.add('/api/guests/segments')
 paths.add('/api/guests/segments/preview')
 for(const path of ['/sms-preferences','/api/public/sms-preferences/status','/api/public/sms-preferences/withdraw'])paths.add(path)
 for(const path of ['/venues',venueProfilePath,venueListingPath])paths.add(path)
+paths.add('/api/check-matches')
 /** `defer` hands work to the runtime after the response (waitUntil); BOOK-002 analytics sends use it so a provider never delays a guest. */
 export async function placematResponse(request:Request,env:Bindings,defer:(work:Promise<unknown>)=>void):Promise<Response|null>{
  if(new URL(request.url).pathname==='/api/booking-mail/events')return bookingMailEvents(request,env)
@@ -501,6 +503,10 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const summaries=await guestSmsSummaries(env.DB,matches.map(guest=>guest.id))
    const history=await returnOfferHistory(env.DB,actor!,matches.map(guest=>guest.id))
    return json({guests:matches.map(guest=>({...guest,smsPermissions:summaries.get(guest.id)})),returnOfferHistory:history})
+  }
+  if(path==='/api/check-matches'){
+   if(request.method!=='GET')return json({error:'Method not allowed'},405)
+   return json(await readCheckMatches(env.DB,actor!))
   }
   if(path==='/api/queue-qr'&&request.method==='GET'){
    const {state}=await load(env.DB),service=state.services.find(s=>s.id===url.searchParams.get('serviceId'))??fail(404,'Service not found.')

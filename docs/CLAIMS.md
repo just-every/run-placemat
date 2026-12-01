@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 58 done, 55 partial, 35 missing; 148 total.
+Inventory: 58 done, 56 partial, 34 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ Inventory: 58 done, 55 partial, 35 missing; 148 total.
 | POS-003 | missing |  |
 | POS-004 | missing |  |
 | POS-005 | missing |  |
-| POS-006 | missing |  |
+| POS-006 | partial | `migrations/core/0062_pos_check_matches.sql`; `src/placemat/check-matches.ts`; `src/placemat/timeline.ts`; `public/placemat-check-matches.js`; `tests/api/check-matches.test.mjs`; `tests/check-matches-ui.mjs` |
 | POS-007 | missing |  |
 | REPORT-001 | done | `src/placemat/reports.ts`; `src/placemat/http.ts`; `public/placemat-reports.js`; `tests/api/reports.test.mjs`; `tests/service-close-report-ui.mjs` |
 | REPORT-002 | done | `src/placemat/performance.ts`; `src/placemat/performance-store.ts`; `public/placemat-performance.js`; `tests/api/reports.test.mjs`; `tests/api/pacing.test.mjs`; `tests/performance-ui.mjs` |

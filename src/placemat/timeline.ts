@@ -64,6 +64,58 @@ function auditFor(row:Audit,bookingId:string):boolean {
  return false
 }
 
+/** Visit windows and the table changes that were recorded during service. */
+export function checkVisitHistory(state:State){
+ const moves=new Map<string,Array<{at:string;before:string[]}>>()
+ const recordMove=(bookingId:string,at:string,before:string[],after:string[])=>{
+  if(before.length===after.length&&before.every(tableId=>after.includes(tableId)))return
+  const history=moves.get(bookingId)??[]
+  history.push({at,before})
+  moves.set(bookingId,history)
+ }
+ for(const event of state.audit){
+  const recorded=new Set<string>()
+  for(const change of event.changes??[]){
+   if(change.kind!=='bookings')continue
+   const before=(change.before as Booking|null)?.tableIds,after=(change.after as Booking|null)?.tableIds
+   if(!Array.isArray(before)||!Array.isArray(after))continue
+   recordMove(change.id,event.at,before,after)
+   recorded.add(change.id)
+  }
+  // Older assignment events may only have the dedicated before/after snapshots.
+  if(!Array.isArray(event.before)||!Array.isArray(event.after))continue
+  const after=event.after
+  for(const prior of event.before){
+   if(recorded.has(prior.bookingId))continue
+   const next=after.find(row=>row.bookingId===prior.bookingId)
+   if(next)recordMove(prior.bookingId,event.at,prior.tableIds,next.tableIds)
+  }
+ }
+ const observations=new Map<string,ServiceEvent[]>()
+ for(const event of state.serviceEvents??[]){
+  const history=observations.get(event.bookingId)??[]
+  history.push(event)
+  observations.set(event.bookingId,history)
+ }
+ const serviceEnds=new Map(state.services.map(service=>[service.id,service.endAt]))
+ return state.bookings.filter(b=>!['cancelled','no-show'].includes(b.status)).map(b=>{
+  const actual=observedTimes(b,observations.get(b.id)??[]),startAt=actual.actualSeatAt??actual.actualArrivalAt??b.startAt
+  const expectedEnd=b.expectedEndAt??b.endAt,serviceEnd=serviceEnds.get(b.serviceId)??expectedEnd
+  // A missing departure can extend a visit through the shift, but not into a later shift.
+  const endAt=actual.actualDepartureAt??(b.status==='seated'?serviceEnd:expectedEnd)
+  const changes=(moves.get(b.id)??[]).sort((a,b)=>a.at.localeCompare(b.at))
+  return {bookingId:b.id,guestId:b.guestId,serviceId:b.serviceId,source:b.source,startAt,endAt,seated:!!actual.actualSeatAt,
+   tableEvidence(tableId:string,at:string){
+    if(at<startAt||at>endAt||at===endAt&&!actual.actualDepartureAt)return null
+    const later=changes.findIndex(change=>change.at>at)
+    const tableIds=later===-1?b.tableIds:changes[later].before
+    if(tableIds.includes(tableId))return 'at-check-time'
+    if(changes.some(change=>change.at>=startAt&&change.at<=at&&change.before.includes(tableId)))return 'earlier-in-visit'
+    return null
+   }}
+ })
+}
+
 export function timeline(state:State,guests:Guest[],params:TimelineParams,now=new Date().toISOString()) {
  if(!Number.isFinite(Date.parse(now)))fail(400,'A valid timeline time is required.')
  now=new Date(now).toISOString()
