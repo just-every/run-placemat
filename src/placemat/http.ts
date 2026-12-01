@@ -4,6 +4,7 @@ import {feedbackResponse} from './feedback-http'
 import {feedbackPage} from './feedback-view'
 import {dinerResponse} from './diner-accounts'
 import {publicExperiences} from './experiences'
+import {checkInExperienceTicket,experienceRoster,manageExperienceTickets,withExperienceTicketAccess} from './experience-tickets'
 import {paymentOperationsResponse} from './payment-operations-http'
 import {moneyWebhook,readMoneyLedger,importPayout,adjustMoneyLedger} from './money-ledger'
 import {scheduledReportResponse} from './scheduled-reports'
@@ -87,6 +88,7 @@ import {reservationSearch} from './reservation-search'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const paths=new Set(['/api/booking-mail','/api/payments/ledger','/api/payments/ledger/payout','/api/payments/ledger/adjustment','/api/payments/guarantees','/api/payments/guarantees/issue','/api/payments/guarantees/end','/api/payments/merchant','/api/payments/merchant/connect','/api/payments/merchant/disconnect','/api/payments/merchant/collect','/api/payments/merchant/sync','/api/payments/fee-expiry','/api/payments/fee-recollection','/api/payments/fee-policy','/api/payments/fee-consent','/api/payments/fee-preview','/api/payments/fees','/finance','/api/finance','/api/onboarding','/api/onboarding/preview','/kitchen','/api/kitchen','/preshift','/api/preshift','/api/preshift.pdf','/api/audit','/api/audit.csv','/api/reports/closed','/api/reports/closed.csv','/api/reports/closed.pdf','/api/allocation-advice','/api/reports/no-show','/api/reports/performance','/api/pacing','/api/pacing/preview','/api/sections','/api/floor-version','/api/public/search','/api/public/analytics','/api/queue-qr','/api/timeline','/api/guests','/api/guests/merge-preview','/api/guests/merges','/api/guests/unmerge-preview','/api/reports/reservations','/api/reports/reservations.csv','/api/state','/api/commands','/api/public/services','/api/public/book','/api/reminders.csv','/api/agent-keys','/api/backup','/api/restore'])
 paths.add('/api/outage/review')
+for(const path of ['/experience-tickets','/api/public/experience-tickets/status','/api/public/experience-tickets/transfer','/api/experience-tickets/roster','/api/experience-tickets/check-in'])paths.add(path)
 /** `defer` hands work to the runtime after the response (waitUntil); BOOK-002 analytics sends use it so a provider never delays a guest. */
 export async function placematResponse(request:Request,env:Bindings,defer:(work:Promise<unknown>)=>void):Promise<Response|null>{
  if(new URL(request.url).pathname==='/api/booking-mail/events')return bookingMailEvents(request,env)
@@ -117,6 +119,18 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
  if(path!=='/relocation'&&!path.startsWith('/api/public/relocation/')&&!path.startsWith('/api/report-schedules')&&!path.startsWith('/api/report-deliveries/')&&path!=='/api/group-comparison'&&path!=='/api/report-export.csv'&&!path.startsWith('/api/public/card-guarantee/')&&!path.startsWith('/api/v')&&!path.startsWith('/api/integration-keys')&&!path.startsWith('/api/integration-subscriptions')&&!path.startsWith('/api/public/booking-holds')&&path!=='/api/group'&&!path.startsWith('/api/group/')&&!path.startsWith('/api/finance/')&&path!=='/manage-booking'&&!path.startsWith('/api/public/booking-management/')&&path!=='/hoststand'&&!path.startsWith('/api/hoststand/')&&!path.startsWith('/api/business-export/')&&path!=='/inquiry'&&!path.startsWith('/api/public/inquiries/')&&path!=='/app'&&path!=='/book'&&path!=='/queue'&&!path.startsWith('/api/public/queue/')&&!paths.has(path)&&!path.startsWith('/api/import/')&&!path.startsWith('/api/calendar/')&&!path.startsWith('/api/agent-keys/'))return null
  try{
   const scheduled=await scheduledReportResponse(request,env);if(scheduled)return scheduled
+  if(path==='/experience-tickets'){
+   if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
+   return productPage(request,env)
+  }
+  if(path.startsWith('/api/public/experience-tickets/')){
+   if(request.method!=='POST')return json({error:'Method not allowed'},405)
+   originCheck(request,env)
+   const bucket=await hash((request.headers.get('CF-Connecting-IP')??'local')+':experience-tickets:'+Math.floor(Date.now()/60000))
+   const count=await env.DB.prepare('INSERT INTO pm_public_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket).first<{count:number}>()
+   if((count?.count??0)>60)fail(429,'Too many ticket requests. Please wait a minute.')
+   return json(await manageExperienceTickets(env.DB,env.SESSION_SECRET,await jsonBody(request),path.endsWith('/transfer')))
+  }
   if(path==='/relocation'){if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);return relocationPage(request)}
   if(path.startsWith('/api/public/relocation/')){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
@@ -206,10 +220,12 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const count=await env.DB.prepare('INSERT INTO pm_public_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket).first<{count:number}>()
    if((count?.count??0)>60)fail(429,'Too many checkout requests. Please wait a minute.')
    const p=await jsonBody(request)
-   if(path==='/api/public/booking-holds')return json(await createHold(env.DB,p))
-   if(path==='/api/public/booking-holds/status')return json(await readHold(env.DB,p))
-   if(path==='/api/public/booking-holds/abandon')return json(await abandonHold(env.DB,p))
-   return json({error:'Not found'},404)
+   const view=path==='/api/public/booking-holds'?await createHold(env.DB,p)
+    :path==='/api/public/booking-holds/status'?await readHold(env.DB,p)
+    :path==='/api/public/booking-holds/abandon'?await abandonHold(env.DB,p):null
+   if(!view)return json({error:'Not found'},404)
+   if(view.result)await withExperienceTicketAccess(env.SESSION_SECRET,view.result)
+   return json(view)
   }
   if(path==='/api/public/book'){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
@@ -220,7 +236,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    await env.DB.prepare('DELETE FROM pm_public_limits WHERE rowid IN (SELECT rowid FROM pm_public_limits ORDER BY rowid DESC LIMIT -1 OFFSET 500)').run()
    const p=await jsonBody(request),result=await onlineBook(env.DB,p),visit=bookingVisit(p,result.partySize,request)
    if(visit&&!result.checkoutReplay)defer(sendAnalytics(env.DB,'booking',visit,env.AUTH_ORIGIN+'/book'))
-   return json({result},201)
+   return json({result:await withExperienceTicketAccess(env.SESSION_SECRET,result)},201)
   }
   if(['/api/group/guest-redeem','/api/group/guest-check','/api/group/join-accept','/api/group/introspect'].includes(path)){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
@@ -267,6 +283,15 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    return new Response(await financeExport(env.DB,kind),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="placemat-${kind}.csv"`}})
   }
   if(path==='/finance'||path==='/api/finance'||path.startsWith('/api/finance/'))fail(403,'The owner must grant finance access.')
+  if(path==='/api/experience-tickets/roster'){
+   if(request.method!=='GET')return json({error:'Method not allowed'},405)
+   return json(await experienceRoster(env.DB,env.SESSION_SECRET,actor!,url.searchParams.get('serviceId')))
+  }
+  if(path==='/api/experience-tickets/check-in'){
+   if(request.method!=='POST')return json({error:'Method not allowed'},405)
+   originCheck(request,env)
+   return json(await checkInExperienceTicket(env.DB,env.SESSION_SECRET,actor!,await jsonBody(request)))
+  }
   if(path.startsWith('/api/reports/'))await authorizeReports(env.DB,actor!,request,url)
   if(path==='/kitchen'||path==='/api/kitchen'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
@@ -416,6 +441,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   }
   if(path==='/api/state'&&request.method==='GET'){
    const {state,version}=await load(env.DB)
+   delete state.experienceTickets
    const keys=actor!.role==='owner'?(await env.DB.prepare('SELECT id,name,created_at,revoked_at FROM pm_agent_keys ORDER BY created_at DESC').all()).results:[]
    const people=await guests(env.DB)
    const analytics=actor!.role==='owner'?{keys:[...await savedKeys(env.DB)],results:(await env.DB.prepare('SELECT provider,event,status,detail,at FROM pm_analytics_results ORDER BY provider').all()).results}:undefined

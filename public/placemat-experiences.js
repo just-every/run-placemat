@@ -1,6 +1,63 @@
 import {optionEditor,editOption,readOptions,optionSummary} from './placemat-experience-options.js'
 import {localTime,resolveLocalTime} from './placemat-local-time.js'
 
+export function renderExperienceRoster({root,state,canCheckIn,api,esc,time}){
+ if(!canCheckIn){root.replaceChildren();delete root.dataset.services;return;}
+ const serviceIds=new Set(state.bookings.filter(booking=>booking.experience?.kind==='free').map(booking=>booking.serviceId));
+ const services=state.services.filter(service=>serviceIds.has(service.id)).sort((a,b)=>a.startAt.localeCompare(b.startAt));
+ const options=services.map(service=>`<option value="${esc(service.id)}">${esc(service.name)} · ${esc(time(service.startAt))}</option>`).join('');
+ if(root.dataset.services===options)return;
+ root.dataset.services=options;
+ root.innerHTML=`<details><summary>Experience attendee roster</summary>${options?`<form data-roster-load><label>Experience service<select name="serviceId">${options}</select></label><button type="submit" class="secondary">Load roster</button></form><p data-roster-status role="status" aria-live="polite"></p><div data-roster-rows></div>`:'<p>Free experience bookings will appear here.</p>'}</details>`;
+ if(!options)return;
+ const target=root.querySelector('[data-roster-rows]'),status=root.querySelector('[data-roster-status]');
+ const serviceField=root.querySelector('[name=serviceId]');
+ function report(text,error=false){
+  status.textContent=text;
+  status.setAttribute('role',error?'alert':'status');
+ }
+ async function load(){
+  const view=await api('/api/experience-tickets/roster?'+new URLSearchParams({serviceId:serviceField.value}));
+  target.dataset.serviceId=view.serviceId;
+  target.innerHTML=view.rows.map(row=>`<article class="card" data-roster-booking="${esc(row.bookingId)}">
+   <h4>${esc(row.experience)} · ${esc(time(row.startAt))}</h4>
+   <p>Purchaser: ${esc(row.purchaserName)} · ${esc(row.className)} · ${esc(row.status)}</p>
+   <p>Booking reference <code>${esc(row.bookingId)}</code></p>
+   <ul>${row.tickets.map(ticket=>`<li>Ticket ${ticket.number} · ${esc(ticket.attendeeName)} · ${ticket.checkedInAt?`Checked in at ${esc(time(ticket.checkedInAt))}`:row.canCheckIn?'Awaiting check-in':'Check-in closed'}
+    ${ticket.dietaryChoice?`<br>Guest-supplied dietary choice: ${esc(ticket.dietaryChoice)}`:''}
+    ${ticket.reference?`<button class="secondary" type="button" data-roster-reference="${esc(ticket.reference)}">Check in ticket ${ticket.number} from roster</button>`:''}</li>`).join('')}</ul>
+   ${row.canCheckIn&&row.tickets.some(ticket=>!ticket.checkedInAt)?'<form data-roster-presented><label>Presented ticket reference<input name="reference" required maxlength="68" autocomplete="off"></label><button type="submit">Check in by reference</button></form>':''}
+  </article>`).join('')||'<p>No experience bookings for this service.</p>';
+ }
+ async function run(work){
+  if(root.inert)return;
+  root.inert=true;
+  try{await work();}catch(error){report(error.message,true);}finally{root.inert=false;}
+ }
+ async function checkIn(control,reference){
+  const bookingId=control.closest('[data-roster-booking]').dataset.rosterBooking;
+  try{
+   const admission=await api('/api/experience-tickets/check-in',{bookingId,serviceId:target.dataset.serviceId,reference});
+   report(`Ticket ${admission.number} checked in.`);
+  }catch(error){
+   if(error.status===409)await load();
+   throw error;
+  }
+  await load();
+ }
+ serviceField.onchange=()=>{target.replaceChildren();report('');};
+ root.onsubmit=event=>{
+  event.preventDefault();
+  const form=event.target;
+  if(form.matches('[data-roster-load]'))void run(async()=>{await load();report('Roster loaded.');});
+  if(form.matches('[data-roster-presented]'))void run(()=>checkIn(form,new FormData(form).get('reference')));
+ };
+ root.onclick=event=>{
+  const button=event.target.closest('[data-roster-reference]');
+  if(button)void run(()=>checkIn(button,button.dataset.rosterReference));
+ };
+}
+
 /* Catalog configuration mounts inside the existing Services & tables section. */
 export function renderExperiences({root,state,canEdit,command,refresh,esc,notice}){
  const entries=state.experiences||[],zone=state.venue.timezone;

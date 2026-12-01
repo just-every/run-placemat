@@ -7,6 +7,82 @@ import {installation,publicGuest} from './harness.mjs'
 const choice=entry=>({experienceId:entry.id,ticketClassId:entry.ticketClasses[0].id,experienceVersion:entry.version,acknowledgedExperienceTerms:true})
 const search=(h,s,entry,extra='')=>h.api('/api/public/search?'+new URLSearchParams({date:s.startAt.slice(0,10),partySize:'2',experienceId:entry.id,ticketClassId:entry.ticketClasses[0].id})+extra,undefined,{as:''})
 
+test('Free experience tickets transfer individually and admit once without changing inventory',async()=>{
+ const h=await installation()
+ try{
+  const f=await experienceFixture(h)
+  const entry=await f.create({...f.draft('Free ticketed supper',['Dining room'],90,15,2),dietaryChoices:[{name:'Vegetarian'}]})
+  const host=await h.signIn('experience-host@example.test'),reader=await h.signIn('experience-reader@example.test')
+  const operator=(await h.api('/auth/operators')).find(person=>person.email==='experience-host@example.test')
+  await h.command('team.host',{operatorId:operator.id,enabled:true})
+  const status='/api/public/experience-tickets/status',transfer='/api/public/experience-tickets/transfer'
+  const roster='/api/experience-tickets/roster?serviceId='+f.service.id,checkIn='/api/experience-tickets/check-in'
+  const input=publicGuest(f.service,0,{...choice(entry),experienceCart:{items:[],dietaryChoices:[{guestNumber:2,choiceId:entry.dietaryChoices[0].id}]}})
+  const checkout={requestId:randomUUID(),token:randomBytes(32).toString('hex')}
+  await h.api('/api/public/booking-holds',{...checkout,booking:input},{as:''})
+  const booked=(await h.api('/api/public/book',{...input,checkout},{as:'',status:201})).result
+  const recovered=(await h.api('/api/public/booking-holds/status',checkout,{as:''})).result
+  assert.ok(booked.experienceTicketToken&&recovered.experienceTicketToken===booked.experienceTicketToken,'Checkout recovery returns the same purchaser access')
+  const token=booked.experienceTicketToken
+  const before=(await h.api('/api/state')).state.bookings.find(b=>b.id===booked.id)
+  const availability=await search(h,f.service,entry)
+  assert.deepEqual(availability.results,[])
+  await h.api(roster,undefined,{as:'',status:401})
+  await h.api(roster,undefined,{as:reader,status:403})
+  await h.api(status,{token:booked.id},{as:'',status:404})
+  const original=await h.api(status,{token},{as:''})
+  assert.deepEqual(original.tickets.map(ticket=>ticket.number),[1,2])
+  const [kept,old]=original.tickets
+  const rosterBefore=(await h.api(roster,undefined,{as:host})).rows[0]
+  assert.equal(rosterBefore.purchaserName,'Alex Rowan')
+  assert.deepEqual(rosterBefore.tickets.map(ticket=>ticket.attendeeName),['Alex Rowan','Guest 2'])
+  assert.equal(rosterBefore.tickets[1].dietaryChoice,'Vegetarian')
+
+  const moved=await h.api(transfer,{token,reference:old.reference,attendeeName:'Jordan Rivera'},{as:''})
+  assert.ok(moved.tickets[0].reference===kept.reference,'The other ticket keeps its reference')
+  const current=moved.tickets[1]
+  assert.ok(current.reference!==old.reference,'Only the transferred reference changes')
+  const admission={bookingId:booked.id,serviceId:f.service.id,reference:current.reference}
+  await h.api(transfer,{token,reference:old.reference,attendeeName:'Unwanted replay'},{as:'',status:404})
+  await h.api(checkIn,{...admission,reference:old.reference},{as:host,status:404})
+  await h.api(checkIn,{...admission,bookingId:randomUUID()},{as:host,status:404})
+  await h.api(checkIn,{...admission,serviceId:randomUUID()},{as:host,status:404})
+  await h.api(checkIn,admission,{as:reader,status:403})
+
+  const attempts=await Promise.all([host,host].map(as=>h.request(checkIn,{method:'POST',body:admission,as})))
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409])
+  const admitted=await attempts.find(r=>r.ok).json()
+  assert.equal(admitted.number,2)
+  assert.match((await h.api(checkIn,admission,{as:host,status:409})).error,/already checked in/)
+  await h.api(transfer,{token,reference:current.reference,attendeeName:'Too late'},{as:'',status:409})
+  const rosterAfter=(await h.api(roster,undefined,{as:host})).rows[0]
+  assert.equal(rosterAfter.purchaserName,rosterBefore.purchaserName)
+  assert.deepEqual(rosterAfter.tickets.map(ticket=>[ticket.attendeeName,ticket.checkedInAt]),[['Alex Rowan',undefined],['Jordan Rivera',admitted.checkedInAt]])
+  assert.equal(rosterAfter.tickets[1].dietaryChoice,undefined)
+  const state=(await h.api('/api/state',undefined,{as:reader})).state
+  assert.equal(state.experienceTickets,undefined)
+  assert.ok(!JSON.stringify(state).includes('Jordan Rivera'))
+  assert.deepEqual(state.bookings.find(b=>b.id===booked.id),before)
+  assert.equal(state.audit.filter(event=>event.action==='experience.ticket-check-in'&&event.subject===booked.id).length,1)
+  assert.deepEqual((await search(h,f.service,entry)).results,availability.results)
+
+  const archive=await h.api('/api/backup'),copy=await installation({origin:'https://other-venue.example.test'})
+  try{
+   assert.ok(!JSON.stringify(archive).includes(token)&&!JSON.stringify(archive).includes(current.reference))
+   await copy.api('/api/restore',{archive,confirm:'RESTORE'})
+   await copy.api(status,{token},{as:'',status:404})
+   await copy.api(checkIn,{...admission,reference:kept.reference},{status:404})
+   const restored=(await copy.api(roster)).rows[0]
+   assert.equal(restored.tickets[1].checkedInAt,admitted.checkedInAt)
+   assert.equal(restored.tickets[1].attendeeName,'Jordan Rivera')
+  }finally{await copy.close()}
+  await h.command('guest.erase',{guestId:before.guestId,confirm:'ERASE'})
+  await h.api(status,{token},{as:'',status:404})
+  assert.ok(!JSON.stringify(await h.api('/api/backup')).includes('Jordan Rivera'))
+  assert.equal((await h.api(roster,undefined,{as:host})).rows[0].tickets[1].checkedInAt,admitted.checkedInAt)
+ }finally{await h.close()}
+})
+
 test('Experience catalog publishes tasting and patio events with exact turns, shared physical inventory, pacing and ticket limits through guest search and checkout',async()=>{
  const h=await installation()
  try{

@@ -2,7 +2,7 @@ import {validateBookingMail} from './booking-management-mail-archive.mjs'
 import {validateReviews} from './reviews-archive.mjs'
 import {validateFeedback,portableFeedbackState} from './feedback-archive.mjs'
 import {validateDiners} from './diner-archive.mjs'
-import {validateExperiences,validateExperienceBookings} from './experiences-archive.mjs'
+import {validateExperiences,validateExperienceBookings,validateExperienceTickets} from './experiences-archive.mjs'
 import {portableServiceChanges,validateServiceDecisions} from './service-change-archive.mjs'
 import {validatePaymentOperations} from './payment-operations-archive.mjs'
 import {validateMoneyLedger} from './money-ledger-archive.mjs'
@@ -138,6 +138,7 @@ export default {
   for(const b of s.bookings)if(b.handover!==undefined&&(!Array.isArray(b.handover)||b.handover.length>40||new Set(b.handover.map(t=>t.id)).size!==b.handover.length||b.handover.some(t=>!t||typeof t.id!=='string'||!['request','callback'].includes(t.kind)||typeof t.text!=='string'||typeof t.ownerId!=='string'||!Number.isFinite(Date.parse(t.dueAt))||!Array.isArray(t.history)||!t.history.length||t.history[0].action!=='assigned'||t.history.filter(e=>e.action==='completed').length>1||t.history.some(e=>!e||typeof e.actor!=='string'||!Number.isFinite(Date.parse(e.at))||!['assigned','completed'].includes(e.action)||e.action==='completed'&&typeof e.outcome!=='string'))))throw Error('Invalid handover task')
   validateExperiences(s)
   validateExperienceBookings(s)
+  validateExperienceTickets(s,new Set(guests.filter(row=>JSON.parse(row.data).erased).map(row=>row.id)))
   validateServiceDecisions(s)
   validateServiceNotes(s)
   validateStaffing(s,tables)

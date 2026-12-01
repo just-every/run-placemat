@@ -24,6 +24,11 @@ export async function save(db:D1Database,state:State,version:number,before:D1Pre
  const releaseFence=releases.length?await assertPaymentReleaseAllowed(db,releases):undefined
  assertExperienceCommitments(prior,state)
  assertExperienceCarts(prior,state)
+ const bookings=new Map(state.bookings.map(booking=>[booking.id,booking]))
+ for(const entry of state.experienceTickets??[]){
+  const booking=bookings.get(entry.id)
+  if(!booking?.experience||booking.partySize!==entry.tickets.length)fail(409,'Preserve the issued experience tickets and their reservation size.')
+ }
  assertClosureCommitments(prior,state)
  assertHeldConfiguration(prior,state)
  const {holds,...persisted}=state

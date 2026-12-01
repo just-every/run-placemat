@@ -69,6 +69,21 @@ export function validateExperienceBookings(s){
  validateExperienceCarts(s)
 }
 
+/** Keep check-ins and anonymous ticket numbers portable without storing usable references. */
+export function validateExperienceTickets(s,erasedGuests){
+ if(s.experienceTickets===undefined)return
+ if(!Array.isArray(s.experienceTickets))invalid('Invalid experience ticket records')
+ const bookings=new Map(s.bookings.map(booking=>[booking.id,booking])),seen=new Set()
+ for(const entry of s.experienceTickets){
+  const booking=bookings.get(entry?.id)
+  if(!record(entry)||Object.keys(entry).some(key=>!['id','tickets'].includes(key))||!booking?.experience||seen.has(entry.id)||!Array.isArray(entry.tickets)||entry.tickets.length!==booking.partySize)invalid('Invalid experience ticket reservation or count')
+  seen.add(entry.id)
+  for(const [index,ticket] of entry.tickets.entries()){
+   if(!record(ticket)||Object.keys(ticket).some(key=>!['number','revision','attendeeName','checkedInAt'].includes(key))||ticket.number!==index+1||!integer(ticket.revision,1,Number.MAX_SAFE_INTEGER)||ticket.attendeeName!==undefined&&(ticket.revision===1||erasedGuests.has(booking.guestId)||!label(ticket.attendeeName,120))||ticket.checkedInAt!==undefined&&(!instant(ticket.checkedInAt)||ticket.checkedInAt<booking.createdAt))invalid('Invalid experience ticket details')
+  }
+ }
+}
+
 /** Restored cart names come from its frozen options; anonymous stock spans all classes. */
 export function validateExperienceCarts(s){
  const stock=new Map()

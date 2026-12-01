@@ -29,6 +29,7 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
  for(const event of state.audit)for(const change of event.changes??[])if(change.kind==='bookingContacts'&&state.bookings.some(b=>b.id===change.id&&b.guestId===guestId)){change.before=change.before===null?null:{redacted:true};change.after=change.after===null?null:{redacted:true}}
  for(const b of state.bookings)if(b.guestId===guestId)delete b.closureEmailConsent
  const bookingIds=new Set(state.bookings.filter(b=>b.guestId===guestId).map(b=>b.id))
+ for(const entry of state.experienceTickets??[])if(bookingIds.has(entry.id))for(const ticket of entry.tickets)delete ticket.attendeeName
  const amendedServices=new Set(state.bookings.filter(b=>b.guestId===guestId).map(b=>b.serviceId))
  for(const event of state.audit)if(event.action==='service.amend'&&amendedServices.has(event.subject))event.reason=''
  for(const event of state.serviceEvents??[])if(bookingIds.has(event.bookingId))event.reason=''
