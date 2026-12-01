@@ -5670,7 +5670,7 @@
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {
-      "sha256": "2e3a485647260a88449a1857857b4be865ad7698e831d3d7da96e75e0ad12c10",
+      "sha256": "90cd15fa5f7e9e2564774784d9b1ad23fdd5d4396e5c98def92627fec8bbf8ad",
       "executable": false
     },
     "tests/preshift-ui.mjs": {

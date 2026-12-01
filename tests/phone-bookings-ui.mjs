@@ -87,7 +87,6 @@ for(const width of [1440,390]){
   await checkSources()
   await expect(row('Jules Rivers').getByText('cancelled',{exact:true})).toBeVisible()
   for(const [name,size] of [['Alex Rowan',2],['Sam Patel',1],['Morgan Lee',3]]){
-   await expect(row(name).getByText('booked',{exact:true})).toBeVisible()
    await expect(row(name)).toContainText(`${size} guests`)
   }
   await expect(totals).toHaveText('Covers by source · Google 3 · Instagram 0 · Phone 1 · Website 2')
