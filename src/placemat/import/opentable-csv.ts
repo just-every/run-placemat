@@ -73,7 +73,7 @@ const consentValues=new Map<string,'opted-in'|'opted-out'>([
  ...['yes','true','1','opted in','opt-in','opted-in','subscribed'].map(value=>[value,'opted-in'] as const),
  ...['no','false','0','opted out','opt-out','opted-out','unsubscribed'].map(value=>[value,'opted-out'] as const),
 ])
-const active=new Set(['booked','confirmed','accepted','reserved','pending','not confirmed'])
+const active=new Set(['booked','confirmed','accepted','reserved'])
 const inactive=new Set(['cancelled','canceled','no-show','no show','completed','seated','finished','deleted'])
 
 export function readOpenTableCsv(guestbook:string,reservations:string,report:Report){

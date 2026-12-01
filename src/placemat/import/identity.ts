@@ -11,3 +11,5 @@ export function guestIdentityHashes(guest:{email?:string;phone?:string}):string[
  return [...new Set([...(email?[sha256('email:'+email)]:[]),...phones.map(value=>sha256('phone:'+value))])]
 }
 export const importedGuestId=(sourceId:string)=>'tablein_'+sha256(sourceId).slice(0,32)
+
+export const openTableGuestKey=(sourceId:string)=>sha256('opentable-guest:'+sourceId)

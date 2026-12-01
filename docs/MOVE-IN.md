@@ -1,5 +1,59 @@
 # Placemat move-in
 
+## OpenTable Guestbook and future reservations
+
+Export both reports for the same restaurant. For a reservation group report,
+filter to one restaurant before uploading. If the exported columns differ, use
+the headers below. The import has been tested with invented exports.
+
+The Guestbook requires a unique **Guest ID** and **Name**, or separate **First
+Name** and **Last Name** columns. Email, Phone, Tags, Notes, Email Opt-In, Visit
+Count and Restaurant are optional. Separate tags with semicolons.
+
+```csv
+Guest ID,First Name,Last Name,Email,Phone,Tags,Notes,Email Opt-In,Visit Count,Restaurant
+g-1,Ada,Reed,ada@example.test,+1 415 555 0123,Regular;Window,"Window seat, if free",Yes,3,Cedar & Salt
+```
+
+The reservation report requires **Reservation ID**, **Guest ID**, **Date**,
+**Time**, **Service**, **Table**, **Covers** and **Status**. Confirmation Number,
+Shift, Table Number and Party Size are accepted column names. The Guest ID must
+match the Guestbook. Separate joined tables with semicolons and map them to an
+approved combination. Use Booked, Confirmed, Accepted or Reserved for active bookings.
+The import accepts dates in YYYY-MM-DD or MM/DD/YYYY and
+times in HH:MM or h:mm AM/PM. Add a UTC Offset column for a repeated local time
+during the daylight saving change. Restaurant and Reservation Notes are optional.
+
+```csv
+Reservation ID,Guest ID,Date,Time,Service,Table,Covers,Status,Reservation Notes,Restaurant
+r-1,g-1,2026-12-18,6:00 PM,Dinner,Window A,2,Confirmed,Anniversary,Cedar & Salt
+```
+
+Use up to 100 data rows and 64 KiB per file with a 100 KiB combined request
+limit. The preview treats earlier and inactive reservations as outside its future
+totals. Map the remaining rows to open, published services and available tables.
+Unique matching names are suggested automatically. Correct every row error
+before approving.
+
+Guest reconciliation uses the OpenTable guest ID and unambiguous exact email or
+normalized phone matches. Review the proposed link before approval. Known
+native names and contacts are preserved, and tags and notes are added to the
+profile. Shared or conflicting contacts require correction. The guest consent
+status is historical information for review. The visit count is a reported total.
+Experience terms and payments use the venue’s separate workflows.
+
+Both OpenTable endpoints use the same native owner and same-origin controls as
+Tablein. Post `{guestbook,reservations,services,tables}` to
+`/api/import/opentable/dry-run` and obtain the mapping keys and preview
+fingerprint. The optional `services` and `tables` objects map the preview keys
+to native IDs. Post the same request with `confirm` set to the fingerprint to
+`/api/import/opentable/apply`. The approval writes guest and floor changes
+together, with an operations audit entry. The Tablein undo journal applies to
+Tablein imports. Use normal booking and guest management to correct OpenTable
+records.
+
+## Tablein guest history
+
 The included Tablein kit is **documented-shape only**. It demonstrates a guest and
 historical-visit CSV contract using invented `example.test` identities. It is not
 verified against a real Tablein customer export. No provider API is called, no

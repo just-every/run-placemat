@@ -14,7 +14,7 @@ export function openTableForm({esc,timezone}){
 const metrics=[['guests','Guests'],['reservations','Future reservations'],['covers','Future covers'],['tags','Guest tags'],['notes','Guest and reservation notes'],['optedIn','Email opt-in status'],['optedOut','Email opt-out status'],['unknown','Email status unknown']];
 
 export function openTablePreview(plan,{esc,select,button}){
- const mappingFields=(kind,label)=>plan.mappings[kind].map(mapping=>`<div data-map-kind="${kind}" data-map-key="${esc(mapping.key)}">${select(`${label} · ${mapping.label}`,kind,[['','Choose destination'],...mapping.choices.map(({id,label})=>[id,label])],mapping.target,'')}</div>`).join('');
+ const mappingFields=(kind,label)=>plan.mappings[kind].map(mapping=>`<div data-map-kind="${kind}" data-map-key="${esc(mapping.key)}">${select(`${label} · ${mapping.label}`,kind,[['','Choose destination'],...(mapping.choices??plan.tableChoices).map(({id,label})=>[id,label])],mapping.target,'')}</div>`).join('');
  const table=(label,head,rows)=>`<div class="table-scroll"><table aria-label="${label}"><thead><tr>${head.map(value=>`<th scope="col">${value}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(value=>`<td>${esc(value??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
  return `<h4>OpenTable import preview</h4><p>Preview leaves the floor and guest records unchanged. Opt-in values are retained as export status only.</p>
  ${table('OpenTable reconciliation',['Measure','In exports','Reconciled'],metrics.map(([key,label])=>[label,plan.counts[key].exported,plan.counts[key].reconciled]))}

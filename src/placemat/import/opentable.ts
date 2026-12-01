@@ -10,7 +10,7 @@ import { reconcileGuests,guestChanges } from './opentable-guests'
 
 type Maps={services:Record<string,string>;tables:Record<string,string>}
 type Choice={id:string;label:string}
-type Mapping={key:string;label:string;target:string;choices:Choice[]}
+type Mapping={key:string;label:string;target:string}
 const action='import.opentable'
 const serviceKey=(day:string,name:string)=>JSON.stringify([day,name])
 
@@ -19,9 +19,9 @@ function mapping(value:unknown):Record<string,string>{
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.entries(value).length>800||Object.entries(value).some(([key,id])=>key.length>256||typeof id!=='string'||id.length>100))throw new Problem(400,'Use the destination service and table choices from the OpenTable preview.')
  return value as Record<string,string>
 }
-function resolveMapping(key:string,label:string,selected:Record<string,string>,choices:Choice[],matching:Choice[]):Mapping{
+function resolveMapping(key:string,label:string,selected:Record<string,string>,matching:Choice[]):Mapping{
  const target=Object.hasOwn(selected,key)?selected[key]:matching.length===1?matching[0].id:''
- return {key,label,target,choices}
+ return {key,label,target}
 }
 const pair=(exported:number,reconciled:number)=>({exported,reconciled})
 const sum=<T>(rows:T[],value:(row:T)=>number)=>rows.reduce((n,row)=>n+value(row),0)
@@ -44,7 +44,7 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
  const physical=state.tables.filter(table=>!table.retiredAt&&!table.inventoryKind)
  const tableChoices=physical.map(table=>({id:table.id,label:`${table.label} · ${table.area??'Dining room'} · ${table.seats} seats`}))
  const dateFormat=new Intl.DateTimeFormat('en-US',{timeZone:timezone,dateStyle:'medium',timeStyle:'short'})
- const services=new Map<string,Mapping>(),tables=new Map<string,Mapping>()
+ const services=new Map<string,Mapping&{choices:Choice[]}>(),tables=new Map<string,Mapping>()
  const ids=new Map<string,ImportRow>(),duplicates=new Set<string>()
  for(const row of source.bookings){
   const earlier=ids.get(row.sourceId)
@@ -81,12 +81,13 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
    const times=serviceTimes.get(key)!
    const options=open.filter(service=>times.some(at=>at>=service.startAt&&at<service.endAt))
    const choices=options.map(service=>({id:service.id,label:`${service.name} · ${dateFormat.format(new Date(service.startAt))}`}))
-   services.set(key,resolveMapping(key,`${row.localDate} · ${row.service||'Blank service'}`,maps.services,choices,choices.filter(choice=>options.find(service=>service.id===choice.id)!.name.toLowerCase()===row.service.toLowerCase())))
+   const matching=choices.filter((_,index)=>options[index].name.toLowerCase()===row.service.toLowerCase())
+   services.set(key,{...resolveMapping(key,`${row.localDate} · ${row.service||'Blank service'}`,maps.services,matching),choices})
   }
   const mapped=services.get(key)!
   const service=open.find(service=>service.id===mapped.target&&mapped.choices.some(choice=>choice.id===service.id))
   const tableIds=row.tables.map(label=>{
-   if(!tables.has(label))tables.set(label,resolveMapping(label,label,maps.tables,tableChoices,tableChoices.filter(choice=>physical.find(table=>table.id===choice.id)!.label.toLowerCase()===label.toLowerCase())))
+   if(!tables.has(label))tables.set(label,resolveMapping(label,label,maps.tables,tableChoices.filter((_,index)=>physical[index].label.toLowerCase()===label.toLowerCase())))
    return tables.get(label)!.target
   })
   const guest=people.get(row.guestId)?.guest
@@ -134,7 +135,7 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
  }
  const preview={
   timezone,counts,days,excludedReservations:source.bookingRows-arrivals.length,
-  mappings:{services:[...services.values()],tables:[...tables.values()]},diagnostics,
+  mappings:{services:[...services.values()],tables:[...tables.values()]},tableChoices,diagnostics,
   guests:[...people.entries()].map(([sourceId,{row,guest,prior,changed}])=>({row:row.line,sourceId,name:guest.name,email:guest.email,phone:guest.phone,tags:guest.profile?.tags??[],notes:guest.notes,
    consentStatus:guest.openTable?.consentStatus,visitCount:guest.openTable?.visitCount,change:prior?(changed?'Update existing':'Already reconciled'):'New guest'})),
   bookings:allocations.map(({booking,row,existing,guestName})=>({row:row.line,sourceId:booking.openTable?.sourceId,guestName,serviceId:booking.serviceId,service:state.services.find(s=>s.id===booking.serviceId)?.name,

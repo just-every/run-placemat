@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,service,publicGuest} from './harness.mjs'
 import {openTableFiles} from './opentable-fixture.mjs'
 
@@ -77,6 +78,8 @@ test('MIG-002 previews, reconciles and atomically publishes exactly one OpenTabl
   assert.equal(erased.state.bookings.find(b=>b.id===imported[0].id).openTable,undefined)
   assert.equal(erased.guests.find(g=>g.id===ada.id).openTable,undefined)
   assert.ok((await preview(h,input)).diagnostics.some(d=>d.code==='ERASED_IDENTITY'&&d.location.row===2))
+  const renamedContact={...input,guestbook:guestbook.replace('ada@example.test,+1 415 555 0123','other@example.test,+1 415 555 0199')}
+  assert.ok((await preview(h,renamedContact)).diagnostics.some(d=>d.code==='ERASED_IDENTITY'&&d.location.row===2))
  }finally{await h.close()}
 })
 
@@ -100,6 +103,12 @@ test('MIG-002 gives physical CSV row numbers for conflicting guests, venue scope
   assert.deepEqual(await database(h),start,'A conflict cannot partially import otherwise valid rows')
   const ready=await preview(h,input)
   assert.equal(ready.canApply,true)
+  const hold={requestId:randomUUID(),token:randomBytes(32).toString('hex'),booking:publicGuest(s,2)}
+  const reserved=await h.api('/api/public/booking-holds',hold,{as:''})
+  assert.deepEqual(reserved.hold.tableIds,[tables[0].id])
+  const held=await preview(h,input)
+  assert.ok(held.diagnostics.some(d=>d.code==='ALLOCATION_CONFLICT'&&d.location.row===2))
+  await h.api('/api/public/booking-holds/abandon',hold,{as:''})
   await h.api('/api/public/book',publicGuest(s,2),{as:'',status:201})
   await h.api(root+'/apply',{...input,confirm:ready.fingerprint},{status:409})
   const stale=await preview(h,input)

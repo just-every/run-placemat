@@ -1,7 +1,7 @@
 import {guestStateErasure} from '../guest-state-erasure'
 import { canonicalJson,eraseD1ImportTarget,upgradeD1ImportErasureIndex, type D1Database,type D1Sql } from './kit'
 import { contextWithAuthority,requireOwner } from './context'
-import { guestIdentityHashes, importedGuestId } from './identity'
+import { guestIdentityHashes, importedGuestId, openTableGuestKey } from './identity'
 import { Problem,type Actor,type Guest } from '../model'
 
 /** An active merge represents one reviewed identity; erase all its aliases together.
@@ -37,7 +37,7 @@ async function eraseGuestGroup(db:D1Database,guestIds:string[],actor:Actor,extra
  if(!owner)throw new Problem(403,'An active owner is required.')
  const native=(await db.prepare('SELECT id,version,data FROM pm_guests WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(guestIds)).all()).results as Array<{id:string;version:number;data:string}>
  if(native.length!==guestIds.length)throw new Problem(404,'Guest not found.')
- const people=native.map(row=>JSON.parse(row.data) as Guest),hashes=[...new Set(people.flatMap(guestIdentityHashes))],at=new Date().toISOString()
+ const people=native.map(row=>JSON.parse(row.data) as Guest),hashes=[...new Set(people.flatMap(guest=>[...guestIdentityHashes(guest),...guest.openTable?[openTableGuestKey(guest.openTable.sourceId)]:[]]))],at=new Date().toISOString()
  const context=contextWithAuthority(db,actor.id,()=>({sql:"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active' AND version=?)",params:[actor.id,owner.version]}))
  context.originalErasurePolicy='withdraw-affected-artifacts'
  const guards:D1Sql[]=native.map(row=>({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_guests WHERE id=? AND version=? AND data=?) THEN 1 ELSE 0 END',params:[row.id,row.version,row.data]}))

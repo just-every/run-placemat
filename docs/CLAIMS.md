@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 45 partial, 47 missing; 148 total.
+Inventory: 56 done, 46 partial, 46 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | REPORT-006 | missing |  |
 | REPORT-007 | done | `src/placemat/service-close-report.ts`; `src/placemat/recovery.ts`; `src/placemat/pdf.ts`; `public/placemat-close-report.js`; `tests/api/service-close-report.test.mjs`; `tests/service-close-report-ui.mjs` |
 | COST-001 | partial | `tests/api/costs.test.mjs`; `tests/costs-ui.mjs` |
-| MIG-002 | missing |  |
+| MIG-002 | partial | `tests/api/opentable.test.mjs`; `tests/opentable-ui.mjs` |
 | MIG-003 | missing |  |
 | MIG-004 | missing |  |
 | MIG-005 | missing |  |

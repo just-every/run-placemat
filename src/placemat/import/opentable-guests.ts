@@ -1,5 +1,5 @@
-import { guestIdentityHashes } from './identity'
-import { canonicalJson,sha256 } from './kit'
+import { guestIdentityHashes,openTableGuestKey } from './identity'
+import { canonicalJson } from './kit'
 import type { Guest,GuestFieldProvenance } from '../model'
 import type { Report,SourceGuest } from './opentable-csv'
 
@@ -7,11 +7,21 @@ type GuestRow={id:string;version:number;data:string}
 export type GuestChange={row:SourceGuest['row'];guest:Guest;prior?:GuestRow;hashes:string[];changed:boolean}
 
 export async function reconcileGuests(db:D1Database,sources:SourceGuest[],report:Report){
+ const identities=sources.map(source=>[...guestIdentityHashes(source),openTableGuestKey(source.sourceId)])
  const [{results:rows},{results:erased}]=await Promise.all([
   db.prepare('SELECT id,version,data FROM pm_guests').all<GuestRow>(),
-  db.prepare('SELECT identity_hash FROM pm_erased').all<{identity_hash:string}>(),
+  db.prepare('SELECT identity_hash FROM pm_erased WHERE identity_hash IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...new Set(identities.flat())])).all<{identity_hash:string}>(),
  ])
- const saved=rows.map(row=>({row,guest:JSON.parse(row.data) as Guest}))
+ const saved=new Map<string,Set<{row:GuestRow;guest:Guest}>>()
+ for(const row of rows){
+  const guest=JSON.parse(row.data) as Guest,entry={row,guest}
+  const keys=[guest.id,...guestIdentityHashes(guest),...(guest.contacts??[]).flatMap(c=>guestIdentityHashes({[c.kind]:c.value}))]
+  if(guest.openTable)keys.push(openTableGuestKey(guest.openTable.sourceId))
+  for(const key of keys){
+   if(!saved.has(key))saved.set(key,new Set())
+   saved.get(key)!.add(entry)
+  }
+ }
  const erasedHashes=new Set(erased.map(row=>row.identity_hash))
  const bySource=new Map<string,GuestChange>(),selected=new Map<string,SourceGuest>()
  const seenSources=new Map<string,SourceGuest>()
@@ -25,11 +35,11 @@ export async function reconcileGuests(db:D1Database,sources:SourceGuest[],report
   }
   seenSources.set(source.sourceId,source)
  }
- for(const source of sources){
+ for(const [index,source] of sources.entries()){
   if(!source.valid||conflicts.has(source.sourceId))continue
   const {row,sourceId,email,phone,name,notes,tags,consentStatus,visitCount}=source
-  const guestId='opentable_'+sha256('guest:'+sourceId).slice(0,32),hashes=guestIdentityHashes(source)
-  const matching=saved.filter(({guest})=>guest.id===guestId||guest.openTable?.sourceId===sourceId||[guest,...guest.contacts??[]].some(contact=>guestIdentityHashes('value' in contact?{[contact.kind]:contact.value}:contact).some(hash=>hashes.includes(hash))))
+  const guestId='opentable_'+openTableGuestKey(sourceId).slice(0,32),hashes=identities[index]
+  const matching=[...new Set([guestId,...hashes].flatMap(key=>[...saved.get(key)??[]]))]
   if(hashes.some(hash=>erasedHashes.has(hash))||matching.some(({guest})=>guest.erased)){
    report(row,'error','ERASED_IDENTITY','This guest was erased. Remove the row and its reservations from the export before importing.');continue
   }
@@ -39,8 +49,6 @@ export async function reconcileGuests(db:D1Database,sources:SourceGuest[],report
   if(matching.length>1||existing?.mergedInto||existing?.openTable&&existing.openTable.sourceId!==sourceId||emailDiffers||phoneDiffers){
    report(row,'error','GUEST_IDENTITY_CONFLICT','Contact details match conflicting or merged guest records. Review the guest profiles and correct the Guestbook row.');continue
   }
-  // A new profile uses its deterministic source ID so shared contact details
-  // still need to be reconciled explicitly before any native insert.
   const target=existing?.id??guestId,previous=selected.get(target)??hashes.map(hash=>selected.get(hash)).find(Boolean)
   if(previous){
    report(previous.row,'error','SHARED_GUEST_CONTACT','Another Guest ID in this file shares this guest or contact. Consolidate the rows and update reservation Guest IDs.')

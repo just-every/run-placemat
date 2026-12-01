@@ -1,4 +1,12 @@
-Bring the guests and past visits from your current system into Placemat. You preview the import first, apply it only when you have checked it, and can undo it. Moving in is for the owner.
+The venue owner can bring a single restaurant’s OpenTable Guestbook and future reservations into Placemat. Open **Move in**, select both CSV files, and press **Preview OpenTable import**. Publish the dated services and add your tables first. The preview lets you map the source service on each local date and the source table labels to destinations on your floor.
+
+Review the CSV row report, correct the files or mapping, and preview again. The reconciliation shows the source and matched counts for guests, future reservations, covers, tags, notes, and email opt-in status. Check the guest and reservation previews, then approve the plan to apply it in a single save. The approved reservations appear on the floor and in the service timeline. A retry of the same approval cannot create another copy.
+
+See the [OpenTable CSV formats](MOVE-IN.md#opentable-guestbook-and-future-reservations) for supported columns and sample rows. OpenTable email opt-in values are retained as source status only.
+
+## Tablein guest history
+
+Expand **Tablein guest history** in **Move in** to preview, apply, and undo a Tablein guest CSV.
 
 ## What you can bring
 
@@ -10,11 +18,11 @@ guest_id,name,email,phone,notes,visit_date,party_size,visit_status
 
 Each row is a guest, optionally with one past visit. Rows with the same `guest_id` are combined into one guest with all their visits. Placemat ships an example file, `fixtures/tablein-guests.csv`, with invented guests.
 
-The columns follow the shape of a Tablein guest export, but the importer has only been tested with invented data, not a real export: check the preview carefully. Past visits become history only. Placemat never creates future reservations from an import and never assumes marketing consent. The [CSV format](MOVE-IN.md) gives every rule and limit; one file can hold up to 100 rows.
+The columns follow the shape of a Tablein guest export, but the importer has only been tested with invented data, not a real export: check the preview carefully. Past visits become history only. The Tablein import records history only. The [CSV format](MOVE-IN.md) gives every rule and limit; one file can hold up to 100 rows.
 
 ## Preview
 
-Open **Move in**, choose the CSV file and press **Preview import**. Nothing is written yet. **Import preview** shows the counts, any problems found in particular rows, and the guests as they will be imported.
+Expand **Tablein guest history** in **Move in**, choose the CSV file and press **Preview import**. Nothing is written yet. **Import preview** shows the counts, any problems found in particular rows, and the guests as they will be imported.
 
 If the preview reports errors, fix the file and preview it again.
 
