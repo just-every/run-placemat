@@ -102,7 +102,7 @@ Inventory: 56 done, 54 partial, 38 missing; 148 total.
 | POS-007 | missing |  |
 | REPORT-001 | done | `src/placemat/reports.ts`; `src/placemat/http.ts`; `public/placemat-reports.js`; `tests/api/reports.test.mjs`; `tests/service-close-report-ui.mjs` |
 | REPORT-002 | done | `src/placemat/performance.ts`; `src/placemat/performance-store.ts`; `public/placemat-performance.js`; `tests/api/reports.test.mjs`; `tests/api/pacing.test.mjs`; `tests/performance-ui.mjs` |
-| REPORT-003 | partial | `src/placemat/model.ts`; `public/placemat.js`; `tests/api/flows.test.mjs` |
+| REPORT-003 | partial | `src/placemat/reports.ts`; `public/placemat-reports.js`; `tests/api/reports.test.mjs`; `tests/performance-ui.mjs`; `src/placemat/model.ts`; `public/placemat.js`; `tests/api/flows.test.mjs` |
 | REPORT-004 | missing |  |
 | REPORT-005 | done | `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `tests/api/business-export.test.mjs`; `tests/api/finance-role.test.mjs`; `scripts/report-schedule-sandbox.mjs`; `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `scripts/recurring-reports-sandbox.mjs` |
 | REPORT-008 | done | `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `scripts/recurring-reports-sandbox.mjs` |

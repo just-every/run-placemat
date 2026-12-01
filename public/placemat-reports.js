@@ -1,6 +1,36 @@
 import {renderCloseReport} from './placemat-close-report.js';
 import {renderRisk} from './placemat-risk.js';
 import {renderPerformance} from './placemat-performance.js';
+
+async function renderRepeatVisits(root,{api,esc,select,empty}) {
+ root.innerHTML=`<h3 id="repeat-visits-heading">Repeat-visit cohorts</h3><div role="status">Loading repeat-visit cohorts…</div>`;
+ try{
+  const report=await api('/api/reports/repeat-visits');
+  if(!report.cohorts.length){root.querySelector('[role=status]').innerHTML=empty('No attended reservations to group yet.');return;}
+  const monthDate=month=>new Date(`${month}-01T00:00:00Z`);
+  const formatter=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',year:'numeric'});
+  const label=month=>formatter.format(monthDate(month));
+  const selected=report.cohorts.find(cohort=>cohort.returns.length)??report.cohorts[0];
+  root.innerHTML=`<h3 id="repeat-visits-heading">Repeat-visit cohorts</h3><p class="help">Guests are grouped by the start month of their first seated or completed Placemat reservation in ${esc(report.timezone)}. Each guest counts once per later month they attended.</p>${select('First visit month','cohortMonth',report.cohorts.map(({firstMonth})=>[firstMonth,label(firstMonth)]),selected.firstMonth)}<div id="repeat-visits-result" aria-live="polite"></div>`;
+  const picker=root.querySelector('select'),result=root.querySelector('#repeat-visits-result');
+  function showCohort(){
+   const cohort=report.cohorts.find(item=>item.firstMonth===picker.value);
+   const counts=new Map(cohort.returns.map(({month,guests})=>[month,guests]));
+   const date=monthDate(cohort.firstMonth),through=monthDate(report.throughMonth),rows=[];
+   date.setUTCMonth(date.getUTCMonth()+1);
+   for(;date<=through;date.setUTCMonth(date.getUTCMonth()+1)){
+    const month=date.toISOString().slice(0,7);
+    rows.push(`<tr><th scope="row">${esc(label(month))}</th><td>${counts.get(month)??0}</td></tr>`);
+   }
+   result.innerHTML=`<p>${cohort.guests} ${cohort.guests===1?'guest':'guests'} in the ${esc(label(cohort.firstMonth))} cohort.</p>${rows.length?`<div class="table-scroll"><table aria-label="Monthly returning guests"><thead><tr><th scope="col">Return month</th><th scope="col">Returning guests</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:empty('Later months will appear here as they begin.')}`;
+  }
+  picker.addEventListener('change',showCohort);
+  showCohort();
+ }catch(error){
+  root.innerHTML=`<h3 id="repeat-visits-heading">Repeat-visit cohorts</h3><p role="alert">${esc(error.message)}</p>`;
+ }
+}
+
 /* REPORT-001: use the server's rows and definitions for every drilldown and CSV. */
 export function renderReports({state,canEdit,canRead=false,readOnly=false,scoped=false,api,esc,field,select,empty,polling=false,who}) {
  const root=document.querySelector('#reports-content');
@@ -12,6 +42,10 @@ export function renderReports({state,canEdit,canRead=false,readOnly=false,scoped
  // Report selectors allow the empty "All" choice.
  root.querySelectorAll('select').forEach(el=>el.required=false);
  const form=root.querySelector('form'),result=root.querySelector('#reservation-result');
+ if(!readOnly&&!scoped){
+  const cohorts=document.createElement('section');cohorts.className='card';cohorts.setAttribute('aria-labelledby','repeat-visits-heading');root.append(cohorts);
+  renderRepeatVisits(cohorts,{api,esc,select,empty});
+ }
  const performance=document.createElement('section');performance.id='performance-content';root.append(performance);
  renderPerformance({root:performance,state,readOnly,api,esc,select,empty,who});
  if(!readOnly){

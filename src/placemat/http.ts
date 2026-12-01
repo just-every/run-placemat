@@ -71,7 +71,7 @@ import type { Bindings } from '../auth.server'
 import { Problem,fail,id,text,type Actor } from './model'
 import {outageOwner,outageReview} from './outage'
 import { actorFor,person,originCheck,jsonBody } from './access'
-import { load,guests,hash,save } from './store'
+import { load,guests,hash,save,repeatVisitSnapshot } from './store'
 import { slots } from './availability'
 import { execute,onlineBook } from './commands'
 import { outagePage, productPage } from './views'
@@ -83,7 +83,7 @@ import { actorNames } from './people'
 import { importResponse,eraseImportedGuest } from './import/index'
 import { backup,restore,erasureCheckpoint } from './backup'
 import { reminderCsv,calendar } from './downloads'
-import { reservationReport,reportCsv } from './reports'
+import { reservationReport,repeatVisitCohorts,reportCsv } from './reports'
 import {readPerformance,publishPerformance} from './performance-store'
 import { searchGuests,duplicateReview } from './guests'
 import {listGuestSegments,previewGuestSegment} from './guest-segments'
@@ -95,6 +95,7 @@ const headers={'cache-control':'no-store','x-content-type-options':'nosniff','re
 const paths=new Set(['/api/booking-mail','/api/payments/ledger','/api/payments/ledger/payout','/api/payments/ledger/adjustment','/api/payments/guarantees','/api/payments/guarantees/issue','/api/payments/guarantees/end','/api/payments/merchant','/api/payments/merchant/connect','/api/payments/merchant/disconnect','/api/payments/merchant/collect','/api/payments/merchant/sync','/api/payments/fee-expiry','/api/payments/fee-recollection','/api/payments/fee-policy','/api/payments/fee-consent','/api/payments/fee-preview','/api/payments/fees','/finance','/api/finance','/api/onboarding','/api/onboarding/preview','/kitchen','/api/kitchen','/preshift','/api/preshift','/api/preshift.pdf','/api/audit','/api/audit.csv','/api/reports/closed','/api/reports/closed.csv','/api/reports/closed.pdf','/api/allocation-advice','/api/reports/no-show','/api/reports/performance','/api/pacing','/api/pacing/preview','/api/pacing-trials','/api/sections','/api/floor-version','/api/public/search','/api/public/analytics','/api/queue-qr','/api/timeline','/api/guests','/api/guests/merge-preview','/api/guests/merges','/api/guests/unmerge-preview','/api/reports/reservations','/api/reports/reservations.csv','/api/state','/api/commands','/api/public/services','/api/public/book','/api/reminders.csv','/api/agent-keys','/api/backup','/api/restore'])
 for(const path of ['/app/outage','/api/outage/context','/api/outage/review'])paths.add(path)
 paths.add('/api/live-wait')
+paths.add('/api/reports/repeat-visits')
 paths.add('/api/guests/segments')
 paths.add('/api/guests/segments/preview')
 for(const path of ['/sms-preferences','/api/public/sms-preferences/status','/api/public/sms-preferences/withdraw'])paths.add(path)
@@ -294,6 +295,16 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    return new Response(await financeExport(env.DB,kind),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="placemat-${kind}.csv"`}})
   }
   if(path==='/finance'||path==='/api/finance'||path.startsWith('/api/finance/'))fail(403,'The owner must grant finance access.')
+  if(path==='/api/reports/repeat-visits'){
+   person(actor!)
+   const snapshot=request.method==='GET'?await repeatVisitSnapshot(env.DB):undefined
+   await authorizeReports(env.DB,actor!,request,url,snapshot?.state)
+   if(!snapshot){
+    originCheck(request,env)
+    return json({error:'Method not allowed'},405)
+   }
+   return json(repeatVisitCohorts(snapshot.state,snapshot.guestIds))
+  }
   if(path.startsWith('/api/reports/'))await authorizeReports(env.DB,actor!,request,url)
   if(path==='/kitchen'||path==='/api/kitchen'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
