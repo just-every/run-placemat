@@ -1,6 +1,7 @@
 {
-  "version": "0.1.0",
-  "publicReleaseNotes": "First release of Placemat, with a hosted demo and setup for a Business with or without a mail provider.",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "publicReleaseNotes": "The staff console header now fits a 390-pixel phone for a business name of any length.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
