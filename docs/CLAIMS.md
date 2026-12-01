@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 51 partial, 41 missing; 148 total.
+Inventory: 56 done, 52 partial, 40 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Inventory: 56 done, 51 partial, 41 missing; 148 total.
 | GUEST-004 | done | `tests/api/guests.test.mjs`; `tests/guest-review-ui.mjs` |
 | GUEST-005 | missing |  |
 | GUEST-006 | partial | `tests/api/group.test.mjs`; `tests/api/guests.test.mjs`; `tests/api/group-guest-journey.mjs`; `tests/group-ui.mjs` |
-| CRM-001 | missing |  |
+| CRM-001 | partial | `public/placemat-profiles.js`; `src/placemat/guest-segments.ts`; `tests/api/guest-segments.test.mjs`; `tests/guest-segments-ui.mjs` |
 | CRM-002 | missing |  |
 | CRM-003 | missing |  |
 | CRM-004 | missing |  |

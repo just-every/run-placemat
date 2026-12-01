@@ -288,6 +288,14 @@ A personal owner or manager session receives `returnOfferHistory` on `GET /api/g
 
 Use the ordinary same-origin `POST /api/commands` door with `return-offer.issue {guestId, perk, expiresOn, recoveryId?}` or `return-offer.redeem {guestId, offerId, bookingId}`. The perk is at most 500 characters. Expiry includes the specified calendar date in the venue timezone saved at issuance. The reservation must be seated or completed for that guest, have seating recorded after issuance, begin after issuance and any linked recovery visit, and fall within the offer dates. A redemption is recorded once with its reservation, scheduled visit time, manager and timestamp. Issuance and redemption appear in the personal manager audit and record an internal perk without creating a message, consent or payment.
 
+## CRM-001 saved guest segments
+
+A personal owner or manager session can list saved definitions with `GET /api/guests/segments` and save `{name,criteria}` with `POST /api/guests/segments`. Preview draft criteria with `POST /api/guests/segments/preview` and `{criteria}`. Run a saved definition with `GET /api/guests/segments/preview?id=ID`. POST requests require the venue origin.
+
+Criteria combine with AND. Use at least one of `minDaysSinceVisit`, `maxDaysSinceVisit`, `minVisits`, `source` (`online`, `phone`, `walk-in`, `waitlist`), `vipLevel` (`none`, `regular`, `vip`) or `tag` (case-insensitive exact match). Recency uses inclusive venue calendar days from the latest completed visit. Native visits use the recorded completion date when available and the reservation date otherwise. Frequency counts all completed native and imported visits. Source requires a completed native booking through that channel. Imported history has no recorded booking source.
+
+Previews return matching and excluded profiles with reasons and counts, plus the floor `version` of the snapshot. Erased and merged-away profiles are omitted from both lists and their counts. Marketing consent and POS spend are unknown, represented by null. Service contact permissions and reservation payments do not supply either value. Only definitions are saved and exported. Each run recomputes membership from current venue data. Service observation corrections preserve the original departure date if the completion is reinstated.
+
 ### Counter seats and unassigned cover pools
 
 Managers use `inventory.create {name, kind: "counter"|"pool", capacity, turnMinutes, arrivalCovers, intervalMinutes, adjacent, accessTags?}`. Each inventory has 1–40 immutable one-cover units, a distinct area and fixed turn/arrival pacing. Counter ordinals represent physical seats; pool units are anonymous capacity, never physical seat assignments. `adjacent` enforces consecutive counter ordinals. Settings and unit identities stay fixed for history; individual table editing, retirement and table joins cannot alter units.

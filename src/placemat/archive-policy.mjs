@@ -12,6 +12,7 @@ import {validateCosts} from './costs-archive.mjs'
 import {validatePrivacy} from './privacy/archive.mjs'
 import {validateFees} from './fee-archive.mjs'
 import {validateGuestMerges} from './guest-merge-archive.mjs'
+import {validSegmentCriteria} from './guest-segment-criteria.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
 import {validatePayments} from './payment-archive.mjs'
@@ -47,6 +48,18 @@ function validateMessageTemplates(s){
  for(const m of messages){
   if(m.templateVersion===undefined)continue // Earlier approved CSV records remain portable.
   if(!s.bookings.some(b=>b.id===m.bookingId)||!['en','es'].includes(m.language)||typeof m.message!=='string'||!Number.isSafeInteger(m.templateVersion)||m.templateVersion<0||!(m.templateVersion===0?m.templateId==='reminder-'+m.language:templates.some(t=>t.id===m.templateId&&t.language===m.language&&t.version===m.templateVersion))||!Array.isArray(m.policies)||m.policies.some(p=>!p||!['fee','experience'].includes(p.source)||typeof p.id!=='string'||!Number.isSafeInteger(p.version)||p.version<1||typeof p.terms!=='string'||!p.terms.trim()))throw Error('Invalid reviewed reminder')
+ }
+}
+function validateGuestSegments(segments){
+ if(segments===undefined)return
+ if(!Array.isArray(segments))throw Error('Invalid guest segments')
+ const ids=new Set()
+ for(const segment of segments){
+  if(!segment||typeof segment.id!=='string'||!segment.id.trim()||segment.id.length>80||ids.has(segment.id)||
+     typeof segment.name!=='string'||!segment.name.trim()||segment.name.length>80||
+     typeof segment.createdAt!=='string'||!Number.isFinite(Date.parse(segment.createdAt))||
+     !validSegmentCriteria(segment.criteria))throw Error('Invalid guest segment')
+  ids.add(segment.id)
  }
 }
 function validatePacing(s){
@@ -122,6 +135,7 @@ export default {
   validateSocialBookingLinks(s)
   await validateReturnOffers(read,s,guests)
   validateOnboarding(s)
+  validateGuestSegments(s.guestSegments)
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')
   if(s.reportScopes!==undefined&&(!s.reportScopes||typeof s.reportScopes!=='object'||Array.isArray(s.reportScopes)||Object.entries(s.reportScopes).some(([id,ids])=>!id||!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!s.services.some(service=>service.id===id)))))throw Error('Invalid report scope')
