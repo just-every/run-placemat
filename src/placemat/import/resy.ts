@@ -22,7 +22,7 @@ const fields = {
   allTimeVisits: ['all time visits', 'visit count'],
   lastVisit: ['last visit', 'last visit date'],
   firstTimeGuest: ['1st time guest', 'first time guest'],
-  marketing: ['opted in to restaurant marketing', 'is marketable'],
+  marketing: ['opted in to restaurant marketing', 'is marketable', 'marketing preference'],
 } as const
 
 type Field = keyof typeof fields
@@ -31,6 +31,8 @@ type Report = (severity: Diagnostic['severity'], code: string, message: string, 
 
 const headerName = (label: string) => label.trim().toLowerCase().replace(/[_-]/g, ' ').replace(/\s+/g, ' ')
 const value = (cells: string[], columns: Columns, field: Field) => cells[columns[field]]?.trim() ?? ''
+const yes = /^(x|yes|true|1)$/i
+const no = /^(no|false|0)$/i
 
 export function isResyGuestbook(header: string[]) {
   const labels = new Set(header.map(headerName))
@@ -51,9 +53,13 @@ export function resyColumns(header: string[]): Columns {
   if (names.some(name => ['party size', 'reservation id', 'reservation status', 'confirmation number'].includes(name))) {
     throw new Problem(400, 'Choose the Resy Guestbook CSV from Guests → Guestbook.')
   }
-  const columns = Object.fromEntries(Object.entries(fields).map(([field, aliases]) =>
-    [field, aliases.map(alias => names.indexOf(alias)).find(index => index >= 0) ?? -1],
-  )) as Columns
+  const columns = Object.fromEntries(Object.entries(fields).map(([field, aliases]) => {
+    const matches = aliases.map(alias => names.indexOf(alias)).filter(index => index >= 0)
+    if (matches.length > 1) {
+      throw new Problem(400, `Resy Guestbook CSV contains multiple columns for ${aliases[0]}. Keep one and preview again.`)
+    }
+    return [field, matches[0] ?? -1]
+  })) as Columns
   if ((columns.name < 0 && columns.firstName < 0 && columns.lastName < 0) ||
       (columns.email < 0 && columns.phone < 0)) {
     throw new Problem(400, 'Resy Guestbook CSV needs a guest name column and an email or phone column.')
@@ -98,14 +104,22 @@ function visitSummary(cells: string[], columns: Columns, report: Report, row: nu
       report('warning', 'INVALID_VISIT_COUNT', label + ' was omitted because it is not a whole count.', row)
     }
   }
-  if (/^(x|yes|true|1)$/i.test(value(cells, columns, 'firstTimeGuest'))) summary.push('First-time guest')
+  const firstTime = value(cells, columns, 'firstTimeGuest')
+  if (yes.test(firstTime)) summary.push('First-time guest')
+  else if (no.test(firstTime)) summary.push('First-time guest: No')
+  else if (firstTime) report('warning', 'UNKNOWN_FIRST_TIME_GUEST', 'The first-time guest value was not recognized and was omitted.', row)
   return summary.length ? 'Resy visit summary\n' + summary.join('\n') : ''
 }
 
 export function readResyGuests(header: string[], rows: CsvRow[], artifactHash: string, report: Report) {
   const columns = resyColumns(header)
   if (columns.marketing >= 0) {
-    report('warning', 'CONSENT_NOT_IMPORTED', 'Resy marketing preferences are retained in the source file. Placemat does not grant marketing permission from this import.')
+    report('warning', 'CONSENT_NOT_IMPORTED', 'Marketing preferences from the CSV stay in the retained source file. Marketing permission in Placemat remains unrecorded.')
+  }
+  const mappedColumns = new Set(Object.values(columns))
+  const unmapped = header.flatMap((label, index) => mappedColumns.has(index) ? [] : [`${index + 1} (${label.trim().slice(0, 60) || 'no header'})`])
+  if (unmapped.length) {
+    report('warning', 'UNMAPPED_COLUMNS', `These columns stay in the retained source file only: ${unmapped.join(', ')}.`)
   }
   const guests = new Map<string, { guest: Guest; row: number }>()
   for (const {cells, line: row} of rows) {
@@ -114,6 +128,11 @@ export function readResyGuests(header: string[], rows: CsvRow[], artifactHash: s
       continue
     }
     const {sourceId, id, name, email, phone} = resyIdentity(cells, columns)
+    const fullName = value(cells, columns, 'name')
+    const splitName = [value(cells, columns, 'firstName'), value(cells, columns, 'lastName')].filter(Boolean).join(' ')
+    if (fullName && splitName && fullName.normalize('NFC') !== splitName.normalize('NFC')) {
+      report('warning', 'ALTERNATE_NAME', 'The full name was imported. The different first and last name values stay in the retained source file.', row)
+    }
     if (!name || /^null$/i.test(name) || name.length > 200) {
       report('error', 'INVALID_GUEST', 'Guest name is required and must be 200 characters or fewer.', row)
       continue
@@ -141,8 +160,9 @@ export function readResyGuests(header: string[], rows: CsvRow[], artifactHash: s
       continue
     }
     const vipValue = value(cells, columns, 'vip').toLowerCase()
-    const vip = /^(vip|x|yes|true|1)$/.test(vipValue)
-    if (vipValue && !vip && !/^(no|false|0)$/.test(vipValue)) {
+    const vip = vipValue === 'vip' || yes.test(vipValue)
+    const vipRecorded = vip || no.test(vipValue)
+    if (vipValue && !vipRecorded) {
       report('warning', 'UNKNOWN_VIP', 'The VIP value was not recognized and was omitted.', row)
     }
 
@@ -151,10 +171,10 @@ export function readResyGuests(header: string[], rows: CsvRow[], artifactHash: s
       id, name, email, phone, notes, history: [],
       provenance: {name: provenance, ...email && {email: provenance}, ...phone && {phone: provenance}, ...notes && {notes: provenance}},
     }
-    if (tags.length || vip) {
+    if (tags.length || vipRecorded) {
       guest.profile = {
         tags, vipLevel: vip ? 'vip' : 'none', seatingPreference: '',
-        provenance: {...tags.length && {tags: provenance}, ...vip && {vipLevel: provenance}},
+        provenance: {...tags.length && {tags: provenance}, ...vipRecorded && {vipLevel: provenance}},
       }
     }
 

@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "07f909a6034f731de1099dec71adb972c19c8a387bb40b49871a3ea8266472d5",
+      "sha256": "d7e7eef7318cc8efd6ba4244e743ec60d7cde624d3567d6d05f85baeda13e4fc",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5bd08f4a60b3c7043861f62e76486814fbe276b6b6eb5ccea9ba6ab6dfa885b0",
+      "sha256": "d64e14d1906ee080ae9bdbc04420c8ec293fc7170d34f2726aa5163f996a06b6",
       "executable": false
     },
     "deploy-demo.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f7c81824a8308c29849ee62d60177b7fdf06a125d9d253e464d405dd1c9d9ffb",
+      "sha256": "d839e872cbfeba32710bd3a4b4ca5d7e301d5cba12afed53078161a66015929a",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -326,7 +326,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "44a763016eedece31b96592d37380563daf13c68df5cda8d4e858d98379f699f",
+      "sha256": "e945b7b6c2108ac8667161e673c500919a0940e91dd40bd3535be0e0a0915a89",
       "executable": false
     },
     "docs/payment-operations.md": {
@@ -4690,7 +4690,7 @@
       "executable": false
     },
     "src/placemat/import/resy.ts": {
-      "sha256": "111f39ec965e6c70a8d15705f7083826e7365c27db7983fb39ef64e744ebbec8",
+      "sha256": "5ffe33c7eedaba85b4d96888208b8e9210f4d67ea880d2ec6069c7ae6cc3b2df",
       "executable": false
     },
     "src/placemat/inquiries.ts": {
@@ -5498,7 +5498,7 @@
       "executable": false
     },
     "tests/api/resy-import.test.mjs": {
-      "sha256": "0ebe35932f9fafbf18b4dcf186ccef2affdded27db9b1e72e6cf4865850660a6",
+      "sha256": "56d83d8e7b2fe74f3f1644c4a78617f15c4a4978eedb1164618839bf148dc5cf",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

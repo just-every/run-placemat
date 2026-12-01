@@ -76,11 +76,11 @@ test('Resy preview reports invalid rows and enforces owner review, then shares j
   const venue = await installation()
   t.after(() => venue.close())
   const member = await venue.signIn('staff@example.test')
-  const source = '\uFEFFResy Guest ID,First Name,Last Name,Email,Guest Notes,Tags,Opted-in to Restaurant Marketing\r\n' +
-    'r-41,Élodie,Shah,elodie@example.test,"Patio, please","Regular, Wine club",Yes\r\n'
+  const source = '\uFEFFResy Guest ID,First Name,Last Name,Email,Guest Notes,Tags,Opted-in to Restaurant Marketing,Lifetime Spend,First Time Guest,VIP\r\n' +
+    'r-41,Élodie,Shah,elodie@example.test,"Patio, please","Regular, Wine club",Yes,150.00,Unclear,No\r\n'
   const invalid = source +
-    'r-41,Élodie,Shah,elodie@example.test,Changed notes,Regular,Yes\r\n' +
-    'r-42,Sam,Ray,bad-address,,,No\r\n' +
+    'r-41,Élodie,Shah,elodie@example.test,Changed notes,Regular,Yes,,,\r\n' +
+    'r-42,Sam,Ray,bad-address,,,No,,,\r\n' +
     'r-43,Missing,Fields\r\n'
   const refused = await preview(venue, invalid)
   assert.equal(refused.canApply, false)
@@ -92,17 +92,24 @@ test('Resy preview reports invalid rows and enforces owner review, then shares j
   await venue.api('/api/import/dry-run', {csv}, {headers: {origin: 'https://other-venue.example.test'}, status: 403})
   const reservation = await venue.api('/api/import/dry-run', {csv: 'Guest,Email,Visit Count,VIP,Reservation Status\nA,a@example.test,1,,Booked\n'}, {status: 400})
   assert.match(reservation.error, /Guests → Guestbook/)
+  const aliases = await venue.api('/api/import/dry-run', {csv: 'Resy Guest ID,Guest,Email,Email Address\n1,A,a@example.test,b@example.test\n'}, {status: 400})
+  assert.match(aliases.error, /multiple columns for email/)
   assert.deepEqual(await guests(venue), [])
   assert.deepEqual(await journal(venue), [])
 
   const plan = await preview(venue, source)
   assert.equal(plan.canApply, true)
   assert.ok(plan.diagnostics.some(diagnostic => diagnostic.code === 'CONSENT_NOT_IMPORTED'))
+  assert.match(plan.diagnostics.find(diagnostic => diagnostic.code === 'UNMAPPED_COLUMNS').message, /Lifetime Spend/)
+  assert.ok(plan.diagnostics.some(diagnostic => diagnostic.code === 'UNKNOWN_FIRST_TIME_GUEST' && diagnostic.location.row === 2))
   assert.equal(plan.preview[0].notes, 'Patio, please')
   assert.deepEqual(plan.preview[0].profile.tags, ['Regular', 'Wine club'])
+  assert.equal(plan.preview[0].profile.vipLevel, 'none')
+  assert.equal(plan.preview[0].profile.provenance.vipLevel.source, 'imported')
   await venue.api('/api/import/apply', {csv: source, confirm: 'wrong'}, {status: 409})
   const resyJob = await apply(venue, plan, source)
   assert.equal(resyJob.state, 'completed')
+  assert.equal((await venue.api('/api/guests?review=' + plan.preview[0].id)).review.selected.marketingPermission, 'Not recorded')
 
   const tablein = await readFile(new URL('../../fixtures/tablein-guests.csv', import.meta.url), 'utf8')
   const tableinJob = await apply(venue, await preview(venue, tablein), tablein)
