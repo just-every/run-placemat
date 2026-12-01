@@ -357,7 +357,10 @@ test('Owner backup restores real product data into an empty installation and ref
   await other.api('/api/restore',{archive,confirm:'RESTORE'})
   const restored=await other.api('/api/state');assert.equal(restored.state.bookings.length,1);assert.equal(restored.guests[0].email,'guest0@example.test')
   await other.api('/api/restore',{archive,confirm:'RESTORE'},{status:409})
-  const bad=structuredClone(archive),part=bad.find(x=>x.kind==='part');part.items.find(x=>x.table==='pm_guests').row.data='{}'
+  const bad=structuredClone(archive)
+  const guest=bad.filter(x=>x.kind==='part').flatMap(part=>part.items).find(x=>x.table==='pm_guests')
+  assert.ok(guest,'The archive contains the guest row')
+  guest.row.data='{}'
   await broken.api('/api/restore',{archive:bad,confirm:'RESTORE'},{status:400})
   assert.equal((await broken.api('/api/state')).state.bookings.length,0)
  }finally{await h.close();await other.close();await broken.close()}
