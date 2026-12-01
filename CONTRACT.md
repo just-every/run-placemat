@@ -637,8 +637,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 53 | 39 | 133 |
-| All | 56 | 53 | 39 | 148 |
+| Target and push further | 41 | 54 | 38 | 133 |
+| All | 56 | 54 | 38 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -776,7 +776,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `AGENT-005` | No-show risk and reconfirmation assistance | push-further | done | `src/placemat/no-show.ts`; `public/placemat-risk.js`; `tests/api/risk.test.mjs`; `tests/risk-ui.mjs` | All acceptance points asserted through native HTTP and 1440/390 manager journeys. |
 | `AGENT-006` | Evidence-based guest recovery | push-further | missing |  | No implementation of this journey exists. |
 | `AGENT-007` | Permissioned guest enrichment and next visit | push-further | missing |  | No implementation of this journey exists. |
-| `AGENT-008` | Measured reversible service experiments | push-further | missing |  | No implementation of this journey exists. |
+| `AGENT-008` | Measured reversible service experiments | push-further | partial | `tests/api/pacing-trials.test.mjs`; `tests/pacing-trials-ui.mjs` | Manager-approved pacing trials compare observed covers, waits and kitchen-cap exceptions against selected control services. Stopping restores ordinary limits and retains the observations. Deposit and reminder trials and the wider outcome measures remain open. |
 | `BASE-AGENT-001` | One MCP door per seed | target | partial | `agent-surface.json`; `tests/agent-fixtures.mjs`; `tests/agent-native-journey.mjs`; released rer 0.2.91 normal production rer verify: 1193/1193 (29 October 2026) | CORE declared; resources, prompts, events and subscriptions undeclared. Normal production transport and declared-subset refusals pass. Wider transport families are partial. |
 | `BASE-AGENT-002` | The seed's jobs are tools, through the UI's own actions | target | partial | `agent-surface.json`; `tests/agent-fixtures.mjs`; `tests/agent-native-journey.mjs`; released rer 0.2.91 normal production rer verify: 1193/1193 (29 October 2026); `tests/api/agent-refusals.test.mjs` — “Native publication refusals share UI and MCP codes, preserve records and audit the agent door” proves missing-service and already-published service publication preparation refusal-code parity, unchanged native state, separate authenticated door audits and pending-only preparation. | Only current agent read/preparation authority is adapted. Person-only execution and the wider ct tool inventory remain partial. |
 | `BASE-AGENT-003` | Records are resources | target | missing |  | No usable primary-record MCP resource ships: resources are undeclared and the registry is empty. URI templates, role-filtered resource reads, resource links, byte budgets and refresh remain missing. |

@@ -1,6 +1,7 @@
 import {normalizeExperienceCart,type ExperienceCart} from './experience-cart'
 import {experienceContext,type ExperienceCommitment} from './experience-fit'
 import {bookingFit,instant,serviceBy} from './availability'
+import {arrivalCoverLimit} from './pacing'
 import {checkBookingRules} from './booking-rules'
 import {searchTables} from './reservation-search'
 import {servingFor} from './staffing-capacity'
@@ -13,7 +14,7 @@ import {recoveredSmsLink} from './guest-sms'
 export type HoldAllocation=Partial<ServingAssignment>&{
  experienceCart?:ExperienceCart;experience?:ExperienceCommitment;kind:'hold';id:string;serviceId:string;partySize:number;tableIds:string[];
  startAt:string;endAt:string;cleanupEndAt?:string;setupStartAt?:string;channel?:'waitlist';
- combination?:CombinationSnapshot;requiredArea?:string;requiredAccessTags:string[];expiresAt:string;socialLinkId?:string
+ combination?:CombinationSnapshot;requiredArea?:string;requiredAccessTags:string[];expiresAt:string;socialLinkId?:string;pacingArrivalCovers?:number
 }
 type HoldRow={request_hash:string;id:string;token_hash:string;payload_hash:string;allocation:string;created_at:string;expires_at:string;state:'active'|'abandoned'|'completed';result:string|null;booking_id:string|null}
 export type HoldInput={requestId:unknown;token:unknown;booking?:Record<string,unknown>;ttlSeconds?:unknown}
@@ -90,7 +91,7 @@ export async function createHold(db:D1Database,p:HoldInput){
  const {tables,...slot}=bookingFit(filtered.state,experience.service,partySize,startAt,'online',booking.tableIds)
  const ttlSeconds=p.ttlSeconds===undefined?120:number(p.ttlSeconds,'Hold lifetime seconds',5,300)
  const createdAt=new Date().toISOString(),expiresAt=new Date(Math.min(Date.now()+ttlSeconds*1000,Date.parse(startAt))).toISOString()
- const allocation:HoldAllocation={...(cart?{experienceCart:{...cart,dietaryChoices:[]}}:{}),...(experience.experience?{experience:experience.experience}:{}),kind:'hold',id:id(),serviceId:service.id,partySize,...slot,tableIds:tables.map(t=>t.id),requiredAccessTags:filtered.requiredAccessTags,...filtered.requiredArea?{requiredArea:filtered.requiredArea}:{},...servingFor(s,service.id,tables.map(t=>t.id))??{},expiresAt}
+ const allocation:HoldAllocation={...(cart?{experienceCart:{...cart,dietaryChoices:[]}}:{}),...(experience.experience?{experience:experience.experience}:{}),kind:'hold',id:id(),serviceId:service.id,partySize,...slot,tableIds:tables.map(t=>t.id),requiredAccessTags:filtered.requiredAccessTags,...filtered.requiredArea?{requiredArea:filtered.requiredArea}:{},...servingFor(s,service.id,tables.map(t=>t.id))??{},expiresAt,pacingArrivalCovers:arrivalCoverLimit(s,service,createdAt,startAt)}
  if(attribution)allocation.socialLinkId=attribution.linkId
  try{await db.batch([stateFence(db,version),db.prepare("INSERT INTO pm_booking_holds(request_hash,id,token_hash,payload_hash,allocation,created_at,expires_at,state) VALUES(?,?,?,?,?,?,?,'active')").bind(requestHash,allocation.id,tokenHash,payloadHash,JSON.stringify(allocation),createdAt,expiresAt),db.prepare('DELETE FROM pm_assertions'),db.prepare('UPDATE pm_state SET version=version+1 WHERE id=1 AND version=?').bind(version)])}
  catch(error){

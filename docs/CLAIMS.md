@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 53 partial, 39 missing; 148 total.
+Inventory: 56 done, 54 partial, 38 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Inventory: 56 done, 53 partial, 39 missing; 148 total.
 | AGENT-005 | done | `src/placemat/no-show.ts`; `public/placemat-risk.js`; `tests/api/risk.test.mjs`; `tests/risk-ui.mjs` |
 | AGENT-006 | missing |  |
 | AGENT-007 | missing |  |
-| AGENT-008 | missing |  |
+| AGENT-008 | partial | `tests/api/pacing-trials.test.mjs`; `tests/pacing-trials-ui.mjs` |
 | BASE-AGENT-001 | partial | `agent-surface.json`; `tests/agent-fixtures.mjs`; `tests/agent-native-journey.mjs` |
 | BASE-AGENT-002 | partial | `agent-surface.json`; `tests/agent-fixtures.mjs`; `tests/agent-native-journey.mjs`; `tests/api/agent-refusals.test.mjs` |
 | BASE-AGENT-003 | missing |  |
