@@ -5054,7 +5054,7 @@
       "executable": false
     },
     "src/placemat/views.ts": {
-      "sha256": "f458ee383e0c62d768ea7d2df4565baf1ca213b23b4bf769fc2d0d798830aa3d",
+      "sha256": "46d7c404932ca8c4e67169a9f74641635628711257d2deedf3e0d2092aca6b89",
       "executable": false
     },
     "src/placemat/wait-join.ts": {
@@ -5622,7 +5622,7 @@
       "executable": false
     },
     "tests/floor-plan-ui.mjs": {
-      "sha256": "ebca74ab5a9df58322ad7f76e9fa38a566cd754bac99c39096a6ae202ca2ee5a",
+      "sha256": "213dbd0995434c857d79de7dd9e7a5af876897c708ead3e88120b9dbc3a9bb4c",
       "executable": false
     },
     "tests/floor-ui.mjs": {

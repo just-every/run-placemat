@@ -45,7 +45,7 @@ export async function productPage(request: Request, _env: unknown, actor?: Actor
   const staffPreloads = `<link rel="preload" href="/api/state" as="fetch" crossorigin>${editor ? '<link rel="preload" href="/auth/operators" as="fetch" crossorigin>' : ''}<link rel="preload" href="/brand/empty-room.svg" as="image">`
   const frame = await placematFrame()
   const outageLink = actor?.role === 'owner' && !actor.agent && !actor.deviceId ? '<p><a href="/app/outage">Outage sheet</a></p>' : ''
-  const section = (id: string, title: string, copy: string) => `<section id="${id}" class="panel"><div class="section-heading"><h2>${title}</h2><p>${copy}</p></div><div id="${id}-content"><p>Loading…</p></div>${id === 'floor' ? outageLink : ''}</section>`
+  const section = (id: string, title: string, copy: string) => `<section id="${id}" class="panel"><div class="section-heading"><h2>${title}</h2><p>${copy}</p></div>${id === 'floor' ? outageLink : ''}<div id="${id}-content"><p>Loading…</p></div></section>`
   const body = widget
     ? allowed
       ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript></main>`
