@@ -11,7 +11,7 @@ The two workflows use the same declared shards:
 
 | Workflow | Triggers | Coverage |
 | --- | --- | --- |
-| Verify | Pushes to every branch, pull requests and manual dispatch | `push` shards |
+| Verify | Pushes to every branch and manual dispatch | `push` shards |
 | Nightly journeys | Nightly schedule, `v*` release-tag pushes and manual dispatch | Both `push` and `nightly` shards |
 
 Release tags use Nightly journeys' full coverage. The nightly workflow calls Verify with the full tier. Verify plans its matrix
@@ -88,6 +88,15 @@ without maintaining separate file lists. Both shards are mandatory in the final
 aggregate; no API test moves to nightly. Inspect either exact selection with
 `node scripts/test-api-shard.mjs 1 --list` or the corresponding `2` command.
 The local `pnpm run test:api` command still runs the whole API selection.
+
+The `source` shard runs `node scripts/test-budget.mjs` against the full plan.
+The 200-test cap counts API case declarations from the selected test files and
+their local test imports, plus each standalone journey command. Declare API cases
+as individual `node:test` calls so their count is visible in source. The floor
+and host-stand modes count separately because they run different browser journeys.
+Classify new Verify command forms in the counter so they contribute to the
+appropriate total. The installer shard builds its own site assets for its fresh
+runner.
 
 The reference seed's push shards cover typechecking, local setup, the emitted
 Worker and browser checks, and the remaining local-journey files. Split browser

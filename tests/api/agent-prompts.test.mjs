@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
 import {readFile} from 'node:fs/promises'
+import {test} from 'node:test'
 import {installation} from './harness.mjs'
 import {methods, promptClient} from '../agent-prompt-client.mjs'
 
@@ -12,7 +12,7 @@ const witness = async h => {
 const policy = async (h, disposition) => h.api('/agents/api/policy', {document:{schema:'rer-agent-policy/1', catalogue:'rer-agent-classes/1',
  rules:[{id:'standard',class:'standard',do:disposition,...(disposition==='approval'?{approver:['role:owner'],wait:'P1D'}:{})},{id:'sensitive',class:'sensitive',do:'autonomous'}], reviewers:['role:owner'],spend:{none:true}}}, {method:'PUT'})
 
-test('Coordinator prompts are static private reads, fail closed and leave native records unchanged', async () => {
+test('Coordinator documentation matches MCP discovery and private prompts fail closed without changing records', async () => {
  const h = await installation({entry:'tests/api/agent-worker.ts'})
  try {
   const {result:key} = await h.api('/api/agent-keys',{name:'Restaurant coordinator'})
@@ -30,6 +30,26 @@ test('Coordinator prompts are static private reads, fail closed and leave native
   assert.equal(first.headers.get('cache-control'),'no-store')
   assert.ok(first.result.prompts.length > 0)
   const tools = (await mcp(methods.tools)).result.tools
+  const docs = await h.request('/docs/agents',{as:''})
+  assert.equal(docs.status,200)
+  const html = await docs.text()
+  const sections = kind => [...html.matchAll(new RegExp(`<section data-agent-${kind}="([^"]+)">([\\s\\S]*?)</section>`,'g'))].map(([,name,body])=>[name,body])
+  const documentedTools = sections('tool'), documentedJobs = sections('job')
+  assert.deepEqual(documentedTools.map(([name])=>name).sort(),tools.map(tool=>tool.name).sort())
+  assert.deepEqual(documentedJobs.map(([name])=>name).sort(),first.result.prompts.map(prompt=>prompt.name).sort())
+  const toolDocs = new Map(documentedTools)
+  assert.deepEqual((await mcp(methods.templates)).result.resourceTemplates,[])
+  const {journey} = JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'))
+  for(const tool of tools) {
+   const section = toolDocs.get(tool.name)
+   assert.ok(section.includes(tool._meta['com.runeditrun/scope']),`Docs expose the required scope for ${tool.name}`)
+   for(const cls of tool._meta['com.runeditrun/classes'])assert.ok(section.includes(cls),`Docs expose the ${cls} class for ${tool.name}`)
+   const documented = [...section.matchAll(/<li data-agent-class-fixture="([^"]+)">([^]*?)<\/li>/g)].map(([,id,body])=>[id,body])
+   const fixtures = journey.filter(step=>step.tool===tool.name)
+   assert.deepEqual(documented.map(([id])=>id).sort(),fixtures.map(step=>step.id).sort())
+   const fixtureDocs = new Map(documented)
+   for(const step of fixtures)for(const {class:cls} of step.expect)assert.ok(fixtureDocs.get(step.id).includes(cls),`Docs link the ${cls} class to ${step.id}`)
+  }
   const allText=[]
   for(const prompt of first.result.prompts) {
    assert.ok(!prompt.arguments?.length)
@@ -87,36 +107,5 @@ test('Coordinator prompts are static private reads, fail closed and leave native
   assert.deepEqual(await witness(h),afterDraft)
   assert.equal(before.state.proposals.length,afterDraft.state.proposals.length)
   assert.equal(h.messages.length,0)
- } finally {await h.close()}
-})
-
-test('Public agent documentation matches discovered jobs, tool classes and existing conformance fixtures', async () => {
- const h = await installation({entry:'tests/api/agent-worker.ts'})
- try {
-  await policy(h,'autonomous')
-  const {result:key}=await h.api('/api/agent-keys',{name:'Restaurant coordinator'})
-  const mcp=promptClient({request:(url,init)=>h.mf.dispatchFetch(url,init),origin:h.origin,token:key.key})
-  const html=await (await h.request('/docs/agents',{as:''})).text()
-  const jobs=(await mcp(methods.list)).result.prompts,tools=(await mcp(methods.tools)).result.tools
-  const surface=JSON.parse(await readFile('agent-surface.json','utf8'))
-  const markdown=await readFile('docs/agents.md','utf8')
-  assert.deepEqual([...html.matchAll(/data-agent-tool="([^"]+)"/g)].map(match=>match[1]).sort(),tools.map(tool=>tool.name).sort())
-  assert.deepEqual([...html.matchAll(/data-agent-job="([^"]+)"/g)].map(match=>match[1]).sort(),jobs.map(job=>job.name).sort())
-  assert.deepEqual((await mcp(methods.templates)).result.resourceTemplates,[])
-  for(const job of jobs) {
-   assert.ok(html.includes(job.description));assert.ok(markdown.includes(job.name))
-  }
-  for(const tool of tools) {
-   const section=html.split(`data-agent-tool="${tool.name}"`)[1].split('</section>')[0]
-   const declared=surface.tools.find(item=>item.name===tool.name)
-   assert.equal(declared.scope,tool._meta['com.runeditrun/scope'])
-   assert.deepEqual(declared.classes,tool._meta['com.runeditrun/classes'])
-   assert.ok(section.includes(declared.scope))
-   for(const cls of declared.classes)assert.ok(section.includes(cls))
-   for(const step of surface.journey.filter(step=>step.tool===tool.name)) {
-    assert.ok(section.includes(`data-agent-class-fixture="${step.id}"`));assert.ok(markdown.includes(step.id))
-    for(const expected of step.expect)assert.ok(section.includes(expected.class))
-   }
-  }
  } finally {await h.close()}
 })

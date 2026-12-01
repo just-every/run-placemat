@@ -110,7 +110,7 @@ test('REPORT-001: venue-local shift filters, cover denominators, drilldowns and 
  }finally{await h.close()}
 })
 
-test('REPORT-002: two overrun histories, turn/wait distributions, abandonment, staffing, utilization and immutable publications through manager HTTP doors',async()=>{
+test('REPORT-002: two overrun histories, turn/wait distributions, abandonment, staffing, utilization and portable immutable publications through manager HTTP doors',async()=>{
  const h=await installation();try{
   const f=await performanceService(h),url='/api/reports/performance?serviceId='+f.service.id
   const manager=await h.signIn('performance-manager@example.test','admin'),member=await h.signIn('performance-reader@example.test')
@@ -186,20 +186,17 @@ test('REPORT-002: two overrun histories, turn/wait distributions, abandonment, s
   for(const value of ['Priya Shah','guest0@example.test','2025550101','Party is finishing dessert','Completion tapped early'])assert.ok(!JSON.stringify(after).includes(value))
   await h.api('/api/reports/performance?serviceId=unknown',undefined,{status:404})
   await h.api('/api/reports/performance?snapshot=unknown',undefined,{status:404})
- }finally{await h.close()}
-})
-
-test('REPORT-002: published service facts survive owner archive round-trip without guest values',async()=>{
- const h=await installation();let destination
- try{
-  const {service}=await performanceService(h)
-  const saved=await h.api('/api/reports/performance',{serviceId:service.id},{status:201})
   const archive=await h.api('/api/backup')
-  destination=await installation();await destination.api('/api/restore',{archive,confirm:'RESTORE'})
-  const restored=await destination.api('/api/reports/performance?snapshot='+saved.publication.id)
-  assert.deepEqual(restored.report,saved.report);assert.deepEqual(restored.publication,saved.publication)
-  assert.ok(!JSON.stringify(restored.report).includes('Priya Shah'))
- }finally{await destination?.close();await h.close()}
+  const snapshotUrl='/api/reports/performance?snapshot='+snapshot
+  const destination=await installation({origin:'https://report-restore.example.test'})
+  try{
+   await destination.api(snapshotUrl,undefined,{status:404})
+   await destination.api('/api/restore',{archive,confirm:'RESTORE'})
+   const restored=await destination.api(snapshotUrl)
+   assert.deepEqual(restored.report,fixed);assert.deepEqual(restored.publication,published.publication)
+   assert.ok(!JSON.stringify(restored.report).includes('Priya Shah'))
+  }finally{await destination.close()}
+ }finally{await h.close()}
 })
 
 // REPORT-005 exercises native sessions, two real venue Workers and their public report doors.

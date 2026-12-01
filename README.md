@@ -93,6 +93,6 @@ pnpm test:api
 rer verify
 ```
 
-The six HTTP integration tests run the real workerd/D1 implementation, with only the paid mail boundary faked. They cover the Friday flow, direct auth and CSRF, person approvals, concurrent table claims, import/undo, erasure and restore. The emitted-Worker smoke check and the run site check (`pnpm test:site`: `rer build --site`, the homepage's Run Placemat opens `/run`, every guide in `docs/site.json` is published) also run on pushes. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel; installer journeys run on release tags and nightly. No tests run during build or deploy. The suite remains below the 200-test budget.
+The API tests use real workerd/D1 and fake outbound provider and network calls. They cover bookings and floor service, sign-in and access boundaries, imports and restores, and payment and mail behavior. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel on branch pushes. Installer journeys also run nightly and on release tags. The source shard enforces the 200-test cap across both tiers. No tests run during build or deploy.
 
 Pinned RER: **0.2.42**. Foundation: [`runeditrun/base@c7cb0613`](https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd). Reuse and known shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).
