@@ -1,6 +1,7 @@
 # Run it locally
 
-Start it with one line, `npx -y @runeditrun/rer dev just-every/run-placemat`
+From the checkout you are editing, run `rer dev` to start the current branch.
+To acquire a separate fresh copy, start it with one line, `npx -y @runeditrun/rer dev just-every/run-placemat`
 (without Node: `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-placemat`);
 to only set it up, run `npx -y @runeditrun/rer setup just-every/run-placemat`.
 After the script or `npx` install, activate it in the current shell with
@@ -68,6 +69,8 @@ the foreground. This preserves the owner and data already created.
 ```sh
 python3 scripts/reap-local-processes.py npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.144 -- rer dev --foreground
 ```
+
+When switching roles on a running checkout, an owner-entry browser probe may time out before `rer dev --as member` prints a new link. In the browser you opened with the private owner link, visit `/signin` and use **Sign in as** for the local manager, reader or an invited teammate. Visit `/signin` again and choose the owner to return. This uses the existing local installation.
 
 RER can print the same private sign-in URL in prose and on the `RER_OPEN`
 line. Keep both out of shared logs. Use the plain `RER_READY` address for

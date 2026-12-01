@@ -234,7 +234,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "2f4a9e9fdbb2e1d6c915459c7687dced6cea336674738a03a0b6609cbdf123fe",
+      "sha256": "843c856ea5fb77f2edcd75e895c4860362f336a7def763f35ad123480c1cf133",
       "executable": false
     },
     "agent-surface.json": {
@@ -242,7 +242,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "ffff04021dbc8bd78e907ee5916c3043ecea12bf8c88765132810fa7cc8e0b11",
+      "sha256": "35e01c5906105e0b9639ab36b11c03637e5b03f247e1734684f23e6a46431857",
       "executable": false
     },
     "base-copies.json": {
@@ -274,7 +274,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "2d2081ddc514f055a8b8e0e3ce01bb14173fc957e70b2f60c2762105a8373c27",
+      "sha256": "3cafa7c39f882ea4f707628f7ada39e8f42a69e1fa07d6d7596078221d4838b6",
       "executable": false
     },
     "docs/AGENTS-API.md": {
@@ -334,7 +334,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "9a3567c6be1f3c4576cb1501f1d118239716cdac577ae033e25c2a2059111fcf",
+      "sha256": "5c81a0c17df36a46573b650aaed50166c23be30f6c4bee915bb3a00d909b1231",
       "executable": false
     },
     "docs/payment-operations.md": {
@@ -342,7 +342,7 @@
       "executable": false
     },
     "docs/people-and-access.md": {
-      "sha256": "55398215804bda316891b31ca497027ce675283763601bd6fe19d6f83ddf1ef0",
+      "sha256": "3134850ca687bb28af222c8e09cf8750c414db505c106fba8d1810fc01cd9d6c",
       "executable": false
     },
     "docs/reminders.md": {
@@ -391,6 +391,26 @@
     },
     "examples/kettle-and-crumb/scenario.json": {
       "sha256": "1fe54d265312aece37b970a9a10f81950e0884e6dffbbcecaeaf46c94da24d2d",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/booking-profile.json": {
+      "sha256": "60a8efa9e6c3122f03ce5dbfa2060e729a60cacdf4e27aa4743f6672e9c7b967",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/harbor-desk.csv": {
+      "sha256": "5245d1671c3683493bd1afdb5b657d19f473809dc6502374503b4d21615bdea0",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/map-history.py": {
+      "sha256": "43b218fbffb63ae63076119fe63e00f5872af2c596306bd30f3aeeb0aa273b5f",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/RUNBOOK.md": {
+      "sha256": "ca4fb3fe131560fdf820761fc72dca6ac594d870756783565aa602d32161e7cc",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/warehouse.json": {
+      "sha256": "d032e387d2652b6f1a87ba34bf5b69612782dbcca81c574946175266a046b8a0",
       "executable": false
     },
     "fixtures/opentable-guest-export.csv": {
@@ -1026,7 +1046,7 @@
       "executable": false
     },
     "public/placemat-search.js": {
-      "sha256": "c5c2ce347e6c2d8e0288e177738df592e2fa6c4946d3f3291464c03b23f0b889",
+      "sha256": "92739953253b24da6f550fb5dfa451f86da49124b402088a283d58852a108c6f",
       "executable": false
     },
     "public/placemat-service-changes.js": {
@@ -1174,7 +1194,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6781727c40e4a4ff7474ecf2ecf2c56ac94dcaec4b41736f91d7028a66e41928",
+      "sha256": "a1dfb695a0feb29c73c773d7d9989eab684b1dcbe809a01910c0a4fb077ee36e",
       "executable": false
     },
     "RELEASE.json": {
@@ -1190,7 +1210,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "288c1b358fd814fde794a3819d6fb6bcae413e9e1fa854cccf1479388d572d51",
+      "sha256": "26158c8843e9e4cf742009d70c645e66a02b16ec3670f8a037de6705b1a190b4",
       "executable": false
     },
     "scripts/booking-management-sandbox.mjs": {
@@ -4514,7 +4534,7 @@
       "executable": false
     },
     "src/placemat/booking-profile.ts": {
-      "sha256": "6a2ad98ec153277ad06f5351363f368a3dfeb70af8a5973185e8308425b18c57",
+      "sha256": "fa6119439d657e9ddb9a7ea0913a43a074331fb2eb087cb598277670f1501754",
       "executable": false
     },
     "src/placemat/booking-requests.ts": {
@@ -5814,7 +5834,7 @@
       "executable": false
     },
     "tests/booking-channel-journeys.mjs": {
-      "sha256": "31e453b99b9a79ca7757a4d052119f719dc571ade488eb2ebe46139d26d01dd1",
+      "sha256": "6a07df59eba8c7494b99694be00f43a215596ccf5c33f441692043ec1ebae448",
       "executable": false
     },
     "tests/booking-profile-ui.mjs": {
@@ -5997,6 +6017,10 @@
       "sha256": "82ecf258103afdaeb03506fab8d818310a6a14ea0a63089f23fad2533744933f",
       "executable": false
     },
+    "tests/saltmarsh-ui.mjs": {
+      "sha256": "f54faca2888ef46e1e3e2583916cd7d0ca4687c2323b8fb8377821cc8eea4cc5",
+      "executable": false
+    },
     "tests/schedules-ui.mjs": {
       "sha256": "705fa873de97cbcf205c5376b66a6abe329d0611e0f5bda0fee265074fa43d6e",
       "executable": false
@@ -6054,7 +6078,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "423c236797164cc2ab705e08f90affe3897fe72a278495a64f20a86d336040be",
+      "sha256": "21dcf7dc5777f72a5e5ba137aab6c2b68f7ae8954993ee191bc22354984a1a19",
       "executable": false
     },
     "wrangler.jsonc": {

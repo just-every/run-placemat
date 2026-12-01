@@ -16,7 +16,8 @@ const vars = { ...local('RER_DEV_ORIGIN'), ...bookingProfile }
 const serve = { main: './src/server.dev.ts', vars: { ...vars, ...local('RER_DEV_KEY'), ...local('RER_DEV_IDENTITY'), ...local('RER_MODELS_SERVICE'), ...local('RER_MODELS_KEY'), ...local('RER_DEMO'), ...local('RER_DEMO_EXPIRES') } }
 
 // `vite dev` serves only the folders the app is built from (and what they
-// import, plus the public run site declaration its identity reads), never the rest of the checkout: not rer's private folders (the dev
+// import, including the tracked deployment spec used for backup compatibility),
+// never the rest of the checkout: not rer's private folders (the dev
 // key, installer state), export archives, settings or local data.
 const server = { fs: { allow: ['src', 'public', 'node_modules', 'deploy-site.json', 'agent-surface.json', 'management/integration/deployment-spec.json'], deny: ['**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer'] } }
 

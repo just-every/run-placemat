@@ -213,7 +213,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     }
     const booking = profile?.bookingNoun ?? 'reservation';
     const count = profile?.singleGuest ? '' : ` for ${partySize} guests`;
-    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} ${esc(booking)}${count} is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${dining&&result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}${dining ? `<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p>` : ''}${smsLink}</article>`;
+    root.innerHTML = `<article class="booking-confirmation"><h2>Booking confirmed</h2>${result.experienceId?`<p>${esc(result.experienceName)} · ${esc(result.className)}</p>`:''}<p>${contact.name?esc(contact.name)+', your':'Your'} ${esc(booking)}${count} is booked at ${esc(fullTime(result.startAt))}, until ${esc(fullTime(result.endAt))}.</p><p>${esc(query?constraints():result.area||'Your selected visit')}</p>${requestSummary(requests?.requests,esc)}${preorderSummary(result.preorders,esc)}${cartSummary(result.experienceCart,esc)}<p>Booking reference<br><code>${esc(result.id)}</code></p><p>${esc(result.confirmation)}</p>${profile?.arrivalInstructions ? `<h3>On arrival</h3><p>${esc(profile.arrivalInstructions)}</p>` : ''}${dining&&result.assignment?`<p>${esc(result.assignment)}</p>`:''}${recoveryOnly?'':action('Make another booking', 'another')}${dining ? `<p><a href="/diner?booking=${encodeURIComponent(result.id)}">Optionally verify this booking in your diner account</a></p>` : ''}${smsLink}</article>`;
     notice('Your booking is confirmed.', 'success');
   }
   async function run(work, message) {
@@ -309,7 +309,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const button = event.target.closest('[data-public-action]');
     if (!button || working) return;
     const value = button.dataset.publicAction;
-    if(value==='hold'){const form=find('[data-public-command=book]');if(!form?.reportValidity())return;rememberContact();run(()=>book(true),'Reserving your table…');return;}
+    if(value==='hold'){const form=find('[data-public-command=book]');if(!form?.reportValidity())return;rememberContact();run(()=>book(true),`Reserving your ${profile?.bookingNoun ?? 'table'}…`);return;}
     if (value === 'next' || value === 'previous') {
       rememberContact();
       page += value === 'next' ? 1 : -1;

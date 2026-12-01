@@ -6,7 +6,7 @@ See the [OpenTable CSV formats](MOVE-IN.md#opentable-guestbook-and-future-reserv
 
 ## Tablein guest history
 
-Expand **Tablein guest history** in **Move in** to preview, apply, and undo a Tablein guest CSV.
+In **Move in**, use the single **CSV file** control below the OpenTable two-file workflow. This control accepts guest-only and historical-visit CSVs. **Import journal & undo** shows their import jobs.
 
 ## From OpenTable
 
@@ -30,7 +30,7 @@ The test fixture uses invented data. Check the preview carefully before applying
 
 ## Preview
 
-Expand **Tablein guest history** in **Move in**, choose the CSV file and press **Preview import**. Nothing is written yet. **Import preview** shows the counts, any problems found in particular rows, and the guests as they will be imported.
+In **Move in**, choose the single **CSV file** and press **Preview import**. Nothing is written yet. **Import preview** shows the counts, any problems found in particular rows, and the guests as they will be imported.
 
 If the preview reports errors, fix the file and preview it again.
 

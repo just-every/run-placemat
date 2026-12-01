@@ -4,7 +4,9 @@ Start with a dedicated Git branch and a disposable local installation from that 
 
 ## Brand and customer wording
 
-The setup adapter reads and writes the name and colour in `src/branding.json`. Apply source branding before first setup and keep it in the business branch. For booking copy, edit the standalone and embedded `/book` views in `src/placemat/views.ts`. The browser replaces the venue line with the saved venue name and timezone, so place lasting instructions in a separate paragraph. The booking page styles use the `--pm-*` tokens in `public/fonts/fonts.css`. The sign-in and setup surfaces use `public/rer-theme.css`. Check the resulting page in a signed-out window.
+For a customer booking page, first try the [booking profile](docs/ADAPTING.md#booking-profile). It supplies the name, colour, search wording and optional arrival instructions for both standalone and embedded checkout. See the [Saltmarsh runbook](examples/saltmarsh-outdoor/RUNBOOK.md) for a complete local handoff.
+
+For edition-wide sign-in and setup changes, the setup adapter reads and writes the name and colour in `src/branding.json`. Apply source branding before first setup and keep it in the business branch. For markup beyond the profile fields, edit the standalone and embedded `/book` views in `src/placemat/views.ts`. The browser replaces the venue line with the saved venue name and timezone, so place lasting instructions in a separate paragraph. The booking page styles use the `--pm-*` tokens in `public/fonts/fonts.css`. The sign-in and setup surfaces use `public/rer-theme.css`. Check the resulting page in a signed-out window.
 
 ## Add a business category
 

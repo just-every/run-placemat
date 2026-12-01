@@ -13,6 +13,8 @@ Each person signs in with their own account and sees what their role allows. The
 
 Open **Settings** and expand **People & invitations**. Enter the **Person name**, **Email** and **Role**, and press **Invite person**. The person receives a sign-in email from your installation's mail provider; a local Placemat sends no email. Everyone invited is listed with their role and status.
 
+To rehearse an invitation locally, open the private owner link on this computer, then visit `/signin` in the same browser. Choose **Sign in as** for the invited person. Open `/signin` again and select the owner to return.
+
 The owner can grant or remove host access beside an active read-only member under **People & invitations**. This is a venue capability; the underlying native member role stays unchanged. Removing the capability takes effect on the next request.
 
 ## Agent preparation keys

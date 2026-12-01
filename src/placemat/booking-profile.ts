@@ -4,6 +4,7 @@ export type BookingProfile = {
  primaryColor: string
  heading: string
  intro: string
+ arrivalInstructions?: string
  areaLabel: string
  bookingNoun: string
  locale: string
@@ -15,7 +16,8 @@ export type BookingProfile = {
 export function parseBookingProfile(value: unknown): BookingProfile {
  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Booking profile must be a JSON object.')
  const input = value as Record<string, unknown>
- const textKeys = ['name', 'primaryColor', 'heading', 'intro', 'areaLabel', 'bookingNoun', 'locale'] as const
+ const textKeys: (keyof BookingProfile)[] = ['name', 'primaryColor', 'heading', 'intro', 'areaLabel', 'bookingNoun', 'locale']
+ if ('arrivalInstructions' in input) textKeys.push('arrivalInstructions')
  const booleanKeys = ['requiresArea', 'singleGuest', 'showDiningOptions'] as const
  for (const key of textKeys) {
   const text = input[key]

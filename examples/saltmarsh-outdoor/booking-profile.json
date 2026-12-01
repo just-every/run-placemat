@@ -1,0 +1,13 @@
+{
+  "name": "Saltmarsh Outdoor Co.",
+  "primaryColor": "#175B50",
+  "heading": "Schedule your warehouse pickup",
+  "intro": "Picking up an online order in Rockland? Choose Gear counter for packs and apparel, or Loading bay for boats and roof boxes.",
+  "arrivalInstructions": "Bring your order-ready email to 18 Net Loft Road, Rockland. Follow the signs to your selected pickup station and show the crew your order number.",
+  "areaLabel": "Pickup station",
+  "bookingNoun": "pickup",
+  "locale": "en-US",
+  "requiresArea": true,
+  "singleGuest": true,
+  "showDiningOptions": false
+}

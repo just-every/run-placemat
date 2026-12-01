@@ -20,19 +20,17 @@ export PATH="$HOME/.local/bin:$PATH"
 rer dev
 ```
 
-If Node is unavailable, install the runner with `curl -fsSL https://runeditrun.com/install.sh | sh`, then use the same PATH and launch commands. To download a fresh copy from outside a checkout, use `rer dev just-every/run-placemat`. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) for runtime downloads and Linux container process cleanup.
+If Node is unavailable, install the runner with `curl -fsSL https://runeditrun.com/install.sh | sh`, then use the same PATH and launch commands. To download a fresh copy from outside a checkout, use `rer dev just-every/run-placemat` or the one-line `npx -y @runeditrun/rer dev just-every/run-placemat`. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) for runtime downloads and Linux container process cleanup.
 
 The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. The runner can print the same private sign-in link twice. Keep both copies private. Local development sends no email. A fresh installation is empty.
 
 If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
 
-For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
+For a real owner’s first installation in this checkout, run `rer install` and `rer setup`, answer the owner-email prompt, then run `rer dev`. Setup preserves existing data on reruns. To check local roles, open `/signin` in the browser started by the private owner link and choose a manager, a read-only team member or the owner. Open `/book` in a private window for the customer view.
 
 ## Adapt it for a business
 
-Use the [adaptation guide](docs/ADAPTING.md) to find the booking profile, inventory categories and booking rules, and trace changes through checkout, staff search and export. [Brightpath Physio](examples/brightpath-physio/README.md) is a runnable example for a fictional four-clinic group in Leeds.
-
-To change the seed for your own business, follow [Adapt Placemat](ADAPTING.md). The guide covers branding, guest categories, recurring rules and preserving your adaptation through a restore or upgrade.
+Start with the [booking profile and inventory guide](docs/ADAPTING.md) for the customer page, categories, rules and CSVs. [Saltmarsh Outdoor Co.](examples/saltmarsh-outdoor/RUNBOOK.md) takes an online retailer from its old pickup ledger to a booked warehouse pickup in Maine. [Brightpath Physio](examples/brightpath-physio/README.md) uses the same settings for four clinics. For guest tags, recurring rules and release upgrades, see [Adapt Placemat](ADAPTING.md).
 
 ## Run Friday dinner
 
@@ -97,6 +95,8 @@ The dry run builds and validates without provider calls. The real deploy prints 
 
 ## Development checks
 
+Run these from the checkout root with the Node and pnpm versions in `package.json`. An ordinary shell can still have different versions after `rer dev`. In that case prefix the commands that use Node or pnpm with `npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --`. For browser journeys, run `pnpm exec playwright install chromium --only-shell` to install the revision required by the checkout.
+
 ```sh
 rer dev --stop
 SEED_VERIFY_SHARD=source pnpm run verify:app
@@ -105,7 +105,6 @@ rer verify
 ```
 
 The API tests use real workerd/D1 and fake outbound provider and network calls. They cover bookings and floor service, sign-in and access boundaries, imports and restores, and payment and mail behavior. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel on branch pushes. Installer journeys also run nightly and on release tags. The source shard enforces the 200-test cap across both tiers. No tests run during build or deploy.
-For source checks, run `SEED_VERIFY_SHARD=source pnpm verify:app`.
 
 To run the bakery journey, use `node --test tests/api/adaptation.test.mjs`.
 

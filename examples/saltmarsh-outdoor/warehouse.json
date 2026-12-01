@@ -1,0 +1,16 @@
+{
+  "name": "Saltmarsh Outdoor Co.",
+  "legalName": "Saltmarsh Outdoor Company LLC",
+  "address": "18 Net Loft Road, Rockland, ME 04841",
+  "timezone": "America/New_York",
+  "email": "crew@saltmarsh.example.test",
+  "phone": "207-555-0112",
+  "currency": "USD",
+  "bookingRules": {
+    "online": {
+      "minParty": 1, "maxParty": 1, "inquiryAbove": 1,
+      "leadMinutes": 120, "horizonDays": 14, "slotMinutes": 30,
+      "sameDayCutoff": "", "blockedStarts": []
+    }
+  }
+}
