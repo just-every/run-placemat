@@ -7,7 +7,7 @@ import {analyticsSettings} from './analytics'
 export const businessCsvVersion=1
 export const businessExportKinds=[
  'group-guest-consent','booking-mail','booking-mail-events','reviews','review-reports','review-events','feedback-visits','feedback-messages','diner-accounts','diner-bookings','venue','inventories','rooms','tables','allocation-tables','combinations','services','schedules',
- 'message-templates','guest-merges','service-notes','service-changes','bookings','waitlist','guests','inquiries','risk-tasks','audit','service-events','proposals','reminders','performance-reports',
+ 'message-templates','campaigns','guest-merges','service-notes','service-changes','bookings','waitlist','guests','inquiries','risk-tasks','audit','service-events','proposals','reminders','performance-reports',
  'experiences','payment-cases','payment-reviews','accounting-exports','money-items','money-receipts','money-payouts','money-adjustments','card-guarantees','card-collections','fee-policies','fee-consents','fee-assessments','fee-events','fee-disputes','payment-requests','refund-charges','refunds','refund-events','refund-webhooks','refund-followups','refund-notices','group-links','group-admins','report-schedules','report-deliveries',
 ] as const
 export type BusinessExportKind=typeof businessExportKinds[number]
@@ -86,6 +86,7 @@ function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:Busi
   case 'service-events':return {fields:['id','bookingId','at','actor','source','reason','correctsEventId','before_json','after_json'],rows:state.serviceEvents??[]}
   case 'proposals':return {fields:['id','kind','status','preparedBy','preparedAt','approvedBy','approvedAt','reason','plan_json'],rows:state.proposals}
   case 'message-templates':return {fields:['id','language','version','body','createdBy','createdAt'],rows:state.messageTemplates??[]}
+  case 'campaigns':return {fields:['id','version','title','message','createdAt','attributionEndsAt'],rows:state.campaigns??[]}
   case 'reminders':return {fields:['id','bookingId','guestId','contactName','contactEmail','contactPhone','message','status','approvedBy','approvedAt','language','templateId','templateVersion','policies_json'],rows:state.reminders}
   case 'performance-reports':return {fields:['id','serviceId','publishedAt','publishedBy','floorVersion','report_json'],rows:reports.map(row=>({id:row.id,serviceId:row.service_id,publishedAt:row.published_at,publishedBy:row.published_by,floorVersion:row.floor_version,report:JSON.parse(row.data)}))}
   case 'card-guarantees':return {fields:['id','booking_id','policy_id','actor_id','created_at','accepted_at','review_text','booking_snapshot','expires_at','ended_at','recollection_requested_at','max_fee_cents','hold_amount_cents','hold_reference','hold_state','held_cents','hold_expires_at','hold_verified_at'],rows:(finance.cardGuarantees??[]).map(({authorization_cents,authorization_reference,authorization_state,authorization_held_cents,authorization_expires_at,authorization_verified_at,...row})=>({...row,hold_amount_cents:authorization_cents,hold_reference:authorization_reference,hold_state:authorization_state,held_cents:authorization_held_cents,hold_expires_at:authorization_expires_at,hold_verified_at:authorization_verified_at}))}

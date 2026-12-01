@@ -46,7 +46,7 @@ export async function authorizeReports(db:D1Database,actor:Actor,request:Request
  const {state}=await import('./store').then(m=>m.load(db)),scope=state.reportScopes?.[actor.id]
  if(scope===undefined&&actor.role==='admin')return
  let serviceId=request.method==='POST'?(await jsonBody(request.clone())).serviceId:url.searchParams.get('serviceId')
- const snapshot=url.searchParams.get('snapshot')
+ const snapshot=url.pathname==='/api/reports/performance'&&request.method==='GET'?url.searchParams.get('snapshot'):null
  if(snapshot){const row=await db.prepare('SELECT service_id FROM pm_performance_reports WHERE id=?').bind(snapshot).first<{service_id:string}>();if(!row||serviceId&&serviceId!==row.service_id)fail(403,'Choose a report inside your permitted service scope.');serviceId=row!.service_id}
  if(typeof serviceId!=='string'||!(scope??[]).includes(serviceId))fail(403,'Choose a report inside your permitted service scope.')
 }

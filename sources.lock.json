@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5a9726402c71c855f84743dd5c3ae68fd2b66d692ecd0205ce4854ca132a8422",
+      "sha256": "4c0de028bb3977d7b187c29ce14ef0380f88bbe1d046d2898bbd1315379efd08",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "deed61da7048e73ef64d841185e39511989e31be93c6366840363e32ed0df9f2",
+      "sha256": "4679cc08f8fe8d36f9c1480369cb6355dfc122bfb45624985225cb66ded1fb07",
       "executable": false
     },
     "deploy-demo.json": {
@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "6cc65b508be51abc9eff56edb0e64f0c0f227c142f7e984e22f570fed23ad1af",
+      "sha256": "7bfcc62ea7a36c419b01e09cb6d2edbdfc45441049dd5b08b2e558c2499b2749",
       "executable": false
     },
     "docs/deploy.md": {
@@ -4430,7 +4430,7 @@
       "executable": false
     },
     "src/placemat/business-export.ts": {
-      "sha256": "08e080a988c4bb658a89f0f7c99c32874b838ac1c5d0ed4aa77764703c99d24f",
+      "sha256": "8164176e26cfa3507873c6de28a6c6066de9f7c3ef4087cdc236937d3c542f2a",
       "executable": false
     },
     "src/placemat/campaign-view.ts": {
@@ -4482,7 +4482,7 @@
       "executable": false
     },
     "src/placemat/delegation.ts": {
-      "sha256": "d910110fca98236c855d1350998bb4650087eb42e76d6f6c262c0abf6f3c732c",
+      "sha256": "79d37bcecdd4ed8ee7a25c02f3c9b12da53de61dcf095beb5ef8f5f3b9f93685",
       "executable": false
     },
     "src/placemat/demo/approvals.ts": {
@@ -4654,7 +4654,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "229340c8ac4f18479e5a5104d2dc8290ecb860f0696f33c0944691667c81c1b5",
+      "sha256": "39d206bc7c7e7d64bbe31c30092ae73055750527f82bb5517e68d12341ef0511",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -5282,7 +5282,7 @@
       "executable": false
     },
     "tests/api/campaigns.test.mjs": {
-      "sha256": "f0b426c6ee0ee3bfcfb5e5a8abf728ce8f830aa2e853adfde3fc12690e7ed315",
+      "sha256": "6459e619636504de2298ea4d6e3f9023d8ef18b2e14546f95a4724f93f72bad2",
       "executable": false
     },
     "tests/api/card-hold-journey.mjs": {

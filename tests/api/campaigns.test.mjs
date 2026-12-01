@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,publicGuest,service} from './harness.mjs'
+import {csvRecords} from './business-fixture.mjs'
 
 const draftCopy={title:'Winter tables',message:'Join us for a new winter menu.'}
 const reportPath='/api/reports/campaigns'
@@ -26,6 +27,7 @@ test('CRM-003: a manager previews and edits a draft, two link bookings convert, 
   await h.command('campaign.save',{...draftCopy,title:'  '},{as:manager,status:400})
   const draft=await h.command('campaign.save',draftCopy,{as:manager})
   const editorPath='/campaigns?draft='+draft.id
+  assert.equal((await h.request(editorPath,{as:''})).headers.get('location'),'/signin?returnTo='+encodeURIComponent(editorPath))
   const page=await (await h.request(editorPath,{as:manager})).text()
   assert.match(page,/Branded preview/)
   assert.match(page,/Cedar &amp; Salt/)
@@ -99,15 +101,38 @@ test('CRM-003: a manager previews and edits a draft, two link bookings convert, 
   await h.command('booking.status',{bookingId:first.id,status:'completed'},{as:manager})
   assert.deepEqual(await counts(),expected(first.partySize))
 
+  const {publication}=await h.api('/api/reports/performance',{serviceId:dinner.id})
   await h.command('team.reports',{operatorId:managerId,serviceIds:[dinner.id]})
   await h.api(reportPath,undefined,{as:manager,status:403})
   await h.api(reportPath+'?serviceId=other',undefined,{as:manager,status:403})
   assert.deepEqual(await counts(reportPath+'?serviceId='+dinner.id),expected(first.partySize))
+  const snapshotQuery='?snapshot='+publication.id
+  await h.api('/api/reports/performance'+snapshotQuery,undefined,{as:manager})
+  for(const path of [reportPath,'/api/reports/reservations','/api/reports/reservations.csv']){
+   await h.api(path+snapshotQuery,undefined,{as:manager,status:403})
+  }
+
+  const exportPath=kind=>'/api/business-export/'+kind+'.csv'
+  const exported=async(h,kind)=>csvRecords(await (await h.request(exportPath(kind))).text())
+  await h.api(exportPath('campaigns'),undefined,{as:manager,status:403})
+  assert.ok((await h.api('/api/state')).businessExportKinds.includes('campaigns'))
+  const drafts=await exported(h,'campaigns')
+  assert.equal(drafts.length,1)
+  const {data_json,...columns}=drafts[0]
+  assert.deepEqual(columns,{csv_version:'1',...updated,version:String(updated.version)})
+  assert.deepEqual(JSON.parse(data_json),updated)
+  const booked=await exported(h,'bookings')
+  for(const id of [first.id,second.id]){
+   assert.deepEqual(JSON.parse(booked.find(row=>row.id===id).attribution_json),{door:'campaign',campaignId})
+  }
   const archive=await h.api('/api/backup')
   const restored=await installation()
   try{
    await restored.api('/api/restore',{archive,confirm:'RESTORE'})
    assert.deepEqual((await restored.api(reportPath)).campaigns,expected(first.partySize))
+   assert.deepEqual((await restored.api('/api/state')).state.campaigns,[updated])
+   assert.deepEqual(await exported(restored,'campaigns'),drafts)
+   assert.deepEqual(await exported(restored,'bookings'),booked)
   }finally{await restored.close()}
  }finally{await h.close()}
 })
@@ -119,11 +144,21 @@ test('CRM-003: expired or foreign links still book without campaign credit',asyn
   const draft=await h.command('campaign.save',draftCopy)
   const {service:dinner}=await service(h)
   now=Date.parse(draft.attributionEndsAt)
+  const foreign=await installation({origin:'https://other-venue.example.test',entry:'tests/api/clock-worker.mjs',clock:()=>now})
+  try{
+   const foreignDraft=await foreign.command('campaign.save',{...draftCopy,message:'Another venue’s private copy'})
+   const foreignPath='/book?campaign='+foreignDraft.id
+   assert.match(await (await foreign.request(foreignPath,{as:''})).text(),/data-campaign-id=/)
+   const page=await h.request(foreignPath,{as:''})
+   assert.equal(page.status,200)
+   assert.doesNotMatch(await page.text(),/data-campaign-id=|Another venue’s private copy/)
+   await h.api('/api/public/book',publicGuest(dinner,0,{campaignId:foreignDraft.id}),{as:'',status:201})
+  }finally{await foreign.close()}
   for(const [index,campaignId] of [draft.id,randomUUID()].entries()){
    const page=await h.request('/book?campaign='+campaignId,{as:''})
    assert.equal(page.status,200)
    assert.match(await page.text(),/Book a table/)
-   await h.api('/api/public/book',publicGuest(dinner,index,{campaignId}),{as:'',status:201})
+   await h.api('/api/public/book',publicGuest(dinner,index+1,{campaignId}),{as:'',status:201})
   }
   await h.api('/auth/magic-link',{email:'owner@example.test',returnTo:'/campaigns'},{as:'',status:202})
   const login=new URL(h.messages.at(-1).text.match(/https:\/\/[^\s]+\/auth\/confirm\?token=[^\s]+/)[0])
@@ -131,7 +166,7 @@ test('CRM-003: expired or foreign links still book without campaign credit',asyn
   assert.equal(session.status,303)
   const as=session.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ')
   const {state}=await h.api('/api/state',undefined,{as})
-  assert.deepEqual(state.bookings.map(row=>row.attribution),[{door:'booking-page'},{door:'booking-page'}])
+  assert.deepEqual(state.bookings.map(row=>row.attribution),Array(3).fill({door:'booking-page'}))
   assert.deepEqual((await h.api(reportPath,undefined,{as})).campaigns,[{campaignId:draft.id,attributedReservations:0,attendedCovers:0}])
  }finally{await h.close()}
 })

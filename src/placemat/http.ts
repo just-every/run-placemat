@@ -246,7 +246,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/group/reports/reservations'||path==='/api/group/preshift')return json(await groupRead(env.DB,request,url))
   const actor=await actorFor(request,env);responseActor=actor
   if(!actor){
-   if(['/app','/campaigns'].includes(path))return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
+   if(['/app','/campaigns'].includes(path))return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path==='/campaigns'?path+url.search:path)}})
    fail(401,'Sign in to the venue first.')
   }
   if(!['owner','admin','member','host','lead','server','finance','agent'].includes(actor!.role))fail(403,'This role has no venue access.')
