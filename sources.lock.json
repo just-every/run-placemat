@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95d1634c06eee546e295f93a683c9a6c6aaf3890ac5247a06dca311d3d5b363c",
+      "sha256": "5a9726402c71c855f84743dd5c3ae68fd2b66d692ecd0205ce4854ca132a8422",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0ebb1118c1b3a5788b8c5b03c806dc2e46a32d3636ec0da68fc340478a2aebcf",
+      "sha256": "deed61da7048e73ef64d841185e39511989e31be93c6366840363e32ed0df9f2",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1942,7 +1942,7 @@
       "executable": false
     },
     "src/agent-door/reads.ts": {
-      "sha256": "951fb2101eca76c353ca6a7487053370e29de594828491455a98d7a449073c67",
+      "sha256": "a2f114d95ef8ff9c568d40f0e3efe6625946a995322e1397602a6b71f59620b0",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -5282,7 +5282,7 @@
       "executable": false
     },
     "tests/api/campaigns.test.mjs": {
-      "sha256": "51833831f1aa305717b79efddcdb933276dde76a34dfbddc565dc8feb44ad085",
+      "sha256": "f0b426c6ee0ee3bfcfb5e5a8abf728ce8f830aa2e853adfde3fc12690e7ed315",
       "executable": false
     },
     "tests/api/card-hold-journey.mjs": {

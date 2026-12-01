@@ -44,6 +44,22 @@ test('CRM-003: a manager previews and edits a draft, two link bookings convert, 
   assert.deepEqual(events[0].changes[0],{kind:'campaigns',id:draft.id,before:draft,after:updated})
   assert.equal((await h.api('/api/state',undefined,{as:member})).state.campaigns,undefined)
   assert.deepEqual((await h.api('/api/audit?action=campaign.save',undefined,{as:member})).rows,[])
+  await h.api('/agents/api/policy',{document:{
+   schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},
+   rules:[{id:'read-campaign-audit-check',class:'*',do:'autonomous'}],
+  }},{method:'PUT'})
+  for(const name of ['placemat.workspace.snapshot','placemat.audit.inspect']){
+   const reply=await h.api('/mcp',{
+    jsonrpc:'2.0',id:randomUUID(),method:'tools/call',
+    params:{name,arguments:{},_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}},
+   },{...agent,headers:{...agent.headers,accept:'application/json, text/event-stream',
+    'mcp-protocol-version':'2026-07-28','mcp-method':'tools/call','mcp-name':name}})
+   assert.equal(reply.result.isError,false)
+   const result=reply.result.structuredContent.data
+   const audit=result.audit??result.rows
+   assert.ok(audit.some(row=>row.action==='venue.update'),'Authorized operational audit is readable')
+   assert.ok(audit.every(row=>row.action!=='campaign.save'),'Private campaign edit snapshots are omitted')
+  }
   const guestPage=await (await h.request(link.pathname+link.search,{as:''})).text()
   const campaignId=guestPage.match(/data-campaign-id="([^"]+)"/)[1]
   assert.equal(campaignId,draft.id)
