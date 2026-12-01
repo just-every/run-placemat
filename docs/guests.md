@@ -6,7 +6,7 @@ Type a name, email or phone number into **Find a guest**. Search ignores case an
 
 ## Keep preferences and notes
 
-Add explicit **Tags**, choose a **VIP level**, enter a **Seating preference** and write **Guest notes**, then press **Save profile**. Owners and managers edit these facts; read-only staff and authorized preparation keys read them under the same rules as guest notes.
+In a personal session, an owner, manager or owner-granted host can add **Tags**, choose a **VIP level** and enter a **Seating preference**. Press **Save profile** to record the changes. Owners and managers can also edit **Guest notes**. Read-only staff and authorized preparation keys can view these facts under the guest-note rules.
 
 Each changed field shows who recorded it and when. **Contact and note sources** distinguishes imported, guest-supplied and staff-observed facts. Missing historical sources and original import dates say they were not recorded. **Dated service notes** keeps actual staff edits with their author and time. Placemat does not infer allergies, access needs or consent.
 

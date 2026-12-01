@@ -58,6 +58,7 @@
         "node tests/server-ui.mjs",
         "node tests/audit-ui.mjs",
         "node tests/service-notes-ui.mjs",
+        "node tests/guest-profile-ui.mjs",
         "node tests/guest-review-ui.mjs",
         "node tests/privacy-ui.mjs",
         "node tests/costs-ui.mjs",

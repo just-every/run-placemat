@@ -1,6 +1,58 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {installation,service,publicGuest} from './harness.mjs'
+import {sharedDeviceFixture} from './shared-device-fixture.mjs'
+
+test('GUEST-002: a personal host edits returning guest preferences while members and PIN sessions are refused',async()=>{
+ const h=await installation();try{
+  const f=await sharedDeviceFixture(h,{phone:'+1 415 555 0123'}),host=f.staff[0],member=await h.signIn('profile-read-only@example.test')
+  await h.command('booking.status',{bookingId:f.booking.id,status:'seated'})
+  await h.command('booking.status',{bookingId:f.booking.id,status:'completed'})
+  await h.command('booking.stage',{bookingId:f.booking.id,stage:'ready'})
+  const search='/api/guests?search='+encodeURIComponent('(415) 555-0123')
+  const {guests:matches}=await h.api(search,undefined,{as:host.cookie})
+  assert.deepEqual(matches.map(g=>g.id),[f.guest.id])
+  const [original]=matches
+  const payload={guestId:f.guest.id,tags:['Anniversary'],vipLevel:'vip',seatingPreference:'Quiet window table'}
+  await f.unlock()
+  const {generation,actor}=await f.floor()
+  assert.equal(actor.id,host.id)
+  for(const command of ['guest.profile','guest.update']){
+   await h.command(command,payload,{as:member,status:403})
+   await h.command(command,payload,{as:f.deviceCookie,status:401})
+   await h.command(command,payload,{as:f.deviceCookie+'; '+host.cookie,status:401})
+   await h.api('/api/hoststand/commands',{command,payload,generation},{as:f.deviceCookie,status:403})
+   await h.command(command,{...payload,notes:'Manager-only note edit'},{as:host.cookie,status:403})
+  }
+  assert.deepEqual((await h.api(search)).guests,[original])
+  const updated=await h.command('guest.profile',payload,{as:host.cookie})
+  assert.deepEqual(updated.profile.tags,payload.tags)
+  assert.deepEqual(updated.notesHistory,original.notesHistory)
+  assert.equal(updated.notes,original.notes)
+  const seatingPreference='Window table away from the door'
+  await h.command('guest.update',{guestId:f.guest.id,seatingPreference},{as:host.cookie})
+
+  const returning=(await h.api('/api/public/book',publicGuest(f.service,0,{email:f.guest.email,name:f.guest.name,
+   startAt:new Date(Date.parse(f.booking.startAt)+90*60000).toISOString()}),{as:'',status:201})).result
+  await h.command('booking.stage',{bookingId:returning.id,stage:'arrived'},{as:host.cookie})
+  const arrival=await h.api('/api/state',undefined,{as:host.cookie})
+  assert.equal(arrival.serviceStages[returning.id].serviceStatus,'arrived')
+  assert.equal(arrival.state.bookings.find(b=>b.id===returning.id).guestId,f.guest.id)
+  const {profile}=arrival.guests.find(g=>g.id===f.guest.id)
+  assert.deepEqual({tags:profile.tags,vipLevel:profile.vipLevel,seatingPreference:profile.seatingPreference},
+   {tags:payload.tags,vipLevel:payload.vipLevel,seatingPreference})
+  for(const origin of Object.values(profile.provenance)){
+   assert.equal(origin.source,'staff-observed')
+   assert.equal(origin.actor,host.id)
+   assert.ok(Number.isFinite(Date.parse(origin.at)))
+  }
+  assert.deepEqual(profile.provenance.tags,updated.profile.provenance.tags)
+  assert.equal(arrival.names[host.id],host.displayName)
+  await h.command('team.host',{operatorId:host.id,enabled:false})
+  await h.command('guest.profile',{guestId:f.guest.id,tags:[]},{as:host.cookie,status:403})
+  assert.deepEqual((await h.api(search)).guests[0].profile,profile)
+ }finally{await h.close()}
+})
 
 test('GUEST-002: normalized search, explicit profile facts, dated sources and returning visit history respect existing guest authority',async()=>{
  const h=await installation();try{

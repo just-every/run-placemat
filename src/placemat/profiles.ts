@@ -2,10 +2,12 @@ import { fail,type Actor,type Guest,type GuestFieldProvenance,type GuestProfile 
 
 export type GuestProfileUpdate = { tags?:string[]; vipLevel?:GuestProfile['vipLevel']; seatingPreference?:string; notes?:string }
 
-/** Private guest fields stay in pm_guests and share the guest-note authority. */
+/** Personal host sessions edit structured preferences. Managers also edit dated notes. */
 export async function updateGuestProfile(db:D1Database,guestId:string,payload:GuestProfileUpdate,actor:Actor,version:number,now:string):Promise<{guest:Guest;previous:Guest;statements:D1PreparedStatement[]}>{
- if(actor.agent||!['owner','admin'].includes(actor.role))fail(403,'A venue manager is required.')
+ const manager=['owner','admin'].includes(actor.role)
+ if(actor.agent||actor.deviceId||!(manager||actor.role==='host'))fail(403,'Use a personal host or manager session.')
  if(!payload||typeof payload!=='object'||Array.isArray(payload))fail(400,'Guest profile fields are required.')
+ if(!manager&&Object.hasOwn(payload,'notes'))fail(403,'A venue manager is required to edit guest notes.')
  const row=await db.prepare('SELECT version,data FROM pm_guests WHERE id=?').bind(guestId).first<{version:number;data:string}>()
  if(!row)fail(404,'Guest not found.')
  const guest:Guest=JSON.parse(row!.data)
@@ -45,7 +47,10 @@ export async function updateGuestProfile(db:D1Database,guestId:string,payload:Gu
    guest.notesHistory=history
   }
  }
+ // The state version also fences changes to the owner-granted host role.
+ const nativeRole=manager?actor.role:'member'
  const statements=[
+  db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role=? AND status='active') THEN 1 ELSE 0 END").bind(actor.id,nativeRole),
   db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_guests WHERE id=? AND version=? AND data=?) AND EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(guest.id,row!.version,row!.data,version),
   db.prepare('UPDATE pm_guests SET data=?,version=version+1 WHERE id=? AND version=? AND EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?)').bind(JSON.stringify(guest),guest.id,row!.version,version),
  ]

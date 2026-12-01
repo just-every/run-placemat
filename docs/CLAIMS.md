@@ -82,7 +82,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | EXP-003 | missing |  |
 | EXP-004 | missing |  |
 | EXP-005 | missing |  |
-| GUEST-002 | partial | `src/placemat/profiles.ts`; `src/placemat/guests.ts`; `public/placemat-profiles.js`; `tests/api/guests.test.mjs` |
+| GUEST-002 | partial | `src/placemat/profiles.ts`; `src/placemat/commands.ts`; `src/placemat/guests.ts`; `public/placemat-profiles.js`; `tests/api/guests.test.mjs`; `tests/guest-profile-ui.mjs` |
 | GUEST-003 | partial | `tests/api/guests.test.mjs`; `tests/api/assignments.test.mjs`; `tests/operations-ui-journey.mjs`; `tests/queue-ui.mjs` |
 | GUEST-004 | done | `tests/api/guests.test.mjs`; `tests/guest-review-ui.mjs` |
 | GUEST-005 | missing |  |
