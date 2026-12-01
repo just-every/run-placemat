@@ -154,16 +154,16 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'proposal.approve':case 'proposal.decline':case 'proposal.undo':{
   const proposal=s.proposals.find(x=>x.id===p.proposalId)??fail(404,'Proposal not found.')
   if(proposal.kind==='guest.regular'&&actor.deviceId)fail(403,'A personal venue manager must decide Regular tags.')
-  if(command==='proposal.undo'){
-   if(proposal.kind!=='guest.regular'||proposal.status!=='approved')fail(409,'Only an approved Regular tag proposal can be undone.')
-   const update=await decideRegularTag(db,s,proposal,actor,version,now,true)
-   if(update){before.push(...update.statements);guestChange={kind:'guests',id:update.guest.id,before:update.previous,after:update.guest}}
-   proposal.status='undone';proposal.undoneBy=actor.id;proposal.undoneAt=now;result=proposal;break
-  }
-  if(proposal.status!=='pending')fail(409,'This proposal has already been decided.')
+  const undo=command==='proposal.undo'
+  if(undo&&(proposal.kind!=='guest.regular'||proposal.status!=='approved'))fail(409,'Only an approved Regular tag proposal can be undone.')
+  if(!undo&&proposal.status!=='pending')fail(409,'This proposal has already been decided.')
   if(command==='proposal.decline'){proposal.status='declined';proposal.approvedBy=actor.id;proposal.approvedAt=now;result=proposal;break}
   const plan=proposal.plan
-  if(proposal.kind==='service.amend'){
+  if(proposal.kind==='guest.regular'){
+   const update=await decideRegularTag(db,s,proposal,actor,version,now,undo)
+   if(update){before.push(...update.statements);guestChange={kind:'guests',id:update.guest.id,before:update.previous,after:update.guest}}
+   if(undo){proposal.status='undone';proposal.undoneBy=actor.id;proposal.undoneAt=now;result=proposal;break}
+  }else if(proposal.kind==='service.amend'){
    approveAmendment(s,actor,proposal,now)
    if(Date.parse(plan.after.endAt)<Date.parse(plan.before.endAt))before.push(...await shortenServiceAuthority(db,actor,plan.serviceId,plan.after.endAt))
   }else if(proposal.kind==='service.closure'){
@@ -188,9 +188,6 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
    service.turnPolicy=plan.turnPolicy;service.version++
   }else if(proposal.kind==='reminders'){
    await approveReminders(db,s,plan,actor,now,before)
-  }else if(proposal.kind==='guest.regular'){
-   const update=await decideRegularTag(db,s,proposal,actor,version,now,false)
-   if(update){before.push(...update.statements);guestChange={kind:'guests',id:update.guest.id,before:update.previous,after:update.guest}}
   }else{
    const b=booking(s,plan.bookingId)
    if(plan.assignmentInputs&&plain({services:s.services,bookings:s.bookings,tables:s.tables,serviceEvents:s.serviceEvents??[]})!==plain(plan.assignmentInputs))fail(409,'Shift staffing, kitchen limits, floor or commitments changed. Prepare a new assignment.')

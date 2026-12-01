@@ -40,8 +40,11 @@ There is no spend, provider cost or outbound provider execution in this registry
 
 Native proposals and activity retain the agent as preparer and the person as
 sponsor. Subsequent native approval names the actual reviewing person. The door
-keeps its policy decision, exact summary, revision and idempotent result. A
-proposal has no registered Undo: native decline is a separate person's decision.
+keeps its policy decision, exact summary, revision and idempotent result.
+For a Regular tag proposal, call `placemat.plans.prepare` with kind
+`guest.regular` and the guest ID in `plan.guestId`. Placemat cites two completed
+reservations. In Approvals & reminders, a manager can approve, reject, or undo
+the Regular tag. The guest profile shows the evidence after approval.
 Deferred effects and consent-bound native queues are not implemented here.
 
 `agent-surface.json` is the declared conformance journey. Its fixture creates a

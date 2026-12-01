@@ -17,6 +17,7 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
  for(const note of state.serviceNotes??[])if(noteIds.has(note.id))for(const entry of note.history)entry.text=''
  for(const event of state.audit)for(const change of event.changes??[])if(change.kind==='serviceNotes'&&noteIds.has(change.id)){change.before=change.before===null?null:{redacted:true};change.after=change.after===null?null:{redacted:true}}
  eraseAudit(state,guestId)
+ state.proposals=state.proposals.filter(p=>p.kind!=='guest.regular'||p.plan.guestId!==guestId)
  for(const reminder of state.reminders)if(reminder.guestId===guestId){delete reminder.contactName;delete reminder.contactEmail;delete reminder.contactPhone;reminder.message=''}
  for(const proposal of state.proposals)if(proposal.kind==='reminders')for(const message of proposal.plan?.messages??[])if(message.guestId===guestId){message.message='';message.contactName='';message.contactEmail='';message.contactPhone=''}
  const bookings=[...state.bookings,...state.proposals.flatMap(p=>proposalBookings(p.plan)),...[...(state.serviceChanges??[]),...state.proposals.flatMap(p=>p.plan?.snapshot?.serviceChanges??[])].flatMap(c=>c.tasks.flatMap((t:any)=>t.relocation?[t.relocation.before,t.relocation.after]:[]))]

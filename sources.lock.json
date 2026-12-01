@@ -230,15 +230,15 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "07f909a6034f731de1099dec71adb972c19c8a387bb40b49871a3ea8266472d5",
+      "sha256": "a96e3692907f321992488050b4aeda2e6977352071aa05a126e319f8b1330978",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "3d79a4db90cfe071412472f721b0474f6e261612d72e310ee44c5628281606bb",
+      "sha256": "776b863fb38db811ee3517d91a3749d2cac2db69e3de73f4e2b43d739bfbb5d8",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "fa5a66395110f00295c2bd33e0d487877eed92ac39e9d5e255dc8c05d3ac4d78",
+      "sha256": "92a564e34043358ac95b538b4ed9c5e25aef3ff29a05122ccbaae1429be514c8",
       "executable": false
     },
     "base-copies.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5bd08f4a60b3c7043861f62e76486814fbe276b6b6eb5ccea9ba6ab6dfa885b0",
+      "sha256": "7ec9e6dd3c50fc0d7cee73706ec1a58a0648595f204dfef48b2c614efd45d915",
       "executable": false
     },
     "deploy-demo.json": {
@@ -274,7 +274,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "7a2b8a4bb72143c01dc15b6e7296c0f8a852db42731d259fa981254f6a14b366",
+      "sha256": "c13385b892401274793f7eb4f945487ba37fdce469369d03773a4819ffb45085",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f7c81824a8308c29849ee62d60177b7fdf06a125d9d253e464d405dd1c9d9ffb",
+      "sha256": "c29ee37d322144748483d8af4eed815fab0c34c80c03a936f6f973fc74b3ea8e",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -898,7 +898,7 @@
       "executable": false
     },
     "public/placemat-profiles.js": {
-      "sha256": "2a1cb2ddc69dc022109662555f0ebb3c28d84794d246506e33bb5d9eb5978abc",
+      "sha256": "b13db484354e59bf267a5e6709f1e94eda537443c011db59e8cbea2ee9b1241c",
       "executable": false
     },
     "public/placemat-queue-guest-views.js": {
@@ -994,7 +994,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b7de5c9d0e8e66b3bff97f83605ea6ee750f867ddf499da9986d4fb07b0371a5",
+      "sha256": "9817bcdfd0667c1dc0dba60487eb69d82b681d128a2bd4a7e16e51d5c467e54d",
       "executable": false
     },
     "public/plan.css": {
@@ -1934,7 +1934,7 @@
       "executable": false
     },
     "src/agent-door/proposals.ts": {
-      "sha256": "84161633e640a36d61fc884053c1db0e9ecc41f2c3be6aec407a5e39878e7dbd",
+      "sha256": "a4156f52d5c2d1100de63334cc7603d8974bd58728fcacf664c782d07de89467",
       "executable": false
     },
     "src/agent-door/reads.ts": {
@@ -4450,7 +4450,7 @@
       "executable": false
     },
     "src/placemat/commands.ts": {
-      "sha256": "add19786317ad10b743048a7a4e6e99bf1657f3a71db5f2590ab91424d792841",
+      "sha256": "1ca66aee34a29ce0db50fdf1e820c339084a28db26abd29c74380e5a8bdedaaa",
       "executable": false
     },
     "src/placemat/costs-archive.mjs": {
@@ -4622,7 +4622,7 @@
       "executable": false
     },
     "src/placemat/guest-state-erasure.ts": {
-      "sha256": "a94813abed4f31a3947a85566f2bfa9ba0722bc137c80dd27ec438432aaeb440",
+      "sha256": "5405fb487e6bb350c7ee8fcc71767deeff62579e18f55435c1134ba00bcf757a",
       "executable": false
     },
     "src/placemat/guests.ts": {
@@ -4710,7 +4710,7 @@
       "executable": false
     },
     "src/placemat/model.ts": {
-      "sha256": "afb59c945cb14566d4455c75f88b4de704a56e575287d9dc30fdc0a6ecc1fef1",
+      "sha256": "2d9ab5e0cf7923b6bbfce965b1f92942d1f6660c533192be22fbe28c4cbce4e3",
       "executable": false
     },
     "src/placemat/money-ledger-archive.d.mts": {
@@ -4866,11 +4866,11 @@
       "executable": false
     },
     "src/placemat/profiles.ts": {
-      "sha256": "428286b8b1acb41b723fc21748d09a8055ad0cc3a7f6c6be419b5ff807a5843f",
+      "sha256": "c1f07d9ef3cd193890c3446b2455091d289c5652d0ca1698622b84b538fd0845",
       "executable": false
     },
     "src/placemat/proposal-preparation.ts": {
-      "sha256": "a6f6cda1f86f5ab4feefc1688f540c436c6d3bae8c4c30613546997db49ad2f8",
+      "sha256": "06e22b2ed27f96a619f74ad31924a2e1f9bff40537e1e06a006a39155e56ac62",
       "executable": false
     },
     "src/placemat/queue-order.ts": {
@@ -5469,6 +5469,10 @@
       "sha256": "f60d05a15c8433ab9a69dbf35a950a440596490260bc0e312f1032cd9baa8ace",
       "executable": false
     },
+    "tests/api/regular-tags.test.mjs": {
+      "sha256": "cc6f6e5945d76e0f7743f9e63bb0327881bcdc150f4895dadf4557528aa54d72",
+      "executable": false
+    },
     "tests/api/reminders.test.mjs": {
       "sha256": "727f9e61c808d8f2e6cafbc8a8b778cf173a4a435ae5c83d34eb9f22eed74160",
       "executable": false
@@ -5738,7 +5742,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "a5f185bb4785e721621b96cd6bac3e97af161089d1cb716a3dc26d89b39a52cd",
+      "sha256": "7128ee5ea2838ad8ae1dea1e4b17ed8c8139ae177a7da94adf0db37769b536f7",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

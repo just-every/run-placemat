@@ -122,7 +122,8 @@
       ],
       "clauses": [
         "PLAN-001",
-        "AGENT-004"
+        "AGENT-004",
+        "AGENT-007"
       ]
     }
   ],

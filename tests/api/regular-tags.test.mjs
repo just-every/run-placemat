@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 import {installation,service,publicGuest} from './harness.mjs'
 
 test('AGENT-007: managers review completed visits, decide Regular tags and undo only the approved change',async()=>{
@@ -46,7 +47,21 @@ test('AGENT-007: managers review completed visits, decide Regular tags and undo 
   await h.command('proposal.approve',decision(declined),{as:manager,status:409})
   assert.deepEqual((await guestProfile()).profile.tags,['Window'])
 
-  const proposed=await h.command('proposal.prepare',prepare,agent)
+  await h.api('/agents/api/policy',{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},rules:[{id:'regular-review',class:'*',do:'autonomous'}]}},{method:'PUT'})
+  const args={...prepare,expected_revision:(await h.api('/api/state')).version,idempotency_key:randomUUID()}
+  const callAgent=async()=>{
+   const response=await h.request('/mcp',{...agent,method:'POST',headers:{...agent.headers,'mcp-protocol-version':'2025-11-25'},body:{
+    jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'placemat.plans.prepare',arguments:args},
+   }})
+   assert.equal(response.status,200)
+   const {result}=await response.json()
+   assert.equal(result?.isError,false,JSON.stringify(result?._meta))
+   return result
+  }
+  const receipt=await callAgent()
+  const proposed=receipt.structuredContent.data
+  assert.deepEqual(receipt._meta['com.runeditrun/decision'].classes.map(x=>x.class),['standard','sensitive'])
+  assert.equal(proposed.preparation.agent.name,'Guest visit assistant')
   const managerView=await h.api('/api/state',undefined,{as:manager})
   const reviewed=managerView.state.proposals.find(p=>p.id===proposed.id)
   const visits=[second,first].map(({id,startAt})=>({bookingId:id,startAt}))
@@ -63,6 +78,7 @@ test('AGENT-007: managers review completed visits, decide Regular tags and undo 
   const approved=(await guestProfile()).profile
   assert.deepEqual(approved.tags,['Window','Regular'])
   assert.deepEqual(approved.regularTagEvidence,{proposalId:proposed.id,approvedBy:applied.approvedBy,approvedAt:applied.approvedAt,visits})
+  assert.equal((await callAgent()).structuredContent.data.id,proposed.id)
   await h.command('proposal.approve',decision(proposed),{as:manager,status:409})
   const staffEdit={guestId,tags:['Regular','Patio','Window'],vipLevel:'vip',seatingPreference:'Patio near the garden',notes:'Staff correction after approval'}
   const edited=await h.command('guest.profile',staffEdit,{as:manager})
@@ -78,5 +94,19 @@ test('AGENT-007: managers review completed visits, decide Regular tags and undo 
   assert.equal(after.profile.seatingPreference,staffEdit.seatingPreference)
   assert.equal(after.notes,staffEdit.notes)
   await h.command('proposal.undo',decision(proposed),{as:manager,status:409})
+
+  const replacement=await h.command('proposal.prepare',prepare,agent)
+  const duplicate=await h.command('proposal.prepare',prepare,agent)
+  await h.command('proposal.approve',decision(replacement),{as:manager})
+  await h.command('proposal.approve',decision(duplicate),{as:manager,status:409})
+  await h.command('guest.profile',{guestId,tags:['Patio','Window']},{as:manager})
+  await h.command('guest.profile',{guestId,tags:['Patio','Window','Regular']},{as:manager})
+  const manual=(await guestProfile()).profile
+  await h.command('proposal.undo',decision(replacement),{as:manager})
+  assert.deepEqual((await guestProfile()).profile,manual,'Undo preserves a manually replaced Regular tag')
+
+  await h.command('guest.erase',{guestId,confirm:'ERASE'})
+  assert.ok(!(await h.api('/api/state')).state.proposals.some(p=>p.kind==='guest.regular'))
+  await h.command('proposal.prepare',prepare,{...agent,status:409})
  }finally{await h.close()}
 })
