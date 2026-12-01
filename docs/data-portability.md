@@ -2,6 +2,8 @@
 
 The owner can download current business records at `GET /api/business-export/<kind>.csv`, using a native owner session. The fixed kinds below include all stored statuses, including drafts, cancelled bookings, resolved queue entries and declined proposals. Optional collections produce a header-only file when absent. There is no subscription, billing check or provider connection required to export or restore supported records. Downloaded files contain private guest information and need private storage.
 
+Open **Settings → Business CSV exports → Download all business records (CSV)** for a single download from one database read. The endpoint is `GET /api/business-export/all.csv`. Its three columns are `csv_version`, `kind` and `data_json`. Group by `kind` and parse `data_json` to get the same records as the individual CSVs. Empty kinds have no rows in this file. Use the individual links for spreadsheet-friendly columns or the structured backup for restore.
+
 CSV exports are for inspection and transfer to another system. They are not accepted by the venue backup restore or the guest move-in importer. Use the [structured backup](backup-and-restore.md) to move a supported installation and its import/erasure custody records. CSV downloads read current records without sending messages, approving plans, changing reminder status or recording provider delivery. Separate CSV requests can observe different revisions if staff are editing; use one structured backup when a consistent installation snapshot is required.
 
 ## CSV format, links and version

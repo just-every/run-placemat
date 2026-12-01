@@ -10,8 +10,10 @@ test('DATA-003: owner CSVs reconcile all current business records and versioned 
   const member=await h.signIn('host@example.test'),manager=await h.signIn('manager@example.test','admin')
   const key=(await h.api('/api/agent-keys',{name:'Preparation assistant'})).result
   const exportPath=kind=>'/api/business-export/'+kind+'.csv'
-  for(const as of ['',member,manager])assert.equal((await h.request(exportPath('guests'),{as})).status,as?403:401)
-  assert.equal((await h.request(exportPath('guests'),{as:'',headers:{authorization:'Bearer '+key.key}})).status,403)
+  for(const kind of ['guests','all']){
+   for(const as of ['',member,manager])assert.equal((await h.request(exportPath(kind),{as})).status,as?403:401)
+   assert.equal((await h.request(exportPath(kind),{as:'',headers:{authorization:'Bearer '+key.key}})).status,403)
+  }
   assert.equal((await h.request(exportPath('guests'),{method:'POST',body:{}})).status,405)
   assert.equal((await h.request(exportPath('credentials'))).status,404)
   const before=await h.api('/api/state'),downloads={}
@@ -23,6 +25,11 @@ test('DATA-003: owner CSVs reconcile all current business records and versioned 
    downloads[kind]=csvRecords(csv)
   }
   const data=kind=>downloads[kind].map(row=>JSON.parse(row.data_json))
+  const allResponse=await h.request(exportPath('all'))
+  assert.equal(allResponse.status,200)
+  assert.match(allResponse.headers.get('content-disposition'),/placemat-all\.csv/)
+  const all=csvRecords(await allResponse.text())
+  assert.deepEqual(all,Object.entries(downloads).flatMap(([kind,rows])=>rows.map(({csv_version,data_json})=>({csv_version,kind,data_json}))))
   for(const kind of ['rooms','tables','combinations','services','schedules','bookings','waitlist','inquiries','audit','proposals','reminders']){
    const actual=data(kind),expected=before.state[kind]??[]
    assert.equal(actual.length,expected.length,`DATA-003: ${kind} count reconciles`)
@@ -50,7 +57,7 @@ test('DATA-003: owner CSVs reconcile all current business records and versioned 
   const guest=before.guests.find(g=>g.id===fixture.guest)
   await h.command('guest.erase',{guestId:guest.id,confirm:'ERASE'})
   const later=await h.api('/api/backup');await erased.api('/api/restore',{archive:later,confirm:'RESTORE'})
-  for(const source of [h,erased])for(const kind of before.businessExportKinds){
+  for(const source of [h,erased])for(const kind of [...before.businessExportKinds,'all']){
    const csv=await (await source.request(exportPath(kind))).text()
    for(const personal of [guest.name,guest.email,guest.notes])assert.ok(!csv.includes(personal),`DATA-003: erased value absent from ${kind}`)
   }

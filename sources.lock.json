@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "6cc65b508be51abc9eff56edb0e64f0c0f227c142f7e984e22f570fed23ad1af",
+      "sha256": "afcd320ed1fedf84b6278545f3c8b4d53bee516dc52c1456c503c8ebff7eb161",
       "executable": false
     },
     "docs/deploy.md": {
@@ -318,7 +318,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "3ca387b04416791872d7151a157cd6b03de3cbc43a579be67750ca53d2f6f5f4",
+      "sha256": "03ff1d69ffd27aa6119ad324a1515cca080596602a4901279837a78ca801fe7c",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -734,7 +734,7 @@
       "executable": false
     },
     "public/placemat-business-export.js": {
-      "sha256": "bfb398ddc967a6815df3536f26cc7f52239c10bd0d8fb337abfdeabf7cc190bd",
+      "sha256": "fa3072514d6d8045a15fdb4abafa76349b0aa265418285ea25e0bcbbd5efc018",
       "executable": false
     },
     "public/placemat-card-guarantee.js": {
@@ -4426,7 +4426,7 @@
       "executable": false
     },
     "src/placemat/business-export.ts": {
-      "sha256": "08e080a988c4bb658a89f0f7c99c32874b838ac1c5d0ed4aa77764703c99d24f",
+      "sha256": "ce268aadd3a806157a870300099bd7276451c0cfd2ba0e90ae81b3fc37e8a483",
       "executable": false
     },
     "src/placemat/capacity.ts": {
@@ -4642,7 +4642,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "f73b350904f97db82caddd1403230972c7bde058124afeb283cd3b431e45ab42",
+      "sha256": "cc836f3f08760e2ef8bba01c4b199e4b4712de3ecc417d81b9044aaf674001bf",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
@@ -5262,7 +5262,7 @@
       "executable": false
     },
     "tests/api/business-export.test.mjs": {
-      "sha256": "31cc2642a096f5d2028f25bcb60227bf1dbf57522e6738fcc24ed00c2299f672",
+      "sha256": "eb0edfbf0aae475bdbeb4f288dec203eb1a14d376b6ce60c76684c27e73b3145",
       "executable": false
     },
     "tests/api/business-fixture.mjs": {
@@ -5574,7 +5574,7 @@
       "executable": false
     },
     "tests/business-export-ui.mjs": {
-      "sha256": "3b4cc61c85e0de51c29f4b4c60f8dcaf2f57071a462d9c4cae9f6dc85f300a5d",
+      "sha256": "31f076c10098b48eee05759b0606591a3a57b968429ea0d14612dba6197c61f2",
       "executable": false
     },
     "tests/checkout-ui.mjs": {

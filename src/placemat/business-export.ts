@@ -11,6 +11,8 @@ export const businessExportKinds=[
  'experiences','payment-cases','payment-reviews','accounting-exports','money-items','money-receipts','money-payouts','money-adjustments','card-guarantees','card-collections','fee-policies','fee-consents','fee-assessments','fee-events','fee-disputes','payment-requests','refund-charges','refunds','refund-events','refund-webhooks','refund-followups','refund-notices','group-links','group-admins','report-schedules','report-deliveries',
 ] as const
 export type BusinessExportKind=typeof businessExportKinds[number]
+export const allBusinessExportKind='all'
+export const isBusinessExport=(kind:string)=>kind===allBusinessExportKind||businessExportKinds.some(value=>value===kind)
 /** Native pm_performance_reports row; parse data before recursive credential scrubbing. */
 export type BusinessPerformanceReport={id:string;service_id:string;published_at:string;published_by:string;floor_version:number;data:string}
 type RecordValue=Record<string,unknown>
@@ -111,7 +113,16 @@ function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:Busi
 
 /** Current records only. Caller owns native owner authorization and snapshot loading. */
 export function businessCsv(state:State,people:Guest[],kind:string,reports:BusinessPerformanceReport[]=[],merges:unknown[]=[],finance:BusinessFinancialRecords=noFinancialRecords):string {
- if(!businessExportKinds.includes(kind as BusinessExportKind))fail(404,'Unknown business export.')
+ if(!isBusinessExport(kind))fail(404,'Unknown business export.')
+ const encode=(line:unknown[])=>line.map(cell).join(',')+'\r\n'
+ if(kind===allBusinessExportKind){
+  const lines=[encode(['csv_version','kind','data_json'])]
+  for(const name of businessExportKinds){
+   const {rows}=dataset(state,people,name,reports,merges,finance)
+   for(const row of rows)lines.push(encode([businessCsvVersion,name,JSON.stringify(clean(row))]))
+  }
+  return lines.join('')
+ }
  const {fields,rows}=dataset(state,people,kind as BusinessExportKind,reports,merges,finance)
  const lines:unknown[][]=[['csv_version',...fields,'data_json']]
  for(const source of rows) {
@@ -122,5 +133,5 @@ export function businessCsv(state:State,people:Guest[],kind:string,reports:Busin
   })
   lines.push([businessCsvVersion,...values,JSON.stringify(row)])
  }
- return lines.map(line=>line.map(cell).join(',')).join('\r\n')+'\r\n'
+ return lines.map(encode).join('')
 }

@@ -29,6 +29,7 @@ for(const width of [1440,390]){
    const guests=await download('guests'),guest=guests.find(row=>row.id===fixture.guest)
    assert.equal(guest.name,'Alex "Cedar", Rowan');assert.match(guest.notes,/^'=SUM/)
    const bookings=await download('bookings');assert.ok(bookings.some(row=>row.id===fixture.online.id&&row.guestId===guest.id))
+   const all=await download('all');assert.ok(all.some(row=>row.kind==='bookings'&&JSON.parse(row.data_json).id===fixture.online.id))
    const reports=await download('performance-reports');assert.equal(reports[0].id,fixture.publication.publication.id)
    const queue=await download('waitlist');assert.equal(queue[0].contactConsent,'true');assert.ok(!queue[0].data_json.includes('managementTokenHash'))
    await h.command('guest.update',{guestId:fixture.guest,notes:'Staff corrected the seating note'})

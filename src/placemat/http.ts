@@ -41,7 +41,7 @@ import {preshiftPage} from './preshift-view'
 import {auditRows,filterLedgerAudit} from './audit'
 import {businessCsv} from './business-export'
 import {readCloseReport,closeReportCsv,closeReportPdf} from './service-close-report'
-import {businessExportKinds} from './business-export'
+import {businessExportKinds,isBusinessExport} from './business-export'
 import {readBusinessCsv} from './business-export-store'
 import {inquiryPage} from './inquiry-views'
 import {publicCreateInquiry,publicReadInquiry,publicReplyInquiry} from './inquiries'
@@ -342,7 +342,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    person(actor!,true)
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
    const kind=path.slice('/api/business-export/'.length).replace(/\.csv$/,'')
-   if(!path.endsWith('.csv')||!businessExportKinds.includes(kind as any))fail(404,'Unknown business export.')
+   if(!path.endsWith('.csv')||!isBusinessExport(kind))fail(404,'Unknown business export.')
    return new Response(await readBusinessCsv(env.DB,kind),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="placemat-${kind}.csv"`}})
   }
   if(path.startsWith('/api/import/')){person(actor!,true);return await importResponse(request,env,actor!)??json({error:'Not found'},404)}
