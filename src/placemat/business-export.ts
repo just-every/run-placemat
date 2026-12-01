@@ -53,7 +53,7 @@ function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:Busi
   case 'review-reports':return {fields:['id','review_id','category','detail','at','outcome','decided_at','decided_by','reason'],rows:finance.reviewReports??[]}
   case 'review-events':return {fields:['id','review_id','booking_id','actor','action','at','before_data','after_data'],rows:finance.reviewEvents??[]}
 
-  case 'feedback-visits':return {fields:['id','booking_id','guest_id','visit_date','invite_state','created_at','provider_id','rating','comment','submitted_at','withdrawn_at','assignee_id','due_at','assigned_by','assigned_at','case_state','outcome','closed_at','return_booking_id','closed_by'],rows:finance.feedbackVisits??[]}
+  case 'feedback-visits':return {fields:['id','booking_id','guest_id','visit_date','invite_state','created_at','provider_id','rating','comment','submitted_at','withdrawn_at','assignee_id','due_at','assigned_by','assigned_at','case_state','outcome','closed_at','return_booking_id','private_consented_at','closed_by'],rows:finance.feedbackVisits??[]}
   case 'feedback-messages':return {fields:['id','visit_id','author','actor_id','message','at','state','request_id','provider_id'],rows:finance.feedbackMessages??[]}
   case 'group-guest-consent':return {fields:['account_id','profile_id','group_origin','binding','preferences','visits','rebooking','updated_at'],rows:finance.groupGuestConsent??[]}
   case 'diner-accounts':return {fields:['id','email','created_at','updated_at','favorite','preferences'],rows:finance.dinerAccounts??[]}

@@ -6,7 +6,7 @@ import {chromium} from '@playwright/test'
 import {installation,publicGuest} from './api/harness.mjs'
 import {feedbackFixture,feedbackReviewUrl,feedbackTick} from './api/feedback-fixture.mjs'
 import {browserServer} from './browser-server.mjs'
-import {verify} from './api/diner-client.mjs'
+import {code as dinerCode} from './api/diner-client.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
 if(shots)await mkdir(shots,{recursive:true})
 async function checkLayout(page){
@@ -53,6 +53,21 @@ for(const width of [1440,390]){
   await context.addCookies(h.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
   const owner=await context.newPage(),guest=await guests.newPage(),positive=await guests.newPage(),booking=await guests.newPage()
   for(const page of [owner,guest,positive,booking]){page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()))}
+  const verifyBooking=async(id,email,signedIn=false)=>{
+   await booking.getByRole('link',{name:'Optionally verify this booking in your diner account'}).click()
+   if(signedIn)await booking.getByText('Verify another booking',{exact:true}).click()
+   const request=booking.locator('[data-diner=request]')
+   assert.equal(await request.getByLabel('Booking reference').inputValue(),id)
+   await request.getByLabel('Booking email').fill(email)
+   await request.getByRole('checkbox').check()
+   await request.getByRole('button',{name:'Request verification code'}).click()
+   await booking.locator('#notice').getByText('If these details match a booking',{exact:false}).waitFor()
+   const proof=booking.locator('[data-diner=verify]')
+   await proof.getByLabel('Private verification code').fill(dinerCode(h))
+   await proof.getByRole('checkbox').check()
+   await proof.getByRole('button',{name:'Verify booking',exact:true}).click()
+   await booking.locator('#notice').getByText('Booking verified. Only that booking was attached.',{exact:true}).waitFor()
+  }
   const shot=async(page,name)=>{await checkLayout(page);await checkKeyboard(page);if(shots)await page.screenshot({path:resolve(shots,`CRM-005-${name}-${width}.png`),fullPage:true})}
   await owner.goto(transport.origin+'/setup');await owner.getByRole('checkbox').check();await owner.getByRole('button',{name:'Finish setup',exact:true}).click();await owner.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
   await booking.goto(transport.origin+'/book')
@@ -147,9 +162,7 @@ for(const width of [1440,390]){
   for(const token of f.tokens){assert.ok(requests.every(url=>!url.includes(token)),'Token stays out of HTTP URLs');assert.equal(await guest.locator(`a[href*="${token}"]`).count(),0)}
   await h.command('booking.status',{bookingId:booked.id,status:'seated'})
   await h.command('booking.status',{bookingId:booked.id,status:'completed'})
-  const verified=await verify(h,booked,input.email)
-  await booking.evaluate(value=>sessionStorage.setItem('placemat-diner-session',value),verified.token)
-  await booking.goto(transport.origin+'/diner')
+  await verifyBooking(booked.id,input.email)
   await booking.locator(`[data-booking="${booked.id}"]`).getByRole('link',{name:'Private visit feedback'}).click()
   await booking.getByRole('radio',{name:'2 out of 5',exact:true}).check()
   await booking.locator('#feedback-survey [name=comment]').fill('We waited a long time for the main course.')
@@ -187,9 +200,7 @@ for(const width of [1440,390]){
   await rebook.getByRole('button',{name:'Confirm booking',exact:true}).click()
   await booking.getByRole('heading',{name:'Booking confirmed',exact:true}).waitFor()
   const result={id:await booking.locator('.booking-confirmation code').textContent()}
-  const verifiedReturn=await verify(h,result,input.email)
-  await booking.evaluate(value=>sessionStorage.setItem('placemat-diner-session',value),verifiedReturn.token)
-  await booking.goto(transport.origin+'/diner')
+  await verifyBooking(result.id,input.email,true)
   await booking.locator(`[data-booking="${booked.id}"]`).getByRole('link',{name:'Private visit feedback'}).click()
   await booking.getByLabel('Verified return reservation').selectOption(result.id)
   const linked=booking.waitForResponse(r=>r.url().endsWith('/api/public/diner/feedback/link-return'))

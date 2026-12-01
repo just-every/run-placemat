@@ -12,7 +12,7 @@ export async function accessExport(db:D1Database,actor:Actor,guestId:unknown){
   query('SELECT id,booking_id,amount_cents,currency,state,created_at,paid_at FROM pm_payment_requests WHERE booking_id IN (SELECT value FROM json_each(?))'),
   query('SELECT id,booking_id,charge_id,amount_cents,status,processor_id,created_at FROM pm_refunds WHERE booking_id IN (SELECT value FROM json_each(?))'),
   query('SELECT id,booking_id,policy_id,accepted_at,review_text FROM pm_fee_consents WHERE booking_id IN (SELECT value FROM json_each(?))'),
-  query('SELECT id,booking_id,visit_date,rating,comment,submitted_at,withdrawn_at,case_state,due_at,outcome,closed_at,return_booking_id FROM pm_feedback_visits WHERE booking_id IN (SELECT value FROM json_each(?))'),
+  query('SELECT id,booking_id,visit_date,rating,comment,submitted_at,withdrawn_at,case_state,due_at,outcome,closed_at,return_booking_id,private_consented_at FROM pm_feedback_visits WHERE booking_id IN (SELECT value FROM json_each(?))'),
   query('SELECT m.id,m.visit_id,m.author,m.message,m.at,m.state FROM pm_feedback_messages m JOIN pm_feedback_visits v ON v.id=m.visit_id WHERE v.booking_id IN (SELECT value FROM json_each(?))'),
   query('SELECT * FROM pm_reviews WHERE booking_id IN (SELECT value FROM json_each(?))'),
   query('SELECT r.* FROM pm_review_reports r JOIN pm_reviews v ON v.id=r.review_id WHERE v.booking_id IN (SELECT value FROM json_each(?))'),

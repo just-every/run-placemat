@@ -14,10 +14,10 @@ export async function readFeedback(db:D1Database,actor:Actor){
   const canEmailReply=!!(visible&&settings?.enabled&&v.email_consent&&!v.withdrawn_at)
   return {id:v.id,bookingId:v.booking_id,guestId:v.guest_id,guestName:visible?guest.name:'Erased guest',
    visitDate:v.visit_date,rating:v.rating,comment:visible?v.comment:'',inviteState:v.invite_state,withdrawn:!!v.withdrawn_at,
-   canEmailReply,canDraftReturn:!!(visible&&!v.withdrawn_at&&(v.private_consent||canEmailReply)),returnVisit:visible?returnVisit(state,v):null,
+   canEmailReply,canDraftReturn:!!(visible&&!v.withdrawn_at&&(v.private_consented_at?v.private_consent:canEmailReply)),returnVisit:visible?returnVisit(state,v):null,
    case:await caseView(db,v),messages:visible?await messages(db,v.id):[]}
  }))
- return {settings:{enabled:!!settings?.enabled,publicReviewUrl:settings?.public_review_url??'',recoveryAssigneeId:settings?.recovery_assignee_id??(actor.role==='owner'?actor.id:''),recoveryAssigneeName:assignee?.name??(actor.role==='owner'?actor.name:''),slaHours:48},staff:staff.results,visits}
+ return {settings:{enabled:!!settings?.enabled,publicReviewUrl:settings?.public_review_url??'',recoveryAssigneeId:settings?.recovery_assignee_id??(actor.role==='owner'?actor.id:''),recoveryAssigneeName:assignee?.name??(actor.role==='owner'?actor.name:''),slaHours:48},venueTimezone:state.venue.timezone,staff:staff.results,visits}
 }
 export async function saveFeedbackSettings(db:D1Database,actor:Actor,p:any,venueOrigin?:string){
  await ownerAuthority(db,actor)
@@ -65,10 +65,16 @@ export async function closeFeedback(db:D1Database,actor:Actor,p:any){
  await managerAuthority(db,actor)
  const visitId=text(p.visitId,'Visit',100),outcome=text(p.outcome,'Closure outcome',2000),v=await db.prepare('SELECT * FROM pm_feedback_visits WHERE id=?').bind(visitId).first<FeedbackVisit>()
  if(!v||v.case_state!=='open'||!v.assignee_id||!await activeAssignee(db,v.assignee_id))fail(409,'An open case needs a current recovery assignee before closure.')
- const replySql="SELECT id FROM pm_feedback_messages WHERE visit_id=? AND author='manager' AND (state='accepted' OR (state='recorded' AND request_id=?))"
- if(!await db.prepare(replySql).bind(visitId,returnRequest(visitId)).first())fail(409,'Post a private return invitation or have a recovery email accepted before closure.')
+ const {state,version}=await load(db)
+ const attended=!!returnVisit(state,v!)?.attended
+ const replySql=`SELECT id FROM pm_feedback_messages m WHERE visit_id=? AND author='manager' AND
+  (state='accepted' OR (state='recorded' AND request_id=? AND (? OR EXISTS(
+   SELECT 1 FROM pm_feedback_messages guest WHERE guest.visit_id=m.visit_id AND guest.author='guest' AND guest.at>=m.at))))`
+ if(!await db.prepare(replySql).bind(visitId,returnRequest(visitId),Number(attended)).first())fail(409,'Wait for a guest reply to the private invitation, an attended return, or an accepted recovery email before closure.')
  await atomic(db,[managerFence(db,actor),assigneeFence(db,v!.assignee_id!),
-  db.prepare(`INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_feedback_visits WHERE id=? AND case_state='open' AND assignee_id=?) AND EXISTS(${replySql}) THEN 1 ELSE 0 END`).bind(visitId,v!.assignee_id,visitId,returnRequest(visitId)),
+  db.prepare(`INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_feedback_visits WHERE id=? AND case_state='open' AND assignee_id=?)
+   AND EXISTS(${replySql}) THEN 1 ELSE 0 END`).bind(visitId,v!.assignee_id,visitId,returnRequest(visitId),Number(attended)),
+  ...attended?[db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) AND EXISTS(SELECT 1 FROM pm_feedback_visits WHERE id=? AND return_booking_id=?) THEN 1 ELSE 0 END').bind(version,visitId,v!.return_booking_id)]:[],
   db.prepare("UPDATE pm_feedback_visits SET case_state='closed',outcome=?,closed_at=?,closed_by=? WHERE id=?").bind(outcome,new Date().toISOString(),actor.id,visitId)])
  return readFeedback(db,actor)
 }
@@ -80,14 +86,14 @@ function openRecovery(c:{visit:FeedbackVisit}){
  if(c.visit.case_state!=='open'||!c.visit.assignee_id||c.visit.rating===null)fail(409,'Choose an open recovery case with a current assignee.')
  return c.visit.assignee_id!
 }
-async function returnDraft(c:{visit:FeedbackVisit;booking:FeedbackContext['booking']}){
+async function returnDraft(c:{visit:FeedbackVisit;booking:FeedbackContext['booking'];permission:string[]}){
  const citations=[
   {source:'Completed booking',reference:c.booking.id,value:c.visit.visit_date},
   {source:'Verified guest rating',reference:c.visit.id,value:c.visit.rating+' out of 5'},
  ]
  if(c.visit.comment)citations.push({source:'Guest’s own feedback',reference:c.visit.id,value:c.visit.comment})
  const message=returnReply(c.visit.visit_date)
- return {id:await hash(JSON.stringify([citations,message,c.visit.assignee_id,c.visit.submitted_at,c.visit.assigned_at,c.visit.due_at])),message,citations}
+ return {id:await hash(JSON.stringify([citations,message,c.permission,c.visit.assignee_id,c.visit.submitted_at,c.visit.assigned_at,c.visit.due_at])),message,citations}
 }
 
 export async function draftReturnInvitation(db:D1Database,actor:Actor,p:any){
@@ -159,15 +165,18 @@ async function emailThread(db:D1Database,visitId:string){
 }
 
 async function recoveryContext(db:D1Database,visitId:string){
- const mail=await emailThread(db,visitId)
- if(mail)return {...mail,fences:liveFences(db,mail)}
  const [visit,{state,version},consent]=await Promise.all([
   db.prepare('SELECT * FROM pm_feedback_visits WHERE id=?').bind(visitId).first<FeedbackVisit>(),
   load(db),db.prepare('SELECT d.* '+dinerConsentSql).bind(visitId).first<{account_id:string;consented_at:string}>(),
  ])
  const booking=state.bookings.find(b=>b.id===visit?.booking_id&&b.guestId===visit.guest_id&&b.status==='completed')
- if(!visit||!booking||!consent)return unavailable()
- return {visit,booking,fences:[
+ if(!visit||!booking)return unavailable()
+ if(!consent){
+  if(visit.private_consented_at)return unavailable()
+  const mail=await liveVisit(db,visitId)
+  return {...mail,permission:['email',mail.credential.consent_at],fences:liveFences(db,mail)}
+ }
+ return {visit,booking,permission:['diner',consent.account_id,consent.consented_at],fences:[
   db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) AND EXISTS(SELECT 1 '+dinerConsentSql+' AND d.account_id=? AND d.consented_at=?) THEN 1 ELSE 0 END')
    .bind(version,visitId,consent.account_id,consent.consented_at),
  ]}
@@ -200,6 +209,7 @@ export async function dinerFeedback(db:D1Database,action:string,p:any,c:DinerPro
    await atomic(db,[...fences,
     ...v?[]:[db.prepare("INSERT INTO pm_feedback_visits(id,booking_id,guest_id,visit_date,invite_state,created_at) VALUES(?,?,?,?,'suppressed',?)").bind(visitId,c.booking.id,c.guest.id,visitDate,now)],
     ...ratingStatements(db,visitId,p.rating,comment,assignment),
+    db.prepare('UPDATE pm_feedback_visits SET private_consented_at=? WHERE id=?').bind(now,visitId),
     db.prepare('INSERT INTO pm_feedback_diner(visit_id,account_id,consented_at) VALUES(?,?,?)').bind(visitId,c.accountId,now)])
    return dinerFeedback(db,'status',p,c)
   }
@@ -214,15 +224,21 @@ export async function dinerFeedback(db:D1Database,action:string,p:any,c:DinerPro
   await recordGuestReply(db,v,text(p.message,'Reply',4000),fences)
  }
  const thread=v?await messages(db,v.id):[],invitation=thread.find(m=>m.return_invitation)
+ const linked=v?returnVisit(c.state,v):null
+ const replaceable=!linked||['cancelled','no-show'].includes(linked.status)
  if(action==='link-return'){
   if(!v||!invitation||!returnProof||returnProof.accountId!==c.accountId||!returnCandidate(c.booking,returnProof.booking,invitation.at))fail(409,'Choose a newer return reservation verified in this diner account.')
-  if(v!.return_booking_id&&v!.return_booking_id!==returnProof!.booking.id)fail(409,'This invitation already has a verified return reservation.')
+  if(!replaceable&&linked?.bookingId!==returnProof!.booking.id)fail(409,'This invitation already has a verified return reservation.')
   await atomic(db,[...fences,...returnProof!.fences,
-   db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM pm_feedback_visits WHERE id=? AND (return_booking_id IS NULL OR return_booking_id=?)) THEN 1 ELSE 0 END').bind(v!.id,returnProof!.booking.id),
+   db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS (SELECT 1 FROM pm_feedback_visits WHERE id=? AND return_booking_id IS ?) THEN 1 ELSE 0 END').bind(v!.id,v!.return_booking_id),
    db.prepare('UPDATE pm_feedback_visits SET return_booking_id=? WHERE id=?').bind(returnProof!.booking.id,v!.id)])
   return dinerFeedback(db,'status',p,c)
  }
- const linked=v?returnVisit(c.state,v):null
- const returnOptions=invitation&&!linked?c.state.bookings.filter(b=>c.verifiedGuestIds.get(b.id)===b.guestId&&returnCandidate(c.booking,b,invitation.at)).map(b=>({id:b.id,startAt:b.startAt})):[]
- return {venueName:c.state.venue.name,bookingId:c.booking.id,visitDate,rating:v?.rating??null,comment:v?.comment??'',messages:thread,case:v?await caseView(db,v):null,publicReviewUrl:settings?.public_review_url??'',withdrawn:false,returnVisit:linked,returnOptions}
+ const claimed=invitation&&replaceable
+  ?await db.prepare('SELECT return_booking_id FROM pm_feedback_visits WHERE guest_id=? AND id<>? AND return_booking_id IS NOT NULL').bind(c.guest.id,v!.id).all<{return_booking_id:string}>()
+  :null
+ const claimedIds=new Set(claimed?.results.map(row=>row.return_booking_id))
+ const returnOptions=invitation&&replaceable?c.state.bookings.filter(b=>c.verifiedGuestIds.get(b.id)===b.guestId&&!claimedIds.has(b.id)&&returnCandidate(c.booking,b,invitation.at)).map(b=>({id:b.id,startAt:b.startAt})):[]
+ const visibleReturn=linked&&c.verifiedGuestIds.get(linked.bookingId)===c.guest.id?linked:null
+ return {venueName:c.state.venue.name,venueTimezone:c.state.venue.timezone,bookingId:c.booking.id,visitDate,rating:v?.rating??null,comment:v?.comment??'',messages:thread,case:v?await caseView(db,v):null,publicReviewUrl:settings?.public_review_url??'',withdrawn:false,returnVisit:visibleReturn,canLinkReturn:replaceable,returnOptions}
 }

@@ -4,6 +4,7 @@ import {installation,publicGuest,service as serviceFixture} from './harness.mjs'
 import {feedbackFixture,feedbackReviewUrl,feedbackTick} from './feedback-fixture.mjs'
 import {assertFeedbackPortability} from './feedback-portability.mjs'
 import {call,verify} from './diner-client.mjs'
+import {csvRecords} from './business-fixture.mjs'
 const address=name=>[name,'example.test'].join('@')
 const pub=(h,action,p,status)=>h.api('/api/public/feedback/'+action,p,{as:'',...(status?{status}:{})})
 
@@ -147,10 +148,22 @@ test('AGENT-006 managers review cited evidence before posting a single private r
   await h.api(postDoor,{visitId:withdrawnVisit.id,draftId:pending.id,approved:true},{status:404})
   await h.api(postDoor,approval)
   await h.api(postDoor,approval)
+  await h.api('/api/feedback/close',{visitId:visit.id,outcome:'Invitation posted.'},{status:409})
   const guest=await pub(h,'status',{token})
   assert.deepEqual(guest.messages.map(m=>[m.message,m.return_invitation]),[[draft.message,1]])
   assert.equal((await h.api('/api/feedback')).visits.find(v=>v.id===withdrawnVisit.id).messages.length,0)
   assert.equal(h.messages.length,mailCount)
+  const later=new Date(Date.parse(f.service.startAt)+120*60000).toISOString()
+  const returned=(await h.api('/api/public/book',publicGuest(f.service,0,{startAt:later}),{as:'',status:201})).result
+  const email=publicGuest(f.service,0).email
+  await verify(h,f.bookings[0],email)
+  const diner=await verify(h,returned,email)
+  const link={token:diner.token,bookingId:visit.bookingId,returnBookingId:returned.id}
+  assert.equal((await call(h,'feedback/link-return',link)).returnVisit.bookingId,returned.id)
+  assert.equal(JSON.stringify(await pub(h,'status',{token})).includes(returned.id),false,'A visit email link does not grant access to a different booking')
+  const alternate={name:publicGuest(f.service,0).name,email:address('new-return-contact'),phone:''}
+  await h.db.prepare('INSERT INTO pm_booking_contacts(booking_id,guest_id,data,updated_at) VALUES(?,?,?,?)').bind(returned.id,visit.guestId,JSON.stringify(alternate),new Date().toISOString()).run()
+  assert.equal((await call(h,'feedback/status',{token:diner.token,bookingId:visit.bookingId})).returnVisit,null,'The original diner proof cannot read the return booking after its contact changes')
  }finally{await h.close()}
 })
 
@@ -195,10 +208,16 @@ test('AGENT-006 verified diners follow a private invitation through rebooking an
   assert.equal((await diner('status',first.id)).messages.find(m=>m.return_invitation).message,draft.message)
   assert.equal(h.messages.length,mailCount,'Posting and withdrawing private invitations send no mail')
   await diner('reply',first.id,{message:'Thank you, we will come back.'})
-  const rebooked=await book(0,{startAt:new Date(Date.parse(service.startAt)+120*60000).toISOString()})
-  await diner('link-return',first.id,{returnBookingId:rebooked.id},token,404)
+  const returnTime=new Date(Date.parse(service.startAt)+120*60000).toISOString()
+  const cancelled=await book(0,{startAt:returnTime})
+  await diner('link-return',first.id,{returnBookingId:cancelled.id},token,404)
   await verify(h,older,publicGuest(service,0).email)
   await diner('link-return',first.id,{returnBookingId:older.id},token,409)
+  const initialReturn=await verify(h,cancelled,publicGuest(service,0).email)
+  await diner('link-return',first.id,{returnBookingId:cancelled.id},initialReturn.token)
+  await h.command('booking.status',{bookingId:cancelled.id,status:'cancelled'})
+  assert.equal((await diner('status',first.id)).returnVisit.status,'cancelled')
+  const rebooked=await book(0,{startAt:returnTime})
   const returned=await verify(h,rebooked,publicGuest(service,0).email)
   const ready=await diner('status',first.id,{},returned.token)
   assert.deepEqual(ready.returnOptions.map(b=>b.id),[rebooked.id])
@@ -212,9 +231,21 @@ test('AGENT-006 verified diners follow a private invitation through rebooking an
   assert.equal((await diner('status',first.id,{},returned.token)).case.state,'closed')
   const archive=await h.api('/api/backup')
   assert.ok(archive.filter(p=>p.kind==='part').every(p=>p.items.every(i=>i.table!=='pm_feedback_diner')),'Private consent is excluded from archive records')
+  const feedbackCsv=async installation=>Object.fromEntries(await Promise.all(['feedback-visits','feedback-messages'].map(async kind=>[kind,csvRecords(await(await installation.request('/api/business-export/'+kind+'.csv')).text())])))
+  const sourceCsv=await feedbackCsv(h)
+  const exported=sourceCsv['feedback-visits'].map(r=>JSON.parse(r.data_json)).find(row=>row.id===v.id)
+  assert.equal(exported.return_booking_id,rebooked.id)
+  assert.ok(Number.isFinite(Date.parse(exported.private_consented_at)))
+  const withdrawn=sourceCsv['feedback-visits'].map(r=>JSON.parse(r.data_json)).find(row=>row.id===v2.id)
+  assert.ok(Date.parse(withdrawn.withdrawn_at)>=Date.parse(withdrawn.private_consented_at))
+  const access=await h.api('/api/privacy/access',{guestId:v.guestId})
+  assert.equal(access.feedback.visits.find(row=>row.id===v.id).private_consented_at,exported.private_consented_at)
   const restored=await installation()
   try{
    await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+   assert.deepEqual(await feedbackCsv(restored),sourceCsv)
+   await diner('status',first.id,{},returned.token)
+   await call(restored,'feedback/status',{bookingId:first.id,token:returned.token},{status:404})
    const copied=(await restored.api('/api/feedback')).visits.find(row=>row.id===v.id)
    assert.deepEqual(copied.returnVisit,(await read(first.id)).returnVisit)
    assert.equal(copied.canDraftReturn,false)

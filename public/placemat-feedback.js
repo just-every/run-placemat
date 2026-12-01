@@ -18,6 +18,7 @@ const guest=(path,body={})=>bookingId
  ?api('/api/public/diner/feedback'+path,{...body,bookingId,token:dinerToken})
  :api('/api/public/feedback'+path,{...body,token})
 const date=value=>!value?'Not set':/^\d{4}-\d{2}-\d{2}$/.test(value)?new Date(value+'T12:00:00').toLocaleDateString(undefined,{dateStyle:'medium'}):new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
+const returnTime=value=>new Date(value).toLocaleString(undefined,{timeZone:view.venueTimezone,dateStyle:'medium',timeStyle:'long'})
 const localInput=value=>{if(!value)return '';const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 const mailState=state=>({accepted:'Provider accepted; mailbox delivery unconfirmed',delivered:'Delivery confirmed',unconfirmed:'Mailbox delivery unconfirmed',pending:'Awaiting provider acceptance',recorded:'Recorded',suppressed:'Recorded',sent:'Mailbox delivery unconfirmed',failed:'Send failed',withdrawn:'Consent withdrawn',queued:'Queued',ineligible:'Not eligible'}[state]||state||'Not sent')
 const messages=items=>(items||[]).map(m=>`<div class="feedback-message"><strong>${m.author==='guest'?'Guest':'Restaurant'}</strong><p>${esc(m.message)}</p><p class="feedback-meta">${esc(date(m.at))} · ${m.return_invitation?'Private return invitation':esc(mailState(m.state))}</p></div>`).join('')||'<p class="help">No messages yet.</p>'
@@ -28,14 +29,15 @@ function reviewInvitation(url){
 function returnVisitSummary(visit){
  if(!visit)return ''
  const status=visit.attended?'Attended':({booked:'Booked',cancelled:'Cancelled','no-show':'No-show'}[visit.status]||visit.status)
- return `<p><strong>Return visit · ${esc(status)}</strong> · ${esc(date(visit.startAt))}</p>`
+ return `<p><strong>Return visit · ${esc(status)}</strong> · ${esc(returnTime(visit.startAt))}</p>`
 }
 function guestReturn(){
- if(view.returnVisit)return returnVisitSummary(view.returnVisit)
+ const summary=returnVisitSummary(view.returnVisit)
+ if(view.canLinkReturn===false)return summary
  if(!view.messages.some(m=>m.return_invitation))return ''
  const verifyLink='/diner?booking='+encodeURIComponent(view.bookingId)
  const options=view.returnOptions||[]
- return `<section class="feedback-case"><h3>Return invitation</h3><p><a href="/book">Find a return reservation</a></p>${options.length?`<form id="link-return"><label>Verified return reservation<select name="returnBookingId" required><option value="">Choose a reservation</option>${options.map(b=>`<option value="${esc(b.id)}">${esc(date(b.startAt))} · ${esc(b.id)}</option>`).join('')}</select></label><button type="submit">Link return reservation</button></form>`:`<p>After booking, verify the new reservation in <a href="${bookingId?'/diner':verifyLink}">your diner account</a>, then open this visit’s private feedback to link it.</p>`}</section>`
+ return `${summary}<section class="feedback-case"><h3>Return invitation</h3><p><a href="/book">Find a return reservation</a></p>${options.length?`<form id="link-return"><label>Verified return reservation<select name="returnBookingId" required><option value="">Choose a reservation</option>${options.map(b=>`<option value="${esc(b.id)}">${esc(returnTime(b.startAt))} · ${esc(b.id)}</option>`).join('')}</select></label><button type="submit">Link return reservation</button></form>`:`<p>After booking, verify the new reservation in <a href="${bookingId?'/diner':verifyLink}">your diner account</a>, then open this visit’s private feedback to link it.</p>`}</section>`
 }
 function withdrawnView(){
  $('#feedback-content').innerHTML='<section class="panel"><h2>Consent withdrawn</h2><p>You will not receive further feedback messages for this visit.</p></section>'
@@ -62,10 +64,11 @@ function managerActions(v){
  if(v.withdrawn)return '<p class="help">Consent withdrawn. Further feedback messages are stopped.</p>'
  if(v.case?.state==='closed')return `<p class="help">Closed · ${esc(v.case.outcome)}</p>`
  if(v.case?.state!=='open')return '<p class="help">No recovery case is open for this visit.</p>'
- const canClose=v.messages.some(m=>m.author==='manager'&&(m.state==='accepted'||m.return_invitation))
+ const canClose=v.messages.some(m=>m.author==='manager'&&(m.state==='accepted'||
+  m.return_invitation&&(v.returnVisit?.attended||v.messages.some(reply=>reply.author==='guest'&&reply.at>=m.at))))
  return returnInvitation(v)+
   (v.canEmailReply?`<form data-feedback-action="reply" data-visit="${esc(v.id)}"><label>Reply to ${esc(v.guestName)}<textarea name="message" maxlength="4000" rows="3" required></textarea></label><button type="submit">Send reply</button></form>`:'')+
-  `<details><summary>Close follow-up</summary><form data-feedback-action="close" data-visit="${esc(v.id)}"><label>Resolution outcome<textarea name="outcome" required maxlength="2000" rows="3"></textarea></label><p class="help">Post a private return invitation or have a recovery email accepted to close follow-up.</p><button type="submit"${canClose?'':' disabled'}>Close follow-up</button></form></details>`
+  `<details><summary>Close follow-up</summary><form data-feedback-action="close" data-visit="${esc(v.id)}"><label>Resolution outcome<textarea name="outcome" required maxlength="2000" rows="3"></textarea></label><p class="help">Close after a guest replies to the invitation, attends a linked return visit, or the provider accepts a recovery email.</p><button type="submit"${canClose?'':' disabled'}>Close follow-up</button></form></details>`
 }
 function manageView(){
  const open=new Set([...document.querySelectorAll('[data-feedback-visit][open]')].map(el=>el.dataset.feedbackVisit))

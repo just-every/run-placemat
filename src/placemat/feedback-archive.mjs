@@ -39,6 +39,7 @@ export async function validateFeedback(read,rows,guests){
   if(!string(v.id)||ids.has(v.id)||!booking||bookingIds.has(v.booking_id)||booking.guestId!==v.guest_id||!guest||guest.erased||!/^\d{4}-\d{2}-\d{2}$/.test(v.visit_date)||!instant(v.visit_date)||new Date(v.visit_date).toISOString().slice(0,10)!==v.visit_date||!['claimed','accepted','unconfirmed','suppressed'].includes(v.invite_state)||!instant(v.created_at)||!optionalInstant(v.submitted_at)||!optionalInstant(v.withdrawn_at)||typeof v.comment!=='string'||v.comment.length>4000||typeof v.outcome!=='string'||v.outcome.length>2000)bad()
   if(v.rating===null){if(v.submitted_at!==null||v.comment!==''||v.case_state!==null)bad()}
   else if(!Number.isInteger(v.rating)||v.rating<1||v.rating>5||!instant(v.submitted_at)||Date.parse(v.submitted_at)<Date.parse(v.created_at))bad()
+  if(v.private_consented_at!=null&&(!instant(v.private_consented_at)||!instant(v.submitted_at)||Date.parse(v.private_consented_at)<Date.parse(v.created_at)||Date.parse(v.private_consented_at)>Date.parse(v.submitted_at)))bad()
   if(!optionalId(v.provider_id)||!optionalInstant(v.assigned_at)||v.withdrawn_at!==null&&Date.parse(v.withdrawn_at)<Date.parse(v.created_at))bad()
   if(v.case_state===null){
    if(v.assignee_id!==null||v.assigned_by!==null||v.assigned_at!==null||v.due_at!==null||v.closed_by!==null||v.closed_at!==null||v.outcome!==''||v.rating!==null&&v.rating<=2)bad()
