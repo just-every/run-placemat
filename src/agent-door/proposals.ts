@@ -2,7 +2,7 @@ import type { ToolDefinition } from '../modules/agent-door/index.ts'
 import { execute } from '../placemat/commands'
 import { load } from '../placemat/store'
 import { proposedPlan } from '../placemat/proposal-preparation'
-import { nativeActor, nativeCall, publicRecords, object, output, string } from './native'
+import { guestCount, nativeActor, nativeCall, publicRecords, object, output, string } from './native'
 import { planLink } from './resources'
 
 export const proposalTool: ToolDefinition = {
@@ -18,14 +18,8 @@ export const proposalTool: ToolDefinition = {
       if (args.kind === 'service.publish' && completed) return [...completed]
       const { state } = await load(ctx.db)
       const proposed = await proposedPlan(state, actor, args, new Date(ctx.now()).toISOString(), ctx.db)
-      const people = new Set<string>()
-      const visit = (value: unknown) => {
-        if (!value || typeof value !== 'object') return
-        if ('guestId' in value && typeof value.guestId === 'string') people.add(value.guestId)
-        Object.values(value).forEach(visit)
-      }
-      visit(proposed.plan)
-      return people.size ? [{ class: 'standard' as const, facts: { measure: 1 } }, { class: 'sensitive' as const, facts: { measure: people.size, kind: 'reservation plan' } }] : [{ class: 'standard' as const, facts: { measure: 1 } }]
+      const people = guestCount(proposed.plan)
+      return people ? [{ class: 'standard' as const, facts: { measure: 1 } }, { class: 'sensitive' as const, facts: { measure: people, kind: 'reservation plan' } }] : [{ class: 'standard' as const, facts: { measure: 1 } }]
     })
   },
   async revision(_, ctx) { await nativeActor(ctx, true); return (await load(ctx.db)).version },

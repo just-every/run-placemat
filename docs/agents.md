@@ -81,7 +81,7 @@ policy. Local preparation keys keep their limited agent view.
 
 | Record | URI template | Policy class |
 | --- | --- | --- |
-| Service | `placemat://service/{id}` | standard |
+| Service | `placemat://service/{id}` | standard, or sensitive when it includes a closure reason |
 | Reservation | `placemat://reservation/{id}` | sensitive |
 | Prepared plan | `placemat://plan/{id}` | sensitive |
 
@@ -89,6 +89,8 @@ policy. Local preparation keys keep their limited agent view.
 that URI returns its current state. A missing record and one outside the sponsor's
 venue permissions both return `resource_unavailable`. Free-form text, including
 guest-entered reservation requests, carries `com.runeditrun/untrusted` in `_meta`.
+A prepared plan counts distinct guests in its saved data when applying sensitive
+policy limits. Plans without guest records count as one sensitive record.
 
 ## Coordinator tools
 

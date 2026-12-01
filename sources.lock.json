@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8ec261782be7b1bf04844e9ef1792736544eebb9262e40085a9e422abb8bb81b",
+      "sha256": "dbbcff11d51fe66e558b84415043b88a74ee8a0ee7d5374f956de4eceb6ed3f0",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1f40695fa293f40503afef178f5b37cea827efb8c129bbe57d62c19c0188286f",
+      "sha256": "7ceeac47a3439cccf47f4caf9ba5299394c2380932ed5fa221e53d64306b4244",
       "executable": false
     },
     "deploy-demo.json": {
@@ -274,7 +274,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "b7c14e81d548c0fff479f7d9af7c30663191223b1f415b418dcfb763a7329dff",
+      "sha256": "0c0850fdc06e60e5ca9582dfb1b4ee9a94b5e96200749a5b049f218ce93b39e3",
       "executable": false
     },
     "docs/backup-and-restore.md": {
@@ -1914,7 +1914,7 @@
       "executable": false
     },
     "src/agent-door/docs.ts": {
-      "sha256": "74ffcb36ddf4178491b9bd4f580271bb2e5efe93bee427fd0a1221f8cbea51b9",
+      "sha256": "d29d14e662b9ab7147cf0624796cfe788bbc845ced4c8abfa4fd9fee9fb9aeb5",
       "executable": false
     },
     "src/agent-door/http.ts": {
@@ -1926,7 +1926,7 @@
       "executable": false
     },
     "src/agent-door/native.ts": {
-      "sha256": "d9860dc207babf9f40701464248fd8744379f44b88db075e83250288634cdc5d",
+      "sha256": "fe053e7dc299360714d1cf1049e0ce77144c986c568ed39a51658168bc5c1be4",
       "executable": false
     },
     "src/agent-door/prompts.ts": {
@@ -1934,7 +1934,7 @@
       "executable": false
     },
     "src/agent-door/proposals.ts": {
-      "sha256": "a41a653676c023cc41478e9992e6890e5400eb12a93ca31391225f0795261abe",
+      "sha256": "f4887774d6348117ff150da6458358c579891ed63eb26e752efe50d94bbf2710",
       "executable": false
     },
     "src/agent-door/reads.ts": {
@@ -1942,7 +1942,7 @@
       "executable": false
     },
     "src/agent-door/resources.ts": {
-      "sha256": "8c74e530fddf053d3a989de2aabeca4fa1351992ba04deac7abeb3fb26518992",
+      "sha256": "0a340e4bdc404ca649624890672ead6b7e1a51b0990c857ba16cce841e3b5fbe",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -5210,7 +5210,7 @@
       "executable": false
     },
     "tests/agent-native-journey.mjs": {
-      "sha256": "6d50fd0c96665b08634c5ec822cb5ae57586d3acd5520de6687e86dea42dd9be",
+      "sha256": "b5511b72ae3d3f2ba4eefabcfa9806d5c7d6454273e4e7bcac5c348109e0e10f",
       "executable": false
     },
     "tests/agent-prompt-client.mjs": {

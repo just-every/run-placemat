@@ -185,15 +185,17 @@ export async function recordResources() {
     await signedIn.body?.cancel()
     const { actor: memberActor } = await h.api('/api/state', undefined, { as: memberCookie })
     assert.equal(memberActor.role, 'member')
-    const { policy } = await policyEnvelope({ origin, signer, business, seq: 0, revision: 0 }, autonomousPolicy())
+    const policyContext = { origin, signer, business, seq: 0, revision: 0 }
+    const { policy } = await policyEnvelope(policyContext, autonomousPolicy())
     await h.api('/api/rer/agent-policy', { policy }, { as: '' })
 
-    const client = token => promptClient({ origin, token, request: (url, init) => h.mf.dispatchFetch(url, init) })
-    const sponsored = async (person, scope) => client(await accessToken({ origin, signer, business, person,
+    const client = (token, venue = h) => promptClient({ origin: venue.origin, token, request: (url, init) => venue.mf.dispatchFetch(url, init) })
+    const signedAccess = (person, scope, venueOrigin = origin, company = business) => accessToken({ origin: venueOrigin, signer, business: company, person,
       agentId: randomUUID(), consent: randomUUID(), surface: { specialist: 'restaurant service coordinator', tools: [] },
-    }, { scope }))
-    const ownerMcp = await sponsored(owner, 'operations:read plans:prepare')
-    const memberMcp = await sponsored(member, 'operations:read')
+    }, { scope })
+    const ownerToken = await signedAccess(owner, 'operations:read plans:prepare')
+    const ownerMcp = client(ownerToken)
+    const memberMcp = client(await signedAccess(member, 'operations:read'))
     assert.ok((await ownerMcp(methods.discover)).result.capabilities.resources)
     const templates = (await ownerMcp(methods.templates)).result.resourceTemplates
     const surface = JSON.parse(await readFile(new URL('../agent-surface.json', import.meta.url), 'utf8'))
@@ -216,11 +218,15 @@ export async function recordResources() {
       return JSON.parse(content.text)
     }
 
-    const { service: published } = await service(h)
+    const { floor, service: published } = await service(h)
+    const area = 'Secret Garden'
+    await h.command('table.save', { ...floor[0], area })
+    await h.command('kitchen.save', { serviceId: published.id, area, coverCap: 6 })
     const guestText = 'Please check the step-free entrance for our party.'
     const { result: booking } = await h.api('/api/public/book', publicGuest(published, 0, {
       requests: { seatingPreference: guestText }, requestsAcknowledged: true,
     }), { as: '', status: 201 })
+    await h.api('/api/public/book', publicGuest(published, 1), { as: '', status: 201 })
     const { actor: ownerActor } = await h.api('/api/state')
     const staffText = 'Call back after the internal staff review.'
     await h.command('booking.handover', { bookingId: booking.id, kind: 'callback', text: staffText,
@@ -242,7 +248,9 @@ export async function recordResources() {
     const serviceUri = uriFor('Service', published.id), bookingUri = uriFor('Reservation', booking.id)
     for (const [mcp, as] of [[ownerMcp, h.cookie], [memberMcp, memberCookie]]) {
       const { state } = await h.api('/api/state', undefined, { as })
-      assert.deepEqual(await read(mcp, serviceUri), state.services.find(row => row.id === published.id))
+      const serviceRecord = await read(mcp, serviceUri)
+      assert.equal(serviceRecord.staffing.kitchenAreaCaps[area], 6)
+      assert.deepEqual(serviceRecord, state.services.find(row => row.id === published.id))
       const reservation = await read(mcp, bookingUri)
       assert.deepEqual(reservation, state.bookings.find(row => row.id === booking.id))
       assert.equal(reservation.requests.seatingPreference, guestText)
@@ -255,8 +263,65 @@ export async function recordResources() {
 
     const local = (await h.api('/api/agent-keys', { name: 'Local record reader' })).result
     assert.deepEqual((await read(client(local.key), bookingUri)).handover, [])
+
+    const { state: beforeMove } = await h.api('/api/state')
+    const occupied = beforeMove.bookings.flatMap(row => row.tableIds)
+    const freeTable = floor.find(table => !occupied.includes(table.id))
+    const move = await ownerMcp(methods.call, { name: 'placemat.plans.prepare', arguments: {
+      kind: 'table.assign', plan: { bookingId: booking.id, tableIds: [freeTable.id] },
+      reason: 'Review an alternate table', idempotency_key: randomUUID(),
+    } })
+    const [{ uri: moveUri }] = resourceLinks(move.result)
+    const moveRead = await ownerMcp(methods.read, { uri: moveUri })
+    assert.equal(code(moveRead), undefined)
+    const [moveClass] = moveRead.result._meta['com.runeditrun/decision'].classes
+    assert.equal(moveClass.class, 'sensitive')
+    assert.equal(moveClass.facts.measure, 2, 'Count distinct guests in the exact plan, including nested snapshots')
+
     await h.command('proposal.decline', { proposalId })
     assert.equal((await read(ownerMcp, planUri)).status, 'declined')
+
+    const restricted = { ...autonomousPolicy(), rules: [
+      { id: 'standard', class: 'standard', do: 'autonomous' },
+      { id: 'sensitive', class: 'sensitive', do: 'blocked' },
+    ] }
+    const { policy: blocked } = await policyEnvelope(policyContext, restricted, { seq: 2, revision: 2 })
+    await h.api('/api/rer/agent-policy', { policy: blocked }, { as: '' })
+    assert.equal(code(await ownerMcp(methods.read, { uri: serviceUri })), undefined)
+    const closeReason = 'A guest called with a private access concern.'
+    await h.command('service.close', { serviceId: published.id, reason: closeReason })
+    const closed = await ownerMcp(methods.read, { uri: serviceUri })
+    assert.equal(code(closed), 'policy_blocked')
+    assert.equal(closed.result, undefined)
+    assert.ok(!JSON.stringify(closed.message).includes(closeReason))
+    const { policy: resumed } = await policyEnvelope(policyContext, autonomousPolicy(), { seq: 3, revision: 3 })
+    await h.api('/api/rer/agent-policy', { policy: resumed }, { as: '' })
+    assert.equal((await read(ownerMcp, serviceUri)).closeReason, closeReason)
+
+    const peerOrigin = 'https://other-venue.example.test', peerBusiness = 'synthetic-placemat-other-company'
+    const peerInstallationId = randomUUID()
+    const peer = await installation({ origin: peerOrigin, bindings: {
+      RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: peerInstallationId,
+      RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
+    } })
+    try {
+      const peerKey = (await peer.api('/api/agent-keys', { name: 'Other venue reader' })).result
+      const { policy: peerPolicy } = await policyEnvelope({
+        ...policyContext, origin: peerOrigin, business: peerBusiness, signer: { ...signer, installationId: peerInstallationId },
+      }, autonomousPolicy())
+      await peer.api('/api/rer/agent-policy', { policy: peerPolicy }, { as: '' })
+      const { service: peerService } = await service(peer)
+      assert.equal((await read(client(peerKey.key, peer), uriFor('Service', peerService.id))).id, peerService.id)
+      // The foreign credential is refused before lookup. A valid local credential sees no foreign records.
+      for (const uri of [serviceUri, bookingUri, planUri]) {
+        assert.equal((await client(ownerToken, peer)(methods.read, { uri })).status, 401)
+        const missing = await client(peerKey.key, peer)(methods.read, { uri })
+        assert.equal(code(missing), 'resource_unavailable')
+        assert.equal(missing.result, undefined)
+      }
+      const foreignCompany = client(await signedAccess(owner, 'operations:read', origin, peerBusiness))
+      assert.equal((await foreignCompany(methods.read, { uri: bookingUri })).status, 401)
+    } finally { await peer.close() }
 
     // A current native grant can fence the same signed Business credential off from floor records.
     await h.command('team.finance', { operatorId: memberActor.id, enabled: true })
@@ -271,7 +336,7 @@ export async function recordResources() {
         } })
       }
     }
-    console.log('PROBE BASE-AGENT-003: MCP discovery and prepared-plan link readback; owner and member field parity; finance and missing record refusals; guest text marked untrusted')
+    console.log('PROBE BASE-AGENT-003: record discovery and link readback, native field and company boundaries, sensitive policy facts, identical native denials, and untrusted guest text')
   } finally { await h.close() }
 }
 

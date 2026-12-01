@@ -2,25 +2,30 @@ import type { ResourceDefinition } from '../modules/agent-door/index.ts'
 import { venueRole } from '../placemat/access'
 import { projectAuthority } from '../placemat/delegation'
 import { projectHandover, visibleHandoverTasks } from '../placemat/handover'
-import type { State } from '../placemat/model'
+import type { Service, State } from '../placemat/model'
 import { load } from '../placemat/store'
-import { publicRecords } from './native'
+import { guestCount, publicRecords } from './native'
 
 type RecordKind = 'service' | 'reservation' | 'plan'
 const records = {
-  service: { name: 'Service', collection: 'services', class: 'standard' },
-  reservation: { name: 'Reservation', collection: 'bookings', class: 'sensitive' },
-  plan: { name: 'Prepared plan', collection: 'proposals', class: 'sensitive' },
-} as const satisfies Record<RecordKind, { name: string; collection: keyof State; class: 'standard' | 'sensitive' }>
+  service: { name: 'Service', collection: 'services' },
+  reservation: { name: 'Reservation', collection: 'bookings' },
+  plan: { name: 'Prepared plan', collection: 'proposals' },
+} as const satisfies Record<RecordKind, { name: string; collection: keyof State }>
 
 const prefix = (kind: RecordKind) => `placemat://${kind}/`
 export const planLink = (id: string) => ({ uri: prefix('plan') + encodeURIComponent(id), name: records.plan.name })
 
 function recordResource(kind: RecordKind): ResourceDefinition {
-  const { name, collection, class: classification } = records[kind]
+  const { name, collection } = records[kind]
   return {
-    uriTemplate: prefix(kind) + '{id}', name, mimeType: 'application/json', scope: 'operations:read', classes: [classification],
-    classify: () => [{ class: classification, facts: { measure: 1, ...(classification === 'sensitive' ? { kind } : {}) } }],
+    uriTemplate: prefix(kind) + '{id}', name, mimeType: 'application/json', scope: 'operations:read',
+    classes: kind === 'service' ? ['standard', 'sensitive'] : ['sensitive'],
+    classify({ json }) {
+      // A closure reason can contain guest details and is subject to guest erasure.
+      if (kind === 'service' && !(json as Service).closeReason) return [{ class: 'standard', facts: { measure: 1 } }]
+      return [{ class: 'sensitive', facts: { measure: kind === 'plan' ? Math.max(1, guestCount(json)) : 1, kind } }]
+    },
     async read(uri, { db, person, consent }) {
       const id = decodeURIComponent(uri.slice(prefix(kind).length))
       if (!person.active) return null
