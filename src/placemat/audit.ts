@@ -24,7 +24,10 @@ export function captureAudit(previous:State,next:State):void {
    const old=new Map((before??[]).map((row:any)=>[row.id,row])),current=new Map((after??[]).map((row:any)=>[row.id,row]))
    // Primitive grant lists are a single policy record rather than anonymous rows.
    if([...(before??[]),...(after??[])].some(row=>!row||typeof row!=='object'||!row.id))changes.push({kind,id:kind,before:snapshot(before??null),after:snapshot(after??null)})
-   else for(const key of new Set([...old.keys(),...current.keys()]))if(!same(old.get(key),current.get(key)))changes.push({kind,id:String(key),before:snapshot(old.get(key)??null),after:snapshot(current.get(key)??null)})
+   else for(const key of new Set([...old.keys(),...current.keys()]))if(!same(old.get(key),current.get(key))){
+    const view=(row:any)=>kind==='pacingTrials'&&row?.stop?{...row,stop:{at:row.stop.at,by:row.stop.by}}:row
+    changes.push({kind,id:String(key),before:snapshot(view(old.get(key))??null),after:snapshot(view(current.get(key))??null)})
+   }
   }else changes.push({kind,id:kind,before:snapshot(before??null),after:snapshot(after??null)})
  }
  event.changes=[...(event.changes??[]),...changes]

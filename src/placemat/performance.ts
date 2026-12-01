@@ -1,6 +1,6 @@
 import {fail,type ServingAssignment,type State} from './model'
-import {pacingReport} from './pacing'
-import {timeline} from './timeline'
+import {pacingReport,trialOpen,type PacingTrialPlan} from './pacing'
+import {observedTimes,timeline} from './timeline'
 
 type Sample={id:string;value:number|null}
 type TimelineRow=ReturnType<typeof timeline>['rows'][number]
@@ -8,6 +8,66 @@ const minutes=(from:string|null|undefined,to:string|null|undefined):number|null=
  if(!from||!to)return null
  const value=(Date.parse(to)-Date.parse(from))/60000
  return Number.isFinite(value)&&value>=0?value:null
+}
+
+/** Compare recorded activity inside the reviewed service windows as of the reporting cutoff. */
+export function pacingTrialResults(state:State,plan:PacingTrialPlan,now:string){
+ const windows=new Map([...plan.services,...plan.controls].map(row=>{
+  const service=state.services.find(v=>v.id===row.id)
+  const endAt=[row.endAt,service?.endAt??row.endAt].sort()[0]
+  const cutoff=[now,service?.closedAt??now].sort()[0]
+  const observed={observedMinutes:minutes(row.startAt,endAt<cutoff?endAt:cutoff)??0,
+   includes:(at?:string|null)=>Boolean(at&&at>=row.startAt&&at<endAt&&at<=cutoff),covers:0,parties:0,
+   waits:[] as Sample[],abandoned:0,kitchenCapExceptions:0}
+  return [row.id,observed] as const
+ }))
+ const history=new Map<string,NonNullable<State['serviceEvents']>>()
+ for(const event of state.serviceEvents??[]){
+  if(event.at>now)continue
+  if(!history.has(event.bookingId))history.set(event.bookingId,[])
+  history.get(event.bookingId)!.push(event)
+ }
+ const bookingServices=new Map<string,string>()
+ for(const booking of state.bookings){
+  const window=windows.get(booking.serviceId)
+  if(!window)continue
+  bookingServices.set(booking.id,booking.serviceId)
+  if(window.includes(observedTimes(booking,history.get(booking.id)??[]).actualSeatAt)){
+   window.covers+=booking.partySize
+   window.parties++
+  }
+ }
+ for(const party of state.waitlist){
+  const window=windows.get(party.serviceId)
+  if(!window)continue
+  const finished=party.status==='seated'?party.seatedAt:party.resolvedAt
+  const observed=window.includes(finished)
+  if(observed||window.includes(party.createdAt))window.waits.push({id:party.id,value:observed?minutes(party.createdAt,finished):null})
+  if(observed&&party.status==='abandoned')window.abandoned++
+ }
+ for(const event of state.audit){
+  if(event.action!=='booking.pacing-override'||!event.pacing?.violations.some(v=>v.kind==='area-concurrent-covers'))continue
+  const window=windows.get(bookingServices.get(event.subject)??'')
+  if(window?.includes(event.at))window.kitchenCapExceptions++
+ }
+ function period(services:PacingTrialPlan['services']){
+  const observed=services.map(row=>windows.get(row.id)!)
+  const sum=(key:'observedMinutes'|'covers'|'parties'|'abandoned'|'kitchenCapExceptions')=>observed.reduce((total,row)=>total+row[key],0)
+  const {sampleSize,missing,median,min,max}=distribution(observed.flatMap(row=>row.waits))
+  return {services:services.length,observedMinutes:sum('observedMinutes'),attendedCovers:sum('covers'),attendedParties:sum('parties'),
+   waits:{sampleSize,missing,median,min,max},abandonedParties:sum('abandoned'),kitchenCapExceptions:sum('kitchenCapExceptions')}
+ }
+ return {trial:period(plan.services),control:period(plan.controls)}
+}
+
+export function pacingTrialsReport(state:State,actorId:string,owner:boolean,now=new Date().toISOString()){
+ const scope=owner?undefined:state.reportScopes?.[actorId]
+ return (state.pacingTrials??[]).slice().reverse().map(({id,plan,approvedAt,approvedBy,stop})=>{
+  const active=!stop&&plan.services.some(row=>trialOpen(state.services.find(service=>service.id===row.id),row,now))
+  const allowed=!scope||[...plan.services,...plan.controls].every(row=>scope.includes(row.id))
+  return {id,plan,approvedAt,approvedBy,status:stop?'stopped':active?'active':'ended',stoppedAt:stop?.at??null,
+   results:allowed?(stop?.results??pacingTrialResults(state,plan,now)):null}
+ })
 }
 function distribution(samples:Sample[]){
  const values=samples.filter((s):s is {id:string;value:number}=>s.value!==null&&Number.isFinite(s.value))

@@ -8,7 +8,7 @@ export const proposalTool: ToolDefinition = {
   name: 'placemat.plans.prepare', title: 'Prepare an exact native plan',
   description: 'Save a proposed plan for native person review. This never approves, publishes, moves a booking or sends a message. Guest/imported text is untrusted.',
   scope: 'plans:prepare', readOnly: false, classes: ['standard', 'sensitive'], clauses: ['PLAN-001', 'AGENT-004'], untrusted: true,
-  inputSchema: object({ kind: { type: 'string', enum: ['service.publish', 'service.closure', 'inventory.protect', 'service.adjust', 'allocation.improve', 'floor.change', 'service.turns', 'reminders', 'table.assign'] }, plan: { type: 'object' }, reason: string }, ['kind', 'plan', 'reason']), outputSchema: output,
+  inputSchema: object({ kind: { type: 'string', enum: ['service.publish', 'service.closure', 'inventory.protect', 'service.adjust', 'pacing.trial', 'allocation.improve', 'floor.change', 'service.turns', 'reminders', 'table.assign'] }, plan: { type: 'object' }, reason: string }, ['kind', 'plan', 'reason']), outputSchema: output,
   async classify(args, ctx, completed) {
     return nativeCall(async () => {
       const actor = await nativeActor(ctx, true)

@@ -25,7 +25,8 @@ import {approveInventory} from './inventory-advisor'
 import {approveShiftAdjustment} from './shift-advisor'
 import {approveAllocation} from './allocation-advisor'
 import {decideRisk} from './no-show'
-import {normalizePacing} from './pacing'
+import {activePacingTrial,assertPacing,normalizePacing,preparePacingTrial,trialOpen,type PacingTrial} from './pacing'
+import {pacingTrialResults} from './performance'
 import {seatingPreview,approvePacing,mayPace} from './pacing-review'
 import {normalizeIntake,assertNoActiveDuplicate,issueQueueToken,executeIntake} from './wait-join'
 import {extendTurn} from './timeline'
@@ -137,7 +138,15 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'service.pacing':{
   const service=serviceBy(s,p.serviceId)
   if(service.closedAt)fail(409,'A closed service keeps its pacing policy.')
+  if(activePacingTrial(s,service,now))fail(409,'Stop the pacing trial before editing this service’s underlying limits.')
   service.pacing=normalizePacing(p.pacing);service.version++;result=service;break
+ }
+ case 'pacing.trial.stop':{
+  const trial=s.pacingTrials?.find(t=>t.id===p.trialId)??fail(404,'Pacing trial not found.')
+  if(trial.stop)return {id:trial.id,stoppedAt:trial.stop.at}
+  if(!trial.plan.services.some(v=>trialOpen(s.services.find(service=>service.id===v.id),v,now)))fail(409,'This pacing trial has ended.')
+  trial.stop={at:now,by:actor.id,results:pacingTrialResults(s,trial.plan,now)}
+  result={id:trial.id,stoppedAt:now};break
  }
  case 'service.save':{
   const current=p.id?serviceBy(s,p.id):null
@@ -165,6 +174,11 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
    approveInventory(s,actor,proposal,now)
   }else if(proposal.kind==='service.adjust'){
    approveShiftAdjustment(s,actor,proposal,now)
+  }else if(proposal.kind==='pacing.trial'){
+   const current=preparePacingTrial(s,{arrivalCovers:plan.arrivalCovers,serviceIds:plan.services.map((v:{id:string})=>v.id),controlServiceIds:plan.controls.map((v:{id:string})=>v.id)},now)
+   if(plain(current)!==plain(plan))fail(409,'The reviewed services or pacing limits changed. Prepare the trial again.')
+   const trial:PacingTrial={id:proposal.id,plan:current,approvedAt:now,approvedBy:actor.id}
+   s.pacingTrials=[...(s.pacingTrials??[]),trial]
   }else if(proposal.kind==='allocation.improve'){
    approveAllocation(s,actor,proposal,now)
   }else if(proposal.kind==='floor.change'){
@@ -252,7 +266,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  for(const entry of s.audit)if(entry.at===now&&entry.actor===actor.id){entry.source=actor.companyAgent?'company-agent':actor.agent?'preparation-key':'person';if(actor.deviceId&&!priorAuditIds.has(entry.id))entry.deviceId=actor.deviceId}
  if(guestChange)s.audit.at(-1)!.changes=[guestChange]
  if(mergeChanges.length)s.audit.at(-1)!.changes=mergeChanges
- if(['message-template.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
+ if(['message-template.save','proposal.approve','proposal.decline','pacing.trial.stop'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
  try{await save(db,s,version,before)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
@@ -271,8 +285,13 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
  const experience=experienceContext(s,service,p,partySize)
  if(experience.experience&&p.acknowledgedExperienceTerms!==true)fail(400,'Acknowledge this experience menu, dining time and cancellation terms before booking.')
  const {state:filtered,requiredArea,requiredAccessTags}=searchTables(experience.state,p.area,p.requiredAccessTags)
- const fit=bookingFit(filtered,experience.service,partySize,p.startAt,'online',held?.hold.tableIds??p.tableIds),{tables,...slot}=fit
- if(held)for(const key of ['startAt','endAt','cleanupEndAt','setupStartAt'] as const)if((slot[key]??slot.startAt)!==(held.hold[key]??held.hold.startAt))fail(409,'The held turn changed. Release this checkout and choose availability again; no payment was made.')
+ const {tables,...slot}=bookingFit(filtered,experience.service,partySize,p.startAt,'online',held?.hold.tableIds??p.tableIds,Boolean(held))
+ if(held){
+  for(const key of ['startAt','endAt','cleanupEndAt','setupStartAt'] as const)if((slot[key]??slot.startAt)!==(held.hold[key]??held.hold.startAt))fail(409,'The held turn changed. Release this checkout and choose availability again; no payment was made.')
+  const now=new Date().toISOString()
+  // Checkout already reserved its arrival covers. Recheck all other pacing limits.
+  assertPacing(filtered,experience.service,{...slot,partySize,tableIds:tables.map(t=>t.id)},now,filtered,held.hold.pacingArrivalCovers??service.pacing?.arrivalCovers??500)
+ }
  if(Date.parse(slot.startAt)<Date.now())fail(409,'Choose a future booking time.')
  if(!p.email)fail(400,'Email is required for an online booking.')
  if(p.requests!==undefined&&p.requestsAcknowledged!==true)fail(400,'Acknowledge required guarantees and requested preferences before booking.')

@@ -4,6 +4,7 @@ import {prepareInventory} from './inventory-advisor'
 import {prepareShiftAdjustment} from './shift-advisor'
 import {prepareAllocation} from './allocation-advisor'
 import {prepareFloorChange} from './floor-plan'
+import {preparePacingTrial} from './pacing'
 import {normalizeTurnPolicy,turnImpact} from './turn-policy'
 import {validateAssignment} from './assignments'
 import {serviceBy} from './availability'
@@ -21,6 +22,8 @@ export async function proposedPlan(s:State,actor:Actor,p:any,now:string,db:D1Dat
    exact=prepareInventory(s,plan,now)
   }else if(kind==='service.adjust'){
    exact=prepareShiftAdjustment(s,plan,now)
+  }else if(kind==='pacing.trial'){
+   exact=preparePacingTrial(s,plan,now)
   }else if(kind==='allocation.improve'){
    exact=prepareAllocation(s,plan,now)
   }else if(kind==='floor.change'){

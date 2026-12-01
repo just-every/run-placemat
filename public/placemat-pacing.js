@@ -18,6 +18,38 @@ export function parsePacing(payload) {
  policy.areaArrivalCaps=Object.fromEntries(areas);
  return policy;
 }
+
+export function pacingTrialTerms(plan,{esc,time}) {
+ const list=(services,trial)=>services.map(s=>`<li>${esc(s.name)} · ${esc(time(s.startAt))} to ${esc(time(s.endAt))} · ${esc(s.arrivalCovers)}${trial?` → ${esc(plan.arrivalCovers)}`:''} covers per ${esc(s.intervalMinutes)} minutes</li>`).join('');
+ return `<h5>Trial services</h5><ul>${list(plan.services,true)}</ul><h5>Control services</h5><ul>${list(plan.controls,false)}</ul>`;
+}
+
+function trialComparison({trial,control},{esc}) {
+ const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+ const wait=({median,min,max,sampleSize,missing})=>`${median===null?'—':`${format.format(median)} min (range ${format.format(min)}–${format.format(max)})`} · ${sampleSize} recorded, ${missing} missing`;
+ const covers=({attendedCovers,attendedParties})=>`${attendedCovers} across ${attendedParties} ${attendedParties===1?'party':'parties'}`;
+ const rows=[
+  ['Selected services',trial.services,control.services],
+  ['Service minutes observed',format.format(trial.observedMinutes),format.format(control.observedMinutes)],
+  ['Attended covers',covers(trial),covers(control)],
+  ['Median recorded queue wait',wait(trial.waits),wait(control.waits)],
+  ['Abandoned queue parties',trial.abandonedParties,control.abandonedParties],
+  ['Recorded kitchen-cap exceptions',trial.kitchenCapExceptions,control.kitchenCapExceptions],
+ ];
+ return `<div class="table-scroll" tabindex="0" role="region" aria-label="Pacing trial comparison"><table><thead><tr><th scope="col">Measure</th><th scope="col">Trial</th><th scope="col">Control</th></tr></thead><tbody>${rows.map(([label,a,b])=>`<tr><th scope="row">${esc(label)}</th><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div><p class="help">Covers use recorded seating. Waits run from queue intake to recorded seating or another recorded outcome. Kitchen exceptions count approved kitchen-cap overrides during service. Differences are observational and may reflect demand, staffing or time observed.</p>`;
+}
+
+export function renderPacingTrials({trials,generatedAt},services,{esc,time,field,select,form,badge,button}) {
+ const published=services.filter(s=>s.status==='published');
+ const activeIds=new Set(trials.filter(t=>t.status==='active').flatMap(t=>t.plan.services.map(s=>s.id)));
+ const upcoming=published.filter(s=>!s.closedAt&&s.startAt>generatedAt&&!activeIds.has(s.id));
+ const controls=published.filter(s=>s.endAt<=generatedAt&&!trials.some(t=>t.plan.services.some(row=>row.id===s.id)&&(!t.stoppedAt||t.stoppedAt>s.startAt)));
+ const choices=rows=>rows.map(s=>[s.id,`${s.name} · ${time(s.startAt)}`]);
+ const serviceList=(label,name,rows)=>select(label,name,choices(rows),'',`required multiple size="4" aria-label="${esc(label)}"`);
+ const prepare=upcoming.length&&controls.length?`<details><summary>Prepare a pacing trial</summary><p class="help">Choose upcoming services and earlier services for comparison. Use Ctrl or ⌘ to select several. The approved limit takes effect for new bookings as soon as a manager approves it.</p>${form('pacing.trial.prepare',serviceList('Trial services','serviceIds',upcoming)+serviceList('Control services','controlServiceIds',controls)+field('Temporary arrival covers per interval','arrivalCovers','number','','required min="1" max="500" step="1"')+field('Reason for trial','reason','text','','required maxlength="1000"'),'Prepare for approval')}</details>`:'<p class="help">A trial needs an upcoming published service and a past published control service.</p>';
+ const cards=trials.map(trial=>`<article class="card"><div class="split-heading"><h4>${esc(trial.plan.services[0].name)} pacing trial</h4>${badge(trial.status)}</div><p class="help">Approved ${esc(time(trial.approvedAt))}${trial.stoppedAt?` · Stopped ${esc(time(trial.stoppedAt))}`:''}</p><details><summary>Reviewed services and limits</summary>${pacingTrialTerms(trial.plan,{esc,time})}</details>${trial.results?trialComparison(trial.results,{esc}):'<p class="help">Report access requires permission for all selected services.</p>'}${trial.status==='active'?button('Stop pacing trial','stop-pacing-trial',trial.id):''}</article>`).join('');
+ return `<section aria-label="Pacing trials"><h3>Pacing trials</h3>${prepare}${cards}</section>`;
+}
 function violationList(violations,{esc}) {
  return `<ul>${violations.map(row=>`<li><strong>${esc(row.label)}</strong> <span class="help">(${esc(row.kind)})</span>: limit ${esc(row.limit)} · current ${esc(row.current)} · projected ${esc(row.projected)} · excess ${esc(row.excess)}</li>`).join('')}</ul>`;
 }
