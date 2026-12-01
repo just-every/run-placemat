@@ -7,6 +7,7 @@ import {prepareFloorChange} from './floor-plan'
 import {normalizeTurnPolicy,turnImpact} from './turn-policy'
 import {validateAssignment} from './assignments'
 import {serviceBy} from './availability'
+import {prepareRegularTag} from './profiles'
 import {fail,id,text,type State,type Actor} from './model'
 
 /** The exact same read-only plan builder feeds native preparation and door classification. */
@@ -35,6 +36,9 @@ export async function proposedPlan(s:State,actor:Actor,p:any,now:string,db:D1Dat
   }else if(kind==='reminders'){
    const service=serviceBy(s,plan.serviceId)
    exact=await prepareReminders(db,s,{...plan,serviceId:service.id},before)
+  }else if(kind==='guest.regular'){
+   if(!actor.agent)fail(403,'An agent must prepare the Regular tag proposal.')
+   exact=await prepareRegularTag(db,s,plan.guestId)
   }else if(kind==='table.assign'){
    if(!actor.agent)fail(403,'Use Change assignment for a direct human move. Preparation keys prepare table proposals.')
    const b=s.bookings.find(b=>b.id===plan.bookingId)??fail(404,'Booking not found.')

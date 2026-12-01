@@ -40,7 +40,7 @@ import { fail,id,text,number,type State,type Actor,type Booking } from './model'
 import { instant,bookingFit,serviceBy } from './availability'
 import { guestFor,guestInsert,guestGuard } from './guests'
 import { load,save,guests,hash } from './store'
-import { updateGuestProfile } from './profiles'
+import { decideRegularTag,updateGuestProfile } from './profiles'
 import {mergeGuests,unmergeGuests} from './guest-merge'
 import {searchTables} from './reservation-search'
 import {saveCombination} from './combinations'
@@ -151,8 +151,15 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
   if(actor.preparation)result.preparation=actor.preparation
   s.proposals.push(result);break
  }
- case 'proposal.approve':case 'proposal.decline':{
+ case 'proposal.approve':case 'proposal.decline':case 'proposal.undo':{
   const proposal=s.proposals.find(x=>x.id===p.proposalId)??fail(404,'Proposal not found.')
+  if(proposal.kind==='guest.regular'&&actor.deviceId)fail(403,'A personal venue manager must decide Regular tags.')
+  if(command==='proposal.undo'){
+   if(proposal.kind!=='guest.regular'||proposal.status!=='approved')fail(409,'Only an approved Regular tag proposal can be undone.')
+   const update=await decideRegularTag(db,s,proposal,actor,version,now,true)
+   if(update){before.push(...update.statements);guestChange={kind:'guests',id:update.guest.id,before:update.previous,after:update.guest}}
+   proposal.status='undone';proposal.undoneBy=actor.id;proposal.undoneAt=now;result=proposal;break
+  }
   if(proposal.status!=='pending')fail(409,'This proposal has already been decided.')
   if(command==='proposal.decline'){proposal.status='declined';proposal.approvedBy=actor.id;proposal.approvedAt=now;result=proposal;break}
   const plan=proposal.plan
@@ -181,6 +188,9 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
    service.turnPolicy=plan.turnPolicy;service.version++
   }else if(proposal.kind==='reminders'){
    await approveReminders(db,s,plan,actor,now,before)
+  }else if(proposal.kind==='guest.regular'){
+   const update=await decideRegularTag(db,s,proposal,actor,version,now,false)
+   if(update){before.push(...update.statements);guestChange={kind:'guests',id:update.guest.id,before:update.previous,after:update.guest}}
   }else{
    const b=booking(s,plan.bookingId)
    if(plan.assignmentInputs&&plain({services:s.services,bookings:s.bookings,tables:s.tables,serviceEvents:s.serviceEvents??[]})!==plain(plan.assignmentInputs))fail(409,'Shift staffing, kitchen limits, floor or commitments changed. Prepare a new assignment.')
@@ -252,7 +262,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  for(const entry of s.audit)if(entry.at===now&&entry.actor===actor.id){entry.source=actor.companyAgent?'company-agent':actor.agent?'preparation-key':'person';if(actor.deviceId&&!priorAuditIds.has(entry.id))entry.deviceId=actor.deviceId}
  if(guestChange)s.audit.at(-1)!.changes=[guestChange]
  if(mergeChanges.length)s.audit.at(-1)!.changes=mergeChanges
- if(['message-template.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
+ if(['message-template.save','proposal.approve','proposal.decline','proposal.undo'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
  try{await save(db,s,version,before)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
