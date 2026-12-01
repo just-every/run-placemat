@@ -4,19 +4,22 @@ export const CSV_LIMIT=64*1024
 export const ROW_LIMIT=100
 export const TABLEIN_HEADER=['guest_id','name','email','phone','notes','visit_date','party_size','visit_status']
 
+export type CsvRow = { cells: string[]; line: number }
+
 /** Bounded RFC 4180 parser: quoted commas/newlines and doubled quotes are accepted. */
-export function parseCsv(csv:string):string[][] {
+export function parseCsv(csv:string):CsvRow[] {
  if(new TextEncoder().encode(csv).length>CSV_LIMIT) throw new Problem(413,'CSV exceeds 64 KiB.')
  if(csv.includes('\0')) throw new Problem(400,'CSV contains a NUL character.')
- const text=csv.charCodeAt(0)===0xfeff?csv.slice(1):csv, rows:string[][]=[]
+ const text=csv.charCodeAt(0)===0xfeff?csv.slice(1):csv, rows:CsvRow[]=[]
  let row:string[]=[],field='',quoted=false,closed=false
+ let physicalLine=1,rowStart=1
  const cell=()=>{row.push(field);field='';closed=false;if(row.length>128)throw new Problem(400,'CSV has too many columns.')}
- const line=()=>{cell();if(row.some(value=>value!==''))rows.push(row);row=[];if(rows.length>ROW_LIMIT+1)throw new Problem(413,'CSV exceeds 100 data rows.')}
+ const line=()=>{cell();if(row.some(value=>value!==''))rows.push({cells:row,line:rowStart});row=[];if(rows.length>ROW_LIMIT+1)throw new Problem(413,'CSV exceeds 100 data rows.')}
  for(let i=0;i<text.length;i++){
   const c=text[i]
-  if(quoted){if(c==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;closed=true}}else field+=c;continue}
+  if(quoted){if(c==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;closed=true}}else {field+=c;if(c==='\n'||(c==='\r'&&text[i+1]!=='\n'))physicalLine++}continue}
   if(c===','){cell();continue}
-  if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;line();continue}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;line();rowStart=++physicalLine;continue}
   if(closed)throw new Problem(400,'Unexpected text after a closing CSV quote.')
   if(c==='"'){if(field)throw new Problem(400,'Unexpected quote in an unquoted CSV field.');quoted=true}else field+=c
  }

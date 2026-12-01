@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer'
-import { parseCsv, TABLEIN_HEADER } from './csv'
+import { parseCsv, TABLEIN_HEADER, type CsvRow } from './csv'
 import { Problem, type Guest, type GuestFieldProvenance } from '../model'
 import { OPENTABLE, TABLEIN } from './formats'
 import { readOpenTableGuests } from './opentable'
@@ -10,11 +10,11 @@ import { importedGuestId, guestIdentityHashes } from './identity'
 const statuses=new Set(['booked','seated','completed','cancelled','no-show'])
 type Report = (severity: Diagnostic['severity'], code: string, message: string, row?: number) => void
 
-function readTableinGuests(header: string[], rows: string[][], artifactHash: string, diagnostic: Report) {
+function readTableinGuests(header: string[], rows: CsvRow[], artifactHash: string, diagnostic: Report) {
  if(header.length!==TABLEIN_HEADER.length||header.some((value,index)=>value!==TABLEIN_HEADER[index]))throw new Problem(400,'CSV header must be '+TABLEIN_HEADER.join(',')+'.')
  const groups=new Map<string,{guest:Guest;row:number}>()
  diagnostic('warning','SHAPE_ONLY','This kit supports the documented fixture shape only; it has not been verified against a real Tablein customer export.')
- for(const [index,cells] of rows.entries()){
+ for(const [index,{cells}] of rows.entries()){
   const line=index+2
   if(cells.length!==8){diagnostic('error','COLUMN_COUNT','Every data row must have eight fields.',line);continue}
   const [sourceId,name,emailRaw,phoneRaw,notes,date,partyRaw,status]=cells.map(v=>v.trim()), email=emailRaw.toLowerCase(),phone=phoneRaw
@@ -39,8 +39,9 @@ function readTableinGuests(header: string[], rows: string[][], artifactHash: str
 }
 
 export async function reviewCsv(csv: string, base: D1ImportContext) {
- const [header, ...rows] = parseCsv(csv)
- if(!header)throw new Problem(400,'CSV must contain a header.')
+ const [first, ...rows] = parseCsv(csv)
+ if(!first)throw new Problem(400,'CSV must contain a header.')
+ const header=first.cells
  const format = header.includes('guest_id') ? TABLEIN : OPENTABLE
  const {artifact, namespace, mappingVersion} = format
  const context = {...base, namespace, mappingVersion}
@@ -53,6 +54,7 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
  if(!rows.length)diagnostic('error','EMPTY_CSV','CSV contains no guest rows.')
 
  const contacts=new Map<string,string>()
+ const guestIds=JSON.stringify([...groups.values()].map(({guest})=>guest.id))
  const bundle:SourceBundle={diagnostics,artifacts:[{name:artifact,sha256:artifactHash,size:Buffer.byteLength(csv),original:{status:'available',base64:Buffer.from(csv).toString('base64')}}],records:[]}
  for(const [sourceId,{guest,row}] of groups){
   guest.history!.sort((a,b)=>a.date.localeCompare(b.date)||a.partySize-b.partySize||a.status.localeCompare(b.status))
@@ -67,8 +69,9 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
    const claim=await context.storage.database.prepare('SELECT identity FROM ik_sources WHERE identity=?').bind(identity).first()
    if(!claim||canonicalJson(current.value)!==canonicalJson(guest))diagnostic('error','EXISTING_GUEST','This guest already exists or was edited. Move-in never overwrites an existing guest.',row)
   }
-  // Shared contacts are review evidence, never authority to overwrite an identity.
-  if(guest.email||guest.phone){const native=await context.storage.database.prepare(`SELECT id FROM pm_guests WHERE id!=? AND ((?!='' AND lower(trim(json_extract(data,'$.email')))=?) OR (?!='' AND ${normalizedPhoneSql}=?)) LIMIT 1`).bind(guest.id,guest.email,guest.email,guest.phone.replace(/\D/g,''),guest.phone.replace(/\D/g,'')).first();if(native)diagnostic('warning','EXISTING_CONTACT','Another native guest has this contact; identities stay separate for manager review.',row)}
+  // Contacts shared within this CSV are already reported above. Exclude all of
+  // its targets so a partial or completed apply cannot change its fingerprint.
+  if(guest.email||guest.phone){const native=await context.storage.database.prepare(`SELECT id FROM pm_guests WHERE id NOT IN (SELECT value FROM json_each(?)) AND ((?!='' AND lower(trim(json_extract(data,'$.email')))=?) OR (?!='' AND ${normalizedPhoneSql}=?)) LIMIT 1`).bind(guestIds,guest.email,guest.email,guest.phone.replace(/\D/g,''),guest.phone.replace(/\D/g,'')).first();if(native)diagnostic('warning','EXISTING_CONTACT','Another native guest has this contact; identities stay separate for manager review.',row)}
   bundle.records.push({namespace,kind:'guest',sourceId:recordId,payload:guest as unknown as Json,payloadHash:sha256(canonicalJson(guest)),artifactHash,location:{artifact,row}})
  }
  const plan=await planD1Import(bundle,{version:mappingVersion,map:record=>({effects:[{targetKind:'guest',targetId:(record.payload as any).id,value:record.payload}]})},context)

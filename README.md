@@ -43,6 +43,8 @@ Publication fixes the service's hours, cover limit and turn duration. To offer a
 
 ## Move in and undo
 
+To move your guestbook from OpenTable, download **Reporting → Guest Export → All guest profiles** and upload the CSV in **Move in**. Placemat previews names, contacts, tags, notes and visit summaries before you approve the import. [Moving in guide](docs/moving-in.md)
+
 In **Move in**, choose [`fixtures/tablein-guests.csv`](fixtures/tablein-guests.csv), click **Preview import**, inspect guests, diagnostics and counts, then **Apply reviewed import**. No guest is written by the preview. The journal records the exact source and checkpoint; a partial job can be resumed by applying the same reviewed CSV. **Review undo** opens the exact job; type `UNDO` and submit. A guest edited after import blocks strict undo and the staff edit survives.
 
 This is a **Tablein-shaped guest and historical-visit kit**, using invented data. It has not been tested against a real Tablein export. It never creates active future reservations or assumes marketing consent. See [MOVE-IN.md](docs/MOVE-IN.md) for its documented columns, limits and HTTP commands.

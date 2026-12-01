@@ -60,10 +60,10 @@ function parseOriginal(bytes:Uint8Array,artifact:string,selected:Set<string>,has
  // The kit withdraws the whole source CSV when a row matches the erased guest.
  const [header,...rows]=parseCsv(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
  const matches=(id:string,email:string,phone:string)=>selected.has(id)||guestIdentityHashes({email,phone}).some(hash=>hashes.includes(hash))
- if(artifact===TABLEIN.artifact)return rows.some(row=>matches(importedGuestId(row[0]),row[2],row[3]))
- if(artifact===OPENTABLE.artifact){
-  const columns=openTableColumns(header)
-  return rows.some(row=>{const {id,email,phone}=openTableIdentity(row,columns);return matches(id,email,phone)})
+ if(artifact===TABLEIN.artifact)return rows.some(({cells})=>matches(importedGuestId(cells[0]),cells[2],cells[3]))
+ if(artifact===OPENTABLE.artifact&&header){
+  const columns=openTableColumns(header.cells)
+  return rows.some(({cells})=>{const {id,email,phone}=openTableIdentity(cells,columns);return matches(id,email,phone)})
  }
  return false
 }

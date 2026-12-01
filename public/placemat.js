@@ -239,7 +239,7 @@ function renderSettings(polling=false) {
   if(isOwner())api('/api/hoststand/devices').then(result=>{const target=$('#registered-devices');if(target)target.innerHTML=result.devices.map(d=>`<article class="card"><strong>${esc(d.label)}</strong><p>${d.revoked_at?'Revoked':'Active'} · Expires ${esc(time(d.expires_at))}</p>${d.revoked_at?'':(Date.parse(d.expires_at)||Number(d.expires_at))<=Date.now()+7*86400000?'<p role="status">Lease renewal due: expires within seven days.</p>':''}${d.revoked_at?'':form('hoststand.renew',`<input type="hidden" name="deviceId" value="${esc(d.id)}">`+field('Renew lease (days)','days','number',30,'required min="1" max="30"'),'Renew host stand')+button('Revoke device','device-revoke',d.id)}</article>`).join('')}).catch(error=>notice(error.message,'error'));
 }
 function renderMoveIn() {
-  $('#move-in-content').innerHTML = isOwner() ? `<p class="help">Tablein guest CSV. Required header: <code>guest_id,name,email,phone,notes,visit_date,party_size,visit_status</code>. Repeated guest IDs combine visit history. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details><summary>Import journal & undo</summary><p class="help">Undo removes only records written by an import, subject to the server’s integrity checks.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
+  $('#move-in-content').innerHTML = isOwner() ? `<p class="help">Upload the OpenTable Guest Export CSV from Reporting → Guest Export, or a Tablein-shaped guest CSV. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details><summary>Import journal & undo</summary><p class="help">Undo removes only records written by an import, subject to the server’s integrity checks.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
   if (importPlan && isOwner()) renderImportPlan();
 }
 function renderImportPlan() {
@@ -248,7 +248,7 @@ function renderImportPlan() {
 }
 async function loadJournal() {
   const result = (await api('/api/import/journal')).result;
-  $('#import-journal').innerHTML = result.jobs.map(job => `<article class="card"><h4>Import ${esc(job.id)}</h4><p>State: ${esc(job.state)} · ${esc(job.checkpoint)} / ${esc(job.total)}</p><p class="help">Fingerprint: ${esc(job.fingerprint)}</p><div class="actions">${button('View journal','import-job',job.id)}${job.state !== 'undone' ? button('Review undo','import-review-undo',job.id) : ''}</div><div data-job-detail="${esc(job.id)}"></div></article>`).join('') || empty('No imports have been applied.');
+  $('#import-journal').innerHTML = result.jobs.map(job => `<article class="card"><h4>${job.namespace === 'opentable-guest-export' ? 'OpenTable Guest Export' : 'Tablein guest import'}</h4><p>State: ${esc(job.state)} · ${esc(job.checkpoint)} / ${esc(job.total)}</p><p class="help">Fingerprint: ${esc(job.fingerprint)}</p><div class="actions">${button('View journal','import-job',job.id)}${job.state !== 'undone' ? button('Review undo','import-review-undo',job.id) : ''}</div><div data-job-detail="${esc(job.id)}"></div></article>`).join('') || empty('No imports have been applied.');
 }
 function payloadFrom(formEl) {
   const values = Object.fromEntries(new FormData(formEl));
@@ -324,8 +324,15 @@ async function submitForm(el) {
   if (command === 'analytics.settings') { await execute(command, analyticsPayload(el)); await loadStaff(); notice('Saved successfully.', 'success'); return; }
   if (command === 'analytics.remove-key') { await execute(command, payload); await loadStaff(); notice('Saved key removed.', 'success'); return; }
   if (command === 'import.preview') {
-    importCsv = await payload.csvFile.text();
-    importPlan = (await api('/api/import/dry-run',{csv:importCsv})).result;
+    importPlan = undefined;
+    importCsv = '';
+    $('#import-plan').replaceChildren();
+    if (payload.csvFile.size > 64 * 1024) throw new Error('CSV exceeds 64 KiB.');
+    let csv;
+    try { csv = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(await payload.csvFile.arrayBuffer()); }
+    catch { throw new Error('Choose a UTF-8 CSV file.'); }
+    importPlan = (await api('/api/import/dry-run',{csv})).result;
+    importCsv = csv;
     renderImportPlan(); notice(importPlan.canApply ? 'Preview ready. Review the plan before applying.' : 'The preview found issues. Review the diagnostics.', importPlan.canApply ? 'success' : 'error'); return;
   }
   if (command === 'import.undo') {
@@ -457,7 +464,18 @@ document.addEventListener('click', event => {
     if (action === 'import-apply') {
       if (!$('#import-confirm')?.checked) throw new Error('Confirm that you reviewed the import plan before applying it.');
       const result = (await api('/api/import/apply',{csv:importCsv,confirm:importPlan.fingerprint})).result;
-      importPlan = undefined; importCsv = ''; await loadStaff(); await loadJournal(); notice(`Import ${result.job.id}: ${result.job.state}.`, 'success');
+      const job = result.job;
+      if (['queued', 'applying'].includes(job.state)) {
+        await loadStaff();
+        await loadJournal();
+        notice(`Imported ${job.checkpoint} of ${job.total} records. Confirm and apply the reviewed import again to resume.`, 'success');
+        return;
+      }
+      importPlan = undefined;
+      importCsv = '';
+      await loadStaff();
+      await loadJournal();
+      notice(`Import ${job.id}: ${job.state}.`, 'success');
     }
     if (action === 'import-journal') { await loadJournal(); notice('Import journal loaded.'); }
     if (['import-job','import-review-undo'].includes(action)) {

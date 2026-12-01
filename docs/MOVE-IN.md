@@ -1,5 +1,32 @@
 # Placemat move-in
 
+## OpenTable Guest Export
+
+In OpenTable for Restaurants, choose **Reporting → Guest Export → All guest
+profiles → Download**. Save the emailed CSV and upload it through Placemat’s
+**Move in** screen as the destination venue’s owner. Preview the guests and
+diagnostics, then confirm and apply the reviewed import. Keep each file to 100
+data rows and 64 KiB. Split larger files with the header in each part. The test
+fixture, `fixtures/opentable-guest-export.csv`, uses invented data based on the
+publicly described US export fields. [OpenTable’s export guide](https://support.opentable.com/s/article/Export-your-Guestbook?language=en_US)
+
+The reader finds columns by name, in any order. It uses `First Name` and
+`Last Name` (or `Guest Name`), `Email`, `Phone Number` or `Mobile Phone`,
+`Guestbook Notes`, and `Guest Tags` or `Tags`. Keep the email or phone column
+even when a guest’s contact is blank. `First Visit Date`, `Most Recent Visit`
+and visit counts become a labeled guest note. Dates accept US month/day/year
+and ISO year-month-day. Visit summaries contain aggregate information only.
+Reservation reports, future bookings and marketing consent are outside this
+import. Unmapped data stays in the retained original, subject to erasure.
+
+A guest ID is used when present. Otherwise Placemat matches by name and available
+contact details, or the full row for contactless guests. Identical profiles
+consolidate with a warning. Conflicting details under one identity block the plan.
+Guests who share an email or phone can stay separate for review. Uploading the
+same file again resumes or reuses its existing job.
+
+## Tablein-shaped CSV
+
 The included Tablein kit is **documented-shape only**. It demonstrates a guest and
 historical-visit CSV contract using invented `example.test` identities. It is not
 verified against a real Tablein customer export. No provider API is called, no
@@ -64,7 +91,7 @@ Errors are `{ "error": "message" }` with a non-2xx status. Successes are
   An exact retry may reuse its own unchanged imported guests. A different CSV
   conflicting with an existing guest is rejected.
 - `GET /api/import/journal`: result `{jobs}` contains the latest 30 jobs belonging
-  to the acting owner in this destination/namespace. Each job is read through
+  to the acting owner in this destination across the supported formats. Each job is read through
   the kit's authority and integrity boundary.
 - `GET /api/import/journal/:jobId`: result `{job}`.
 - `POST /api/import/undo`, body

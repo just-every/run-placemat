@@ -590,7 +590,7 @@ Every capability claim on the built homepage (`src/site/landing/`, desk pages 01
 | 13 | Hero tags · "Deposit $50 · held" | `PAY-002`, `PAY-003` | partial |
 | 14 | Hero tags · "Cancellation · 8:00 → filled from waitlist" | `WAIT-005`, `AGENT-002` | partial |
 | 15 | Hero tablet · Floor plan, Waitlist (5) and Reservations on the host-stand tablet | `FLOOR-002`, `WAIT-001`, `MOBILE-001` | partial |
-| 16 | Day one · "Bring your book from OpenTable." Guests 18,402, future reservations 2,113, tags and notes 41,960 | `MIG-002`, `MIG-001` | partial |
+| 16 | Day one · "Bring your book from OpenTable." Guestbook contacts, tags, notes and visit summaries | `MIG-002`, `MIG-001` | partial |
 | 17 | Day one · "Resy and SevenRooms too" | `MIG-003`, `MIG-004` | missing |
 | 18 | Day one · "Reserve with Google switched" | `DIST-001`, `MIG-008` | partial |
 | 19 | Day one · "Run it yourself": `npx -y @runeditrun/rer dev just-every/run-placemat` | `SITE-001` | done |
@@ -639,8 +639,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 45 | 47 | 133 |
-| All | 56 | 45 | 47 | 148 |
+| Target and push further | 41 | 46 | 46 | 133 |
+| All | 56 | 46 | 46 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -747,7 +747,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `REPORT-006` | Local performance benchmarking | target | missing |  | No implementation of this journey exists. |
 | `REPORT-007` | End-of-service report | target | done | `src/placemat/service-close-report.ts`; `src/placemat/recovery.ts`; `src/placemat/pdf.ts`; `public/placemat-close-report.js`; `tests/api/service-close-report.test.mjs`; `tests/service-close-report-ui.mjs` | Current cover, source, seated-only recovered-cover, pacing, turn and wait figures, the honest fee status, CSV, PDF and print are asserted; PAY-004/PAY-005 inherit fee figures and AGENT-002 agent-seated recovery before shipping (ct pattern 1). |
 | `COST-001` | Predictable operating costs | target | partial | `tests/api/costs.test.mjs` — “COST-001: owner plans known and unknown costs, sees real usage, budgets and records an honest invoice reconciliation” proves 1,000-reminder and promoted-cover forecasts, dated prices and unknown quotes, budgets and alerts, real reminder and deposit usage, entered invoices and processor fees, duplicate refusal, corrupt money archive rejection and valid restore. `tests/costs-ui.mjs` — settings entry, forecast, budget alert and reconciliation at 1440 and 390. | Published Twilio SMS, Stripe domestic-card and Cloudflare prices plus dated owner quotes are planning data. Invoices and processor fees are owner-entered, not authenticated bills. Complete provider usage and bill reconciliation needs authorized provider accounts or authentic billing exports. Channel enablement and campaign journeys, voice, distribution and optional provider prices remain unproved. This planner enables no channel and sends no message. |
-| `MIG-002` | OpenTable migration | target | missing |  | No implementation of this journey exists. |
+| `MIG-002` | OpenTable migration | target | partial | `src/placemat/import/opentable.ts`; `tests/api/opentable-import.test.mjs` | Owner-reviewed Guest Export imports guest profiles, tags, notes and visit summaries from a fixture based on publicly documented fields. A customer export, reservation and group reports, future reservations, payments and cutover reconciliation remain unproved. |
 | `MIG-003` | Resy migration | target | missing |  | No implementation of this journey exists. |
 | `MIG-004` | SevenRooms migration | target | missing |  | No implementation of this journey exists. |
 | `MIG-005` | Tock migration | target | missing |  | No implementation of this journey exists. |

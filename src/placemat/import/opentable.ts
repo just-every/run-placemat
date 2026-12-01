@@ -1,4 +1,5 @@
 import { Problem, type Guest, type GuestFieldProvenance } from '../model'
+import type { CsvRow } from './csv'
 import { canonicalJson, sha256, type Diagnostic } from './kit'
 
 const fields = {
@@ -60,11 +61,14 @@ function dateOnly(value: string): string | undefined {
   if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso) return iso
 }
 
-export function readOpenTableGuests(header: string[], rows: string[][], artifactHash: string, report: Report) {
+export function readOpenTableGuests(header: string[], rows: CsvRow[], artifactHash: string, report: Report) {
   const columns = openTableColumns(header)
+  if (columns.id < 0) report('warning', 'NO_SOURCE_ID', 'This export has no guest IDs. Placemat matches rows using the available guest details.')
+  if (header.some(label => label.trim().toLowerCase() === 'marketing opt-in')) {
+    report('warning', 'CONSENT_NOT_IMPORTED', 'OpenTable marketing opt-in status is recorded in the source file only.')
+  }
   const guests = new Map<string, { guest: Guest; row: number }>()
-  for (const [index, cells] of rows.entries()) {
-    const row = index + 2
+  for (const {cells, line: row} of rows) {
     if (cells.length !== header.length) {
       report('error', 'COLUMN_COUNT', 'The row has a different number of fields from the header.', row)
       continue
@@ -124,7 +128,7 @@ export function readOpenTableGuests(header: string[], rows: string[][], artifact
       }
       continue
     }
-    if (!get('id')) report('warning', 'NO_SOURCE_ID', 'No OpenTable profile ID is present. Placemat matched this row using the available guest details.', row)
+    if (columns.id >= 0 && !get('id')) report('warning', 'NO_SOURCE_ID', 'No OpenTable profile ID is present. Placemat matched this row using the available guest details.', row)
     if (!email && !phone) report('warning', 'NO_CONTACT', 'Guest has no email or phone.', row)
     guests.set(sourceId, { guest, row })
   }
