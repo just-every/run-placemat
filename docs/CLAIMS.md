@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 57 done, 54 partial, 37 missing; 148 total.
+Inventory: 57 done, 55 partial, 36 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Inventory: 57 done, 54 partial, 37 missing; 148 total.
 | BOOK-007 | done | `src/placemat/inquiries.ts`; `src/placemat/booking-requests.ts`; `src/placemat/inquiry-views.ts`; `public/placemat-inquiry.js`; `public/placemat-inquiries.js`; `public/placemat-requests.js`; `tests/api/inquiries.test.mjs`; `tests/inquiries-ui.mjs` |
 | DIST-001 | missing |  |
 | DIST-002 | partial | `tests/social-booking-links-ui.mjs`; `tests/api/social-booking-links.test.mjs`; `tests/api/pacing.test.mjs` |
-| DIST-003 | missing |  |
+| DIST-003 | partial | `tests/venue-discovery-ui.mjs`; `tests/api/business-export.test.mjs` |
 | DIST-004 | partial | `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs`; `tests/api/embed.test.mjs`; `tests/api/flows.test.mjs`; `tests/social-booking-links-ui.mjs` |
 | DIST-005 | done | `tests/diner-ui.mjs`; `tests/api/guests.test.mjs`; `tests/api/diner-journeys.mjs`; `tests/api/diner-management-journey.mjs`; `tests/api/diner-custody-journey.mjs`; `tests/api/diner-journeys.mjs`; `tests/api/diner-portability.mjs`; `docs/data-portability.md` |
 | DIST-006 | partial | `tests/api/reviews.test.mjs`; `tests/reviews-ui.mjs`; `tests/api/feedback.test.mjs`; `scripts/reviews-sandbox.mjs`; `docs/reviews.md` |

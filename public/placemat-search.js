@@ -220,9 +220,24 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     menus = new Map(bootstrap.services.map(s=>[s.id,s.preorderItems||[]]));
     analytics.offer(bootstrap.analytics, venue);
     contact = {name: '', email: '', phone: ''};requests=undefined;closureEmailConsent=false;feedbackEmailConsent=false;smsChoices={};
-    query??={date:today(),partySize:2,area:'',requiredAccessTags:[],experienceId:'',ticketClassId:''};
+    const params=new URLSearchParams(location.search),date=params.get('date')||'',partySize=Number(params.get('partySize'));
+    const givenDay=new Date(date+'T00:00:00Z');
+    const validDay=/^\d{4}-\d{2}-\d{2}$/.test(date)&&!date.startsWith('0000')&&Number.isFinite(+givenDay)&&givenDay.toISOString().slice(0,10)===date;
+    const experienceId=params.get('experienceId');
+    const experience=experienceId&&experiences.find(row=>row.id===experienceId&&row.bookingAvailable);
+    const initial={date:validDay?date:today(),partySize:Number.isInteger(partySize)&&partySize>=1&&partySize<=500?partySize:2,area:'',requiredAccessTags:[],experienceId:experience?.id??'',ticketClassId:experience?.ticketClasses[0]?.id??''};
+    query??=initial;
     if(await checkout.recover())return true;
-    await search({date: today(), partySize: 2, area: '', requiredAccessTags: [],experienceId:'',ticketClassId:''});
+    if(experienceId&&!experience){
+      query=initial;
+      selected=undefined;
+      response=undefined;
+      renderSearch();
+      renderResults();
+      notice('This experience is unavailable for online booking. Choose another experience, search for a regular table, or contact the venue.','error');
+      return true;
+    }
+    await search(initial);
     return false;
   }
   root.addEventListener('submit', event => {
@@ -282,7 +297,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
       return;
     }
     if(value==='another'){checkout.clear();experienceCart=undefined;}
-    run(async () => { await load(); notice('Choose your next visit.'); }, 'Loading availability…');
+    run(async () => { if(!await load())notice('Choose your next visit.'); }, 'Loading availability…');
   });
   return {load: () => recoveryOnly ? checkout.recover().catch(error=>notice(error.message,'error'))
     : run(async () => { if(!await load())notice('Choose an available arrival time.'); }, 'Loading availability…')};

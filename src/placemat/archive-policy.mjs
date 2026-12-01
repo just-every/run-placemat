@@ -16,6 +16,7 @@ import {validateGuestMerges} from './guest-merge-archive.mjs'
 import {validSegmentCriteria} from './guest-segment-criteria.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
+import {validateVenueDiscovery} from './venue-discovery-fields.mjs'
 import {validatePayments} from './payment-archive.mjs'
 function validateSocialBookingLinks(state){
  const invalid=()=>Object.assign(new Error('The backup contains invalid social booking links or attribution. Nothing was restored. Download a fresh backup from the original venue.'),{status:400})
@@ -157,6 +158,7 @@ export default {
   await validateReturnOffers(read,s,guests)
   validateOnboarding(s)
   validateGuestSegments(s.guestSegments)
+  validateVenueDiscovery(s.discovery)
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')
   if(s.reportScopes!==undefined&&(!s.reportScopes||typeof s.reportScopes!=='object'||Array.isArray(s.reportScopes)||Object.entries(s.reportScopes).some(([id,ids])=>!id||!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!s.services.some(service=>service.id===id)))))throw Error('Invalid report scope')

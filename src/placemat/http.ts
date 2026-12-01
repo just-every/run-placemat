@@ -74,7 +74,7 @@ import { actorFor,person,originCheck,jsonBody } from './access'
 import { load,guests,hash,save,repeatVisitSnapshot } from './store'
 import { slots } from './availability'
 import { execute,onlineBook } from './commands'
-import { outagePage, productPage } from './views'
+import { outagePage, productPage, venueDirectoryPage, venueProfilePage } from './views'
 import {embedOrigins,isWidgetRequest} from './embed'
 import {socialBookingLink} from './social-booking-links'
 import {activeProviders,savedKeys} from './analytics'
@@ -90,6 +90,7 @@ import {listGuestSegments,previewGuestSegment} from './guest-segments'
 import {mergeReview,unmergeReview} from './guest-merge'
 import {filterPrivateGuestAudit,readMergeJournal} from './guest-merge-store'
 import {reservationSearch} from './reservation-search'
+import {discoverVenues,memberVenueListing,venueListingPath,venueProfilePath} from './venue-discovery'
 
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const paths=new Set(['/api/booking-mail','/api/payments/ledger','/api/payments/ledger/payout','/api/payments/ledger/adjustment','/api/payments/guarantees','/api/payments/guarantees/issue','/api/payments/guarantees/end','/api/payments/merchant','/api/payments/merchant/connect','/api/payments/merchant/disconnect','/api/payments/merchant/collect','/api/payments/merchant/sync','/api/payments/fee-expiry','/api/payments/fee-recollection','/api/payments/fee-policy','/api/payments/fee-consent','/api/payments/fee-preview','/api/payments/fees','/finance','/api/finance','/api/onboarding','/api/onboarding/preview','/kitchen','/api/kitchen','/preshift','/api/preshift','/api/preshift.pdf','/api/audit','/api/audit.csv','/api/reports/closed','/api/reports/closed.csv','/api/reports/closed.pdf','/api/allocation-advice','/api/reports/no-show','/api/reports/performance','/api/pacing','/api/pacing/preview','/api/pacing-trials','/api/sections','/api/floor-version','/api/public/search','/api/public/analytics','/api/queue-qr','/api/timeline','/api/guests','/api/guests/merge-preview','/api/guests/merges','/api/guests/unmerge-preview','/api/reports/reservations','/api/reports/reservations.csv','/api/state','/api/commands','/api/public/services','/api/public/book','/api/reminders.csv','/api/agent-keys','/api/backup','/api/restore'])
@@ -99,6 +100,7 @@ paths.add('/api/reports/repeat-visits')
 paths.add('/api/guests/segments')
 paths.add('/api/guests/segments/preview')
 for(const path of ['/sms-preferences','/api/public/sms-preferences/status','/api/public/sms-preferences/withdraw'])paths.add(path)
+for(const path of ['/venues',venueProfilePath,venueListingPath])paths.add(path)
 /** `defer` hands work to the runtime after the response (waitUntil); BOOK-002 analytics sends use it so a provider never delays a guest. */
 export async function placematResponse(request:Request,env:Bindings,defer:(work:Promise<unknown>)=>void):Promise<Response|null>{
  if(new URL(request.url).pathname==='/api/booking-mail/events')return bookingMailEvents(request,env)
@@ -198,6 +200,20 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    if(path==='/api/public/queue/update')return json(await publicQueueUpdate(env.DB,p))
    if(path==='/api/public/queue/rotate')return json(await publicQueueRotate(env.DB,p))
    return json({error:'Not found'},404)
+  }
+  if(path==='/venues'||path===venueProfilePath||path===venueListingPath){
+   if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
+   const {state}=await load(env.DB)
+   if(path===venueListingPath){
+    const listing=await memberVenueListing(env.DB,state,url.searchParams)
+    return request.method==='HEAD'?new Response(null,{status:listing?200:404,headers}):json(listing??{error:'Venue not found'},listing?200:404)
+   }
+   if(path===venueProfilePath){
+    const profile=state.discovery
+    return venueProfilePage(request,profile?.enabled?{profile,availability:reservationSearch(state,new URLSearchParams())}:null)
+   }
+   const filters={neighborhood:(url.searchParams.get('neighborhood')??'').trim().slice(0,120),cuisine:(url.searchParams.get('cuisine')??'').trim().slice(0,120)}
+   return venueDirectoryPage(request,filters,await discoverVenues(env.DB,state,env.AUTH_ORIGIN,filters))
   }
   if(path==='/book'){
    if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
