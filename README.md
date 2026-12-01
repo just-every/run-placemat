@@ -12,18 +12,15 @@ The run site is at https://run-placemat.com. Its run page, https://run-placemat.
 
 You need Git and internet access on macOS, Linux or Windows with WSL2. RER selects this project's pinned Node **22.20.0** and pnpm **10.12.4**; you do not need to change your global Node version.
 
-Install rer, the Run Edit Run command, then start Placemat. These are the same two lines as https://run-placemat.com/run:
+From the root of the checkout you want to edit, install the runner once and launch the current branch:
 
 ```sh
-curl -fsSL https://runeditrun.com/install.sh | sh
-rer dev just-every/run-placemat
+npx -y @runeditrun/rer cli install
+export PATH="$HOME/.local/bin:$PATH"
+rer dev
 ```
 
-The installer adds rer for you alone, with its own Node if you have no Node 22 or later; if it prints an `export PATH=…` line, run that line before the second. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-placemat` does both steps in one line.
-
-To start it again later, run `cd run-placemat && rer dev`.
-
-If you already cloned Placemat to edit it, run `rer dev` from the checkout root to start the branch you are working on. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) if a runtime download fails.
+If Node is unavailable, install the runner with `curl -fsSL https://runeditrun.com/install.sh | sh`, then use the same PATH and launch commands. To download a fresh copy from outside a checkout, use `rer dev just-every/run-placemat`. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) for runtime downloads and Linux container process cleanup.
 
 The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. The runner can print the same private sign-in link twice. Keep both copies private. Local development sends no email. A fresh installation is empty.
 

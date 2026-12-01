@@ -1174,7 +1174,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "5c906c3f5c5f12a241fda0d99d05f5c82a98879904a56799c6ea5181bfae9665",
+      "sha256": "6781727c40e4a4ff7474ecf2ecf2c56ac94dcaec4b41736f91d7028a66e41928",
       "executable": false
     },
     "RELEASE.json": {
@@ -6054,7 +6054,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "42a22ae74ef743f33f591f9fd38b0a735570aa0dbc265332414da2595dcd506e",
+      "sha256": "423c236797164cc2ab705e08f90affe3897fe72a278495a64f20a86d336040be",
       "executable": false
     },
     "wrangler.jsonc": {
