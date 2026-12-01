@@ -22,7 +22,7 @@ function render(view){
  root.innerHTML=`<article class="card"><h2>${esc(view.experience)}</h2><p>${esc(arrival)}</p>
   <p>Booking reference <code>${esc(view.bookingId)}</code></p>
   <p>Keep this page’s link private. Share the booking reference and the individual ticket reference with each attendee for check-in.</p>
-  ${view.canTransfer?'':'<p>Transfers closed at the scheduled arrival time or when the party was seated.</p>'}</article>
+  ${view.canTransfer?'':'<p>Transfers close when the party starts arriving or at the scheduled arrival time.</p>'}</article>
   ${view.tickets.map(ticket=>`<article class="card"><h3>Ticket ${ticket.number} · ${esc(ticket.attendeeName||(ticket.number===1?'Purchaser':`Guest ${ticket.number}`))}</h3>
   ${ticket.checkedInAt?'<p>Checked in</p>':`<label>Ticket ${ticket.number} reference<input type="text" readonly value="${esc(ticket.reference)}"></label>
   ${view.canTransfer?`<details><summary>Transfer ticket ${ticket.number}</summary>

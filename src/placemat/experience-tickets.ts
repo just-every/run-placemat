@@ -1,5 +1,7 @@
 import {fail,id,text,type Actor,type Booking,type Guest,type Service,type State} from './model'
 import {guests,load,save} from './store'
+import {currentExperienceDietaryChoices} from './experience-kitchen'
+import {serviceSnapshot} from './service-status'
 
 type Ticket={number:number;revision:number;attendeeName?:string;checkedInAt?:string}
 export type ExperienceTickets={id:string;tickets:Ticket[]}
@@ -8,11 +10,18 @@ const active=(booking:Booking)=>booking.status==='booked'||booking.status==='sea
 const free=(booking:Booking)=>booking.experience?.kind==='free'&&booking.experience.amountCents===0
 const open=(service:Service,now:string)=>service.status==='published'&&!service.closedAt&&now<service.endAt
 const encoder=new TextEncoder()
-const key=(secret:string)=>crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])
+const importKey=(raw:BufferSource)=>crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])
 const signedInput=(purpose:string,...scope:Array<string|number>)=>encoder.encode(JSON.stringify(['placemat-experience-tickets-v1',purpose,...scope]))
 const hex=(value:ArrayBuffer)=>Array.from(new Uint8Array(value),byte=>byte.toString(16).padStart(2,'0')).join('')
 const missing=()=>fail(404,'Ticket reference not found for this reservation and service.')
 const privateLinkMissing=()=>fail(404,'This private ticket link is unavailable.')
+
+async function ticketKey(db:D1Database,secret:string){
+ const scope=await db.prepare('SELECT scope FROM pm_experience_ticket_scope WHERE id=1').first<string>('scope')
+ if(!scope)return fail(503,'Ticket access is temporarily unavailable.')
+ const installationKey=await crypto.subtle.sign('HMAC',await importKey(encoder.encode(secret)),signedInput('installation',scope))
+ return importKey(installationKey)
+}
 
 export function newExperienceTickets(booking:Booking):ExperienceTickets {
  return {id:booking.id,tickets:Array.from({length:booking.partySize},(_,index)=>({number:index+1,revision:1}))}
@@ -29,9 +38,9 @@ function persist(state:State,entry:ExperienceTickets) {
 }
 
 /** Only the committed checkout and its verified recovery door issue the private purchaser link. */
-export async function withExperienceTicketAccess<T extends Record<string,unknown>>(secret:string,result:T) {
+export async function withExperienceTicketAccess<T extends Record<string,unknown>>(db:D1Database,secret:string,result:T) {
  if(typeof result.id!=='string'||typeof result.experienceId!=='string')return result
- const proof=hex(await crypto.subtle.sign('HMAC',await key(secret),signedInput('purchase',result.id)))
+ const proof=hex(await crypto.subtle.sign('HMAC',await ticketKey(db,secret),signedInput('purchase',result.id)))
  return Object.assign(result,{experienceTicketToken:`${result.id}.${proof}`})
 }
 
@@ -68,7 +77,7 @@ export async function manageExperienceTickets(db:D1Database,secret:string,p:Reco
  if(Object.keys(p).some(field=>!fields.includes(field)))fail(400,'Supply only the private link and the ticket transfer details.')
  const parsed=typeof p.token==='string'&&/^([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(p.token)
  if(!parsed)return privateLinkMissing()
- const signingKey=await key(secret),bookingId=parsed[1]
+ const signingKey=await ticketKey(db,secret),bookingId=parsed[1]
  if(!await verify(signingKey,parsed[2],signedInput('purchase',bookingId)))return privateLinkMissing()
  const {state,version}=await load(db)
  const booking=state.bookings.find(b=>b.id===bookingId&&free(b))
@@ -77,11 +86,13 @@ export async function manageExperienceTickets(db:D1Database,secret:string,p:Reco
  if(!booking||!service||!active(booking)||!open(service,now))return privateLinkMissing()
  const livePurchaser=db.prepare("SELECT 1 FROM pm_guests WHERE id=? AND COALESCE(json_extract(data,'$.erased'),0)=0").bind(booking.guestId)
  if(!await livePurchaser.first())return privateLinkMissing()
- const entry=record(state,booking),canTransfer=booking.status==='booked'&&now<booking.startAt
+ const entry=record(state,booking),stage=serviceSnapshot(state,booking).status
+ const canTransfer=now<booking.startAt&&['confirmed','reconfirmed','late'].includes(stage)
  if(transfer){
   if(!canTransfer)fail(409,'The transfer deadline has passed for this reservation.')
   const ticket=await findTicket(signingKey,booking,entry,p.reference)
   if(ticket.checkedInAt)fail(409,'This ticket is already checked in.')
+  if(ticket.revision===Number.MAX_SAFE_INTEGER)fail(409,'This ticket can no longer be transferred.')
   const name=text(p.attendeeName,'New attendee name',120),before={...ticket}
   // Number, reservation and all inventory stay fixed. A new revision revokes the previous reference.
   ticket.attendeeName=name
@@ -113,16 +124,17 @@ export async function experienceRoster(db:D1Database,secret:string,actor:Actor,s
  const people=new Map(profiles.map(guest=>[guest.id,guest]))
  const contacts=new Map(contactRows.results.map(row=>[row.booking_id,JSON.parse(row.data) as Pick<Guest,'name'>]))
  const now=new Date().toISOString()
- const signingKey=await key(secret)
+ const signingKey=await ticketKey(db,secret)
  const rows=await Promise.all(bookings.map(async booking=>{
   const guest=people.get(booking.guestId),purchaserName=guest&&!guest.erased?(contacts.get(booking.id)?.name||guest.name):'Erased guest'
-  const dietary=new Map(booking.experienceCart?.dietaryChoices.map(choice=>[choice.guestNumber,choice.choiceName]))
+  const entry=record(state,booking)
+  const dietary=new Map(currentExperienceDietaryChoices(booking,entry).map(choice=>[choice.guestNumber,choice.choiceName]))
   const canCheckIn=active(booking)&&open(service,now)
   return {bookingId:booking.id,experience:booking.experience!.name,className:booking.experience!.className,startAt:booking.startAt,
    status:booking.status,purchaserName,canCheckIn,
-   tickets:await Promise.all(record(state,booking).tickets.map(async ticket=>({
+   tickets:await Promise.all(entry.tickets.map(async ticket=>({
     number:ticket.number,attendeeName:ticket.attendeeName??(ticket.number===1?purchaserName:`Guest ${ticket.number}`),
-    dietaryChoice:ticket.revision===1?dietary.get(ticket.number):undefined,checkedInAt:ticket.checkedInAt,
+    dietaryChoice:dietary.get(ticket.number),checkedInAt:ticket.checkedInAt,
     reference:canCheckIn&&!ticket.checkedInAt?await admissionReference(signingKey,booking,ticket):undefined,
    }))),
   }
@@ -136,7 +148,7 @@ export async function checkInExperienceTicket(db:D1Database,secret:string,actor:
  const booking=state.bookings.find(b=>b.id===p.bookingId&&b.serviceId===p.serviceId&&free(b))
  const service=state.services.find(s=>s.id===booking?.serviceId)
  if(!booking||!service)return missing()
- const entry=record(state,booking),ticket=await findTicket(await key(secret),booking,entry,p.reference)
+ const entry=record(state,booking),ticket=await findTicket(await ticketKey(db,secret),booking,entry,p.reference)
  if(ticket.checkedInAt)fail(409,'This ticket is already checked in.')
  const now=new Date().toISOString()
  if(!active(booking)||!open(service,now))fail(409,'This reservation is closed for check-in.')

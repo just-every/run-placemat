@@ -8,7 +8,7 @@ export const businessCsvVersion=1
 export const businessExportKinds=[
  'group-guest-consent','booking-mail','booking-mail-events','reviews','review-reports','review-events','feedback-visits','feedback-messages','diner-accounts','diner-bookings','venue','inventories','rooms','tables','allocation-tables','combinations','services','schedules',
  'message-templates','guest-merges','service-notes','service-changes','bookings','waitlist','guests','inquiries','risk-tasks','audit','service-events','proposals','reminders','performance-reports',
- 'experiences','payment-cases','payment-reviews','accounting-exports','money-items','money-receipts','money-payouts','money-adjustments','card-guarantees','card-collections','fee-policies','fee-consents','fee-assessments','fee-events','fee-disputes','payment-requests','refund-charges','refunds','refund-events','refund-webhooks','refund-followups','refund-notices','group-links','group-admins','report-schedules','report-deliveries',
+ 'experiences','experience-tickets','payment-cases','payment-reviews','accounting-exports','money-items','money-receipts','money-payouts','money-adjustments','card-guarantees','card-collections','fee-policies','fee-consents','fee-assessments','fee-events','fee-disputes','payment-requests','refund-charges','refunds','refund-events','refund-webhooks','refund-followups','refund-notices','group-links','group-admins','report-schedules','report-deliveries',
 ] as const
 export type BusinessExportKind=typeof businessExportKinds[number]
 /** Native pm_performance_reports row; parse data before recursive credential scrubbing. */
@@ -74,6 +74,7 @@ function dataset(state:State,people:Guest[],kind:BusinessExportKind,reports:Busi
   case 'combinations':return {fields:['id','tableIds_json','capacity','accessTags_json','setupMinutes','enabled','adjacent'],rows:state.combinations??[]}
   case 'service-notes':return {fields:['id','date','kind','history_json'],rows:state.serviceNotes??[]}
   case 'experiences':return {fields:['id','version','status','name','image','menu','kind','amountCents','currency','serviceIds_json','areas_json','ticketClasses_json','addOns_json','dietaryChoices_json','cancellationRules','turnMinutes','cleanupMinutes','lastSeatingAt_json','createdAt','createdBy','updatedAt','updatedBy','publishedAt','publishedBy'],rows:state.experiences??[]}
+  case 'experience-tickets':return {fields:['bookingId','number','revision','attendeeName','checkedInAt'],rows:(state.experienceTickets??[]).flatMap(entry=>entry.tickets.map(ticket=>({bookingId:entry.id,...ticket})))}
   case 'services':return {fields:['id','name','startAt','endAt','status','version','turnMinutes','coverLimit','publicQueuePaused','closedAt','closedBy','closeReason','scheduleSource_json','bookingRules_json','turnPolicy_json','pacing_json','staffing_json','directInventory_json','preorderItems_json','managerPreorders_json'],rows:state.services}
   case 'schedules':return {fields:['id','name','shift','seasonStart','seasonEnd','startTime','endTime','startOffset','endOffset','turnMinutes','coverLimit','weekdays_json','exceptions_json','version','updatedAt','updatedBy'],rows:state.schedules??[]}
   case 'service-changes':return {fields:['id','serviceId','scope','tableIds_json','startAt','endAt','reason','approvedBy','approvedAt','tasks_json'],rows:portableServiceChanges(state.serviceChanges)}

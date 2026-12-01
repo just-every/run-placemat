@@ -3,12 +3,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,publicGuest} from './harness.mjs'
+import {csvRecords} from './business-fixture.mjs'
+import {makePart,ContentVerifier,ArchiveVerifier} from '../../src/modules/portability/format.mjs'
 
 const choice=entry=>({experienceId:entry.id,ticketClassId:entry.ticketClasses[0].id,experienceVersion:entry.version,acknowledgedExperienceTerms:true})
 const search=(h,s,entry,extra='')=>h.api('/api/public/search?'+new URLSearchParams({date:s.startAt.slice(0,10),partySize:'2',experienceId:entry.id,ticketClassId:entry.ticketClasses[0].id})+extra,undefined,{as:''})
 
 test('Free experience tickets transfer individually and admit once without changing inventory',async()=>{
- const h=await installation()
+ const bindings={SESSION_SECRET:randomBytes(32).toString('hex')}
+ const h=await installation({bindings})
  try{
   const f=await experienceFixture(h)
   const entry=await f.create({...f.draft('Free ticketed supper',['Dining room'],90,15,2),dietaryChoices:[{name:'Vegetarian'}]})
@@ -59,6 +62,15 @@ test('Free experience tickets transfer individually and admit once without chang
   assert.equal(rosterAfter.purchaserName,rosterBefore.purchaserName)
   assert.deepEqual(rosterAfter.tickets.map(ticket=>[ticket.attendeeName,ticket.checkedInAt]),[['Alex Rowan',undefined],['Jordan Rivera',admitted.checkedInAt]])
   assert.equal(rosterAfter.tickets[1].dietaryChoice,undefined)
+  const kitchen=await h.api('/api/kitchen?serviceId='+f.service.id)
+  assert.deepEqual(kitchen.experienceTotals.dietaryChoices,[])
+  assert.deepEqual(kitchen.needs[0].experienceOrder.dietaryChoices,[])
+  const date=f.service.startAt.slice(0,10)
+  for(const path of ['/api/preshift?date=','/preshift?date=','/api/preshift.pdf?date=']){
+   const response=await h.request(path+date,{as:host})
+   assert.equal(response.status,200)
+   assert.doesNotMatch(await response.text(),/Vegetarian/)
+  }
   const state=(await h.api('/api/state',undefined,{as:reader})).state
   assert.equal(state.experienceTickets,undefined)
   assert.ok(!JSON.stringify(state).includes('Jordan Rivera'))
@@ -66,19 +78,54 @@ test('Free experience tickets transfer individually and admit once without chang
   assert.equal(state.audit.filter(event=>event.action==='experience.ticket-check-in'&&event.subject===booked.id).length,1)
   assert.deepEqual((await search(h,f.service,entry)).results,availability.results)
 
-  const archive=await h.api('/api/backup'),copy=await installation({origin:'https://other-venue.example.test'})
+  const csvPath='/api/business-export/experience-tickets.csv'
+  const csv=async venue=>{
+   const response=await venue.request(csvPath)
+   assert.equal(response.status,200)
+   const content=await response.text()
+   assert.ok(!content.includes(token)&&!content.includes(current.reference))
+   return csvRecords(content).map(row=>JSON.parse(row.data_json))
+  }
+  assert.equal((await h.request(csvPath,{as:host})).status,403)
+  const exported=await csv(h)
+  assert.deepEqual(exported,[
+   {bookingId:booked.id,number:1,revision:1},
+   {bookingId:booked.id,number:2,revision:2,attendeeName:'Jordan Rivera',checkedInAt:admitted.checkedInAt},
+  ])
+  const archive=await h.api('/api/backup'),copy=await installation({bindings})
   try{
    assert.ok(!JSON.stringify(archive).includes(token)&&!JSON.stringify(archive).includes(current.reference))
+   assert.ok(archive[0].excludedTables.includes('pm_experience_ticket_scope'))
+   const invalid=structuredClone(archive)
+   const stateRow=invalid.filter(part=>part.kind==='part').flatMap(part=>part.items).find(item=>item.table==='pm_state')
+   const broken=JSON.parse(stateRow.row.data)
+   broken.experienceTickets[0].tickets.pop()
+   stateRow.row.data=JSON.stringify(broken)
+   const content=new ContentVerifier(invalid[0]),integrity=new ArchiveVerifier(invalid[0])
+   for(let i=1;i<invalid.length-1;i++){
+    invalid[i]=await makePart(invalid[i].index,invalid[i].items)
+    integrity.add(invalid[i])
+    for(const item of invalid[i].items)content.add(item)
+   }
+   invalid.at(-1).contentHash=content.digest()
+   invalid.at(-1).archiveHash=integrity.digest()
+   assert.match((await copy.api('/api/restore',{archive:invalid,confirm:'RESTORE'},{status:400})).error,/Invalid experience ticket reservation or count/)
+   assert.deepEqual(await csv(copy),[])
    await copy.api('/api/restore',{archive,confirm:'RESTORE'})
    await copy.api(status,{token},{as:'',status:404})
    await copy.api(checkIn,{...admission,reference:kept.reference},{status:404})
    const restored=(await copy.api(roster)).rows[0]
    assert.equal(restored.tickets[1].checkedInAt,admitted.checkedInAt)
    assert.equal(restored.tickets[1].attendeeName,'Jordan Rivera')
+   assert.deepEqual(await csv(copy),exported)
   }finally{await copy.close()}
+  await h.command('booking.stage',{bookingId:booked.id,stage:'partially-arrived'},{as:host})
+  assert.equal((await h.api(status,{token},{as:''})).canTransfer,false)
+  assert.match((await h.api(transfer,{token,reference:kept.reference,attendeeName:'Late transfer'},{as:'',status:409})).error,/transfer deadline/)
   await h.command('guest.erase',{guestId:before.guestId,confirm:'ERASE'})
   await h.api(status,{token},{as:'',status:404})
   assert.ok(!JSON.stringify(await h.api('/api/backup')).includes('Jordan Rivera'))
+  assert.equal((await csv(h))[1].attendeeName,undefined)
   assert.equal((await h.api(roster,undefined,{as:host})).rows[0].tickets[1].checkedInAt,admitted.checkedInAt)
  }finally{await h.close()}
 })

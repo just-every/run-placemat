@@ -224,7 +224,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
     :path==='/api/public/booking-holds/status'?await readHold(env.DB,p)
     :path==='/api/public/booking-holds/abandon'?await abandonHold(env.DB,p):null
    if(!view)return json({error:'Not found'},404)
-   if(view.result)await withExperienceTicketAccess(env.SESSION_SECRET,view.result)
+   if(view.result)await withExperienceTicketAccess(env.DB,env.SESSION_SECRET,view.result)
    return json(view)
   }
   if(path==='/api/public/book'){
@@ -236,7 +236,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    await env.DB.prepare('DELETE FROM pm_public_limits WHERE rowid IN (SELECT rowid FROM pm_public_limits ORDER BY rowid DESC LIMIT -1 OFFSET 500)').run()
    const p=await jsonBody(request),result=await onlineBook(env.DB,p),visit=bookingVisit(p,result.partySize,request)
    if(visit&&!result.checkoutReplay)defer(sendAnalytics(env.DB,'booking',visit,env.AUTH_ORIGIN+'/book'))
-   return json({result:await withExperienceTicketAccess(env.SESSION_SECRET,result)},201)
+   return json({result:await withExperienceTicketAccess(env.DB,env.SESSION_SECRET,result)},201)
   }
   if(['/api/group/guest-redeem','/api/group/guest-check','/api/group/join-accept','/api/group/introspect'].includes(path)){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
