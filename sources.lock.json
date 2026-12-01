@@ -238,7 +238,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "f2a802855495630882955d80734b6b5821ca234859a1ba580a4e7fc4bc0bbeee",
+      "sha256": "bad69e8dafeaa3c1b4ad1830e0c701e4931996a3fb3746a01bea69816f5bdfcd",
       "executable": false
     },
     "base-copies.json": {
@@ -278,7 +278,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "616d03dec5caca688f9340d864d92a4d289a0176cd39bd85d614266f9b9f5458",
+      "sha256": "e2218b39f476723e692288804d137056fda93eb05a10e1962acbbc43f862e1c9",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "afcd320ed1fedf84b6278545f3c8b4d53bee516dc52c1456c503c8ebff7eb161",
+      "sha256": "fe3d143f233355020f376587f1488335f5d493e79cf88fe42d5b42c5271423d8",
       "executable": false
     },
     "docs/deploy.md": {
@@ -318,7 +318,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "776b149f5a6ff417f74bcd0766e61bbbc3b3c45295619249d87a58b6a5aa888d",
+      "sha256": "ab22b31a8a6b5285b74c34f04a70c18d407bc8512c922bbc07c84344a7ae2d19",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -1106,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "1f050d3eb5372423c9fd89a660b4aa6151f05fecdce0ed4f83155c5f1fedb1ff",
+      "sha256": "4b1d47dc45eccfa46053fa954404ff57a10a77ef652aa9067fd989e7b098c79f",
       "executable": false
     },
     "RELEASE.json": {
@@ -1122,7 +1122,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "6821bada44428addd0c3e482e2154b7a6c823f43b899f5bf7cf5addf0861e08f",
+      "sha256": "4a5360fd212cb4d1371094be437b389ee8ad59749bfeb2e356d3c1c0ac6813bf",
       "executable": false
     },
     "scripts/booking-management-sandbox.mjs": {
@@ -5746,7 +5746,7 @@
       "executable": false
     },
     "tests/timeline-search-ui.mjs": {
-      "sha256": "325ec39c2089a315c01bc9b34ce59f6cea32b3b4c6d69ba0b5aaf261733fb2af",
+      "sha256": "9b6ef4913ca299058bb4011e746dad89fe0b7e90b89d23d0d45a57ec924f618c",
       "executable": false
     },
     "tsconfig.json": {

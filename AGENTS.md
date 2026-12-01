@@ -14,9 +14,8 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
-- Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat.
+- For a launch handoff, give the owner the `RER_READY` address and the
+  `RER_OPEN` link privately. Treat `RER_OPEN` as a credential.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
@@ -28,8 +27,8 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 
 This guide ships with a composed, runnable foundation edition. To install for a
 real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+edition's checkout root. `rer` dispatches to the exact `@runeditrun/rer` version
+pinned in `package.json`.
 
 ```sh
 rer install

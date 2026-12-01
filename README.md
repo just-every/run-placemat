@@ -12,22 +12,21 @@ The run site is at https://run-placemat.com. Its run page, https://run-placemat.
 
 You need Git and internet access on macOS, Linux or Windows with WSL2. RER selects this project's pinned Node **22.20.0** and pnpm **10.12.4**; you do not need to change your global Node version.
 
-Install rer, the Run Edit Run command, then start Placemat. These are the same two lines as https://run-placemat.com/run:
+Install RER, then run from your editable clone. Use this path when adapting Placemat for your business.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh
-rer dev just-every/run-placemat
+export PATH="$HOME/.local/bin:$PATH"
+git clone https://github.com/just-every/run-placemat.git
+cd run-placemat
+rer dev
 ```
 
-The installer adds rer for you alone, with its own Node if you have no Node 22 or later; if it prints an `export PATH=…` line, run that line before the second. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-placemat` does both steps in one line.
+If you already have a clone or worktree, change into its root and run `rer dev`. For a quick start from the published repository, use `rer dev just-every/run-placemat` outside your edited checkout.
 
-To start it again later, run `cd run-placemat && rer dev`.
+The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open `RER_OPEN` on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Treat the link as a credential. Some launcher versions print it again in the ready summary. Local development sends no email. A fresh installation is empty.
 
-The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Keep `RER_OPEN` private: it signs you in. Local development sends no email. A fresh installation is empty.
-
-If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
-
-For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. Use the local sign-in picker to rehearse a staff role. [People and access](docs/people-and-access.md#rehearse-locally)
+Rerun `rer dev` from the checkout to resume an interrupted launch. Use the address printed as `RER_READY`. Stop with `rer dev --stop` or Ctrl-C. For a real owner mailbox, see [Install for a real owner](RUN-LOCALLY.md#install-for-a-real-owner). For runtime download failures, see [the pinned toolchain fallback](RUN-LOCALLY.md#use-the-pinned-toolchain-from-npm).
 
 ## Run Friday dinner
 
@@ -81,10 +80,11 @@ The dry run builds and validates without provider calls. The real deploy prints 
 
 ```sh
 rer dev --stop
+rer check --profile first-party
 pnpm test:api
 rer verify
 ```
 
-The six HTTP integration tests run the real workerd/D1 implementation, with only the paid mail boundary faked. They cover the Friday flow, direct auth and CSRF, person approvals, concurrent table claims, import/undo, erasure and restore. The emitted-Worker smoke check and the run site check (`pnpm test:site`: `rer build --site`, the homepage's Run Placemat opens `/run`, every guide in `docs/site.json` is published) also run on pushes. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel; installer journeys run on release tags and nightly. No tests run during build or deploy. The suite remains below the 200-test budget.
+The API suite exercises the real workerd/D1 implementation with controlled provider boundaries. GitHub **Verify** runs the source, API, run-site and built-runtime shards. [Verification workflow](VERIFY-WORKFLOW.md)
 
-Pinned RER: **0.2.42**. Foundation: [`runeditrun/base@c7cb0613`](https://github.com/runeditrun/base/tree/c7cb0613120074c5ffca63f610533802afbda6bd). Reuse and known shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).
+The exact runner version is the `@runeditrun/rer` dev dependency in [package.json](package.json). Reuse and shared-module gaps are documented in [SOURCES.md](docs/SOURCES.md).

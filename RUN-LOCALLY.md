@@ -47,6 +47,22 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Use the pinned toolchain from npm
+
+If the runner's Node or pnpm download fails but npm can reach its registry,
+run this from the checkout. It installs both exact project versions in a
+user-owned directory and makes those binaries available in the current shell.
+
+```sh
+toolchain="$HOME/.rer/placemat-toolchain"
+npm install --prefix "$toolchain" --no-save "node@$(cat .node-version)" "$(node -p "require('./package.json').packageManager")"
+export PATH="$HOME/.local/bin:$toolchain/node_modules/.bin:$PATH"
+rer dev
+```
+
+Apply the same PATH in a new shell before running checks. The checkout's
+`package.json` also specifies the exact RER package version for project verbs.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
