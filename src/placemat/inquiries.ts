@@ -81,7 +81,7 @@ export async function publicReplyInquiry(db:D1Database,p:any){
 }
 
 async function manager(db:D1Database,actor:Actor){
- if(actor.agent||!['owner','admin'].includes(actor.role))fail(403,'A venue manager is required.')
+ if(actor.agent||actor.deviceId||!['owner','admin'].includes(actor.role))fail(403,'A venue manager is required.')
  const native=await db.prepare('SELECT role,status FROM oa_operators WHERE id=?').bind(actor.id).first<{role:string;status:string}>()
  if(!native||native.status!=='active'||native.role!==actor.role)fail(403,'An active native venue manager is required.')
 }
@@ -93,10 +93,14 @@ function staffThread(row:Inquiry){
 }
 export function staffInquiryState(s:State,actor:Actor):State{
  if(!actor.agent&&!actor.deviceId&&['owner','admin'].includes(actor.role))return s
- const inquiries=isInquiryHost(s,actor)?(s.inquiries??[]).filter(row=>row.ownerId===actor.id).map(staffThread):[]
- const audit=s.audit.map(entry=>entry.changes?.some(change=>change.kind==='inquiries')
+ const inquiries=isInquiryHost(s,actor)?(s.inquiries??[]).filter(row=>row.ownerId===actor.id&&active(row)).map(staffThread):[]
+ const visibleIds=new Set(inquiries.map(row=>row.id))
+ const audit=s.audit.filter(entry=>!entry.action.startsWith('inquiry.')||visibleIds.has(entry.subject)).map(entry=>entry.changes?.some(change=>change.kind==='inquiries')
   ?{...entry,changes:entry.changes.filter(change=>change.kind!=='inquiries')}:entry)
  return {...s,inquiries,audit}
+}
+function activeOperatorFence(db:D1Database,operatorId:string,role:string){
+ return db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role=? AND status='active') THEN 1 ELSE 0 END").bind(operatorId,role)
 }
 function offeredFit(s:State,row:Inquiry,offer:Pick<InquiryOffer,'serviceId'|'startAt'|'partySize'|'requiredArea'|'requiredAccessTags'>,now:string){
  const service=serviceBy(s,offer.serviceId)
@@ -128,7 +132,7 @@ function makeOffer(s:State,row:Inquiry,p:any,now:string):InquiryOffer{
 }
 
 /** The existing dispatcher performs its atomic save and common command audit. */
-export async function executeInquiry(s:State,actor:Actor,command:string,p:any,now:string,db:D1Database){
+export async function executeInquiry(s:State,actor:Actor,command:string,p:any,now:string,db:D1Database,before:D1PreparedStatement[]){
  const hostReply=command==='inquiry.reply'&&isInquiryHost(s,actor)
  if(!hostReply)await manager(db,actor)
  now=instant(now,'Command time')
@@ -141,10 +145,13 @@ export async function executeInquiry(s:State,actor:Actor,command:string,p:any,no
  }
  if(!row)return fail(404,'Inquiry not found.')
  if(!active(row))fail(409,'This inquiry is resolved.')
+ // The state save fences the assignment and grants. Fence native account changes in the same batch.
+ before.push(activeOperatorFence(db,actor.id,hostReply?'member':actor.role))
  if(command==='inquiry.assign'){
   const ownerId=text(p.ownerId,'Inquiry owner',100)
   const owner=await db.prepare("SELECT role FROM oa_operators WHERE id=? AND status='active'").bind(ownerId).first<{role:string}>()
-  if(!owner||!(['owner','admin'].includes(owner.role)||owner.role==='member'&&s.hostIds?.includes(ownerId)))fail(409,'Choose an active venue manager or host as inquiry owner.')
+  if(!owner||!(['owner','admin'].includes(owner.role)||owner.role==='member'&&s.hostIds?.includes(ownerId)))return fail(409,'Choose an active venue manager or host as inquiry owner.')
+  before.push(activeOperatorFence(db,ownerId,owner.role))
   row.ownerId=ownerId;if(p.replyDueAt!==undefined)row.replyDueAt=due(p.replyDueAt,now)
  }else if(command==='inquiry.reply'){
   const offerPayload=p.offer??p,hasOffer=p.offer!==undefined||p.serviceId!==undefined||p.startAt!==undefined
@@ -169,7 +176,8 @@ export async function executeInquiry(s:State,actor:Actor,command:string,p:any,no
   recordServing(booking,servingFor(s,booking.serviceId,booking.tableIds),actor.id,now,command)
   s.bookings.push(booking);s.audit.push({id:id(),at:now,actor:actor.id,action:'booking.inquiry',subject:booking.id})
   row.status='converted';row.bookingId=booking.id;row.closedAt=now;row.updatedAt=now;delete row.tokenHash
-  return {id:row.id,inquiry:row,booking,before:[guestGuard(db,{guest:{id:row.guestId},fresh:false,hashes:[]})]}
+  before.push(guestGuard(db,{guest:{id:row.guestId},fresh:false,hashes:[]}))
+  return {id:row.id,inquiry:row,booking}
  }else fail(400,'Unknown inquiry command.')
  row.updatedAt=now
  return hostReply?staffThread(row):row

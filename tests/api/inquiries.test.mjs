@@ -56,7 +56,7 @@ test('BOOK-007: required access and requested patio stay distinct; owned scoped 
 })
 
 test('ROLE-009: the assigned host replies in the guest thread and managers own offers and conversion',async()=>{
- const h=await installation();try{
+ const h=await installation();let copy;try{
   const {service}=await inquiryService(h)
   const publicCall=(name,p,status=200)=>h.api('/api/public/inquiries/'+name,p,{as:'',status})
   const manager=await h.signIn('inquiry-manager@example.test','admin')
@@ -78,7 +78,9 @@ test('ROLE-009: the assigned host replies in the guest thread and managers own o
   assert.deepEqual(hostState.inquiries.map(i=>i.id),[inquiryId])
   assert.equal(hostState.inquiries[0].tokenHash,undefined)
   assert.ok(!JSON.stringify(hostState).includes('A separate private conversation.'))
-  assert.deepEqual((await h.api('/api/state',undefined,{as:otherHost})).state.inquiries,[])
+  const otherState=(await h.api('/api/state',undefined,{as:otherHost})).state
+  assert.deepEqual(otherState.inquiries,[])
+  assert.ok(!otherState.audit.some(row=>row.subject===inquiryId||row.subject===unrelated.id))
   await h.command('inquiry.reply',reply,{as:otherHost,status:403})
   await h.command('inquiry.reply',reply,{as:reader,status:403})
   const offer={serviceId:service.id,startAt:service.startAt}
@@ -95,9 +97,11 @@ test('ROLE-009: the assigned host replies in the guest thread and managers own o
   assert.ok(!JSON.stringify((await h.api('/api/state',undefined,{as:otherHost})).state).includes(reply.message))
   const audit=(await h.api('/api/audit?subject='+inquiryId,undefined,{as:manager})).rows.find(row=>row.action==='inquiry.reply')
   assert.equal(audit.actor,hostId)
-  assert.ok(!JSON.stringify((await h.api('/api/audit?subject='+inquiryId,undefined,{as:otherHost})).rows).includes(reply.message))
+  assert.ok((await h.api('/api/audit?subject='+inquiryId,undefined,{as:host})).rows.some(row=>row.action==='inquiry.reply'))
+  assert.deepEqual((await h.api('/api/audit?subject='+inquiryId,undefined,{as:otherHost})).rows,[])
   await h.command('inquiry.assign',{...assign,ownerId:otherHostId},{as:manager})
   await h.command('inquiry.reply',reply,{as:host,status:403})
+  assert.deepEqual((await h.api('/api/state',undefined,{as:host})).state.inquiries,[])
   await h.command('inquiry.assign',assign,{as:manager})
   await h.command('team.host',{operatorId:hostId,enabled:false})
   await h.command('inquiry.reply',reply,{as:host,status:403})
@@ -107,9 +111,22 @@ test('ROLE-009: the assigned host replies in the guest thread and managers own o
   await publicCall('reply',{token,acceptOfferVersion:offered.offer.version})
   await h.command('inquiry.convert',{inquiryId},{as:host,status:403})
   await h.command('inquiry.reply',{inquiryId,message:'Thank you for accepting.'},{as:host})
+  copy=await installation({origin:'https://other-venue.example.test'})
+  await copy.api('/api/state',undefined,{as:host,status:401})
+  await copy.api('/api/public/inquiries/status',{token},{as:'',status:404})
+  const saved=(await h.api('/api/state')).state.inquiries
+  const archive=await h.api('/api/backup')
+  assert.ok(!JSON.stringify(archive).includes(token),'Only the link digest travels in the structured archive')
+  await copy.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual((await copy.api('/api/state')).state.inquiries,saved,'Restore keeps all inquiry fields')
+  const restored=await copy.api('/api/public/inquiries/status',{token},{as:''})
+  assert.deepEqual(restored.inquiry,(await publicCall('status',{token})).inquiry,'The restored private thread still opens with the original link')
   const converted=await h.command('inquiry.convert',{inquiryId},{as:manager})
   assert.equal(converted.inquiry.status,'converted');assert.equal(converted.booking.partySize,16)
   await h.command('inquiry.reply',reply,{as:host,status:409})
+  assert.deepEqual((await h.api('/api/state',undefined,{as:host})).state.inquiries,[])
+  assert.deepEqual((await h.api('/api/audit?subject='+inquiryId,undefined,{as:host})).rows,[])
+  assert.ok((await h.api('/api/audit?subject='+inquiryId,undefined,{as:manager})).rows.some(row=>row.action==='inquiry.reply'))
   await publicCall('status',{token},404)
- }finally{await h.close()}
+ }finally{if(copy)await copy.close();await h.close()}
 })

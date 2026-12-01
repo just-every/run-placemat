@@ -79,9 +79,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'service.cancel':{result=await cancelAffected(db,s,actor,p,now);break}
  case 'service.followup':{result=followupChange(s,actor,p,now);break}
  case 'inquiry.assign':case 'inquiry.reply':case 'inquiry.convert':case 'inquiry.close':{
-  result=await executeInquiry(s,actor,command,p,now,db)
-  if(result.before){before.push(...result.before);delete result.before}
-  if(actor.role==='host')before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='member') THEN 1 ELSE 0 END").bind(actor.id))
+  result=await executeInquiry(s,actor,command,p,now,db,before)
   break
  }
  case 'risk.decide':case 'risk.complete':{result=decideRisk(s,await guests(db),actor,command,p,now);break}
