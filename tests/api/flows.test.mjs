@@ -275,7 +275,9 @@ test('ACCESS-001: native roles and preparation keys enforce downloads, move-in, 
   const writes=[
    ['/api/import/dry-run',{csv}],['/api/import/apply',{csv,confirm:dry.fingerprint}],
    ['/api/import/undo',{jobId:job.id,confirm:'UNDO',fingerprint:dry.fingerprint}],
-   ['/api/restore',{archive,confirm:'RESTORE'}],['/api/agent-keys',{name:'Must be refused'}],
+   // The restore denial is tested before archive validation. The full upload
+   // below separately proves that a signed-in owner can restore the archive.
+   ['/api/restore',{archive:[],confirm:'RESTORE'}],['/api/agent-keys',{name:'Must be refused'}],
    ['/api/agent-keys/'+key.id,{},'DELETE'],
    ['/api/commands',{command:'guest.erase',payload:{guestId:guest.id,confirm:'ERASE'}}]
   ]
