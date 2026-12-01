@@ -534,10 +534,16 @@ test('Shared host stand: owner enrollment, personal PIN switch, attributed seati
 })
 
 
-test('Shared host stand idle lock is enforced by the server despite background status reads', {timeout:140000},async()=>{
- const {sharedDeviceFixture}=await import('./shared-device-fixture.mjs'),h=await installation();try{
+test('Shared host stand idle lock is enforced by the server despite background status reads',async()=>{
+ const unlockedAt=Date.now();let now=unlockedAt
+ const {sharedDeviceFixture}=await import('./shared-device-fixture.mjs'),h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now});try{
   const f=await sharedDeviceFixture(h);await f.unlock();const before=await f.floor();
-  for(let i=0;i<4;i++){await new Promise(resolve=>setTimeout(resolve,31000));const status=await h.api('/api/hoststand/status',undefined,{as:f.deviceCookie});assert.equal(status.locked,i===3,'Background status reads do not extend the two-minute lease');}
+  for(const elapsed of [31000,62000,93000,119999,120000]){
+   now=unlockedAt+elapsed
+   const status=await h.api('/api/hoststand/status',undefined,{as:f.deviceCookie})
+   assert.equal(status.locked,elapsed===120000,'Background status reads do not extend the two-minute lease')
+   if(!status.locked)assert.equal(status.lockAt,unlockedAt+120000)
+  }
   await h.api('/api/hoststand/floor',undefined,{as:f.deviceCookie,status:423});await h.api('/api/hoststand/commands',{generation:before.generation,command:'booking.stage',payload:{bookingId:f.booking.id,stage:'seated'}},{as:f.deviceCookie,status:423});assert.equal((await h.api('/api/state')).state.bookings.find(b=>b.id===f.booking.id).status,'booked');
  }finally{await h.close()}
 })
