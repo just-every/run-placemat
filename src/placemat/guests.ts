@@ -9,7 +9,7 @@ export function normalizedGuestPhone(value:string):string {
  const digits=value.replace(/\D/g,'')
  return digits.length===10?'+1'+digits:digits.length===11&&digits.startsWith('1')?'+'+digits:''
 }
-export async function guestFor(db:D1Database,p:any,actor?:Actor):Promise<{guest:Guest;fresh:boolean;hashes:string[]}>{
+export async function guestFor(db:D1Database,p:any,actor?:Actor):Promise<{guest:Guest;contactGuestId:string;fresh:boolean;hashes:string[]}>{
  const name=text(p.name,'Guest name',200),email=typeof p.email==='string'?normalizedGuestEmail(p.email):'',phone=typeof p.phone==='string'?p.phone.trim():''
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Enter a valid email.')
  if(email.length>254||phone.length>40)fail(400,'Contact details are too long.')
@@ -31,9 +31,15 @@ export async function guestFor(db:D1Database,p:any,actor?:Actor):Promise<{guest:
   resolved.set(guest.id,guest)
  }
  if(resolved.size>1)fail(409,'This email belongs to separate guest profiles. A manager must review them before booking.')
- if(resolved.size)return {guest:[...resolved.values()][0],fresh:false,hashes}
+ if(resolved.size){
+  const guest=[...resolved.values()][0]
+  // Keep consent provenance with the original contact when one profile supplied it.
+  const contactGuestId=matches.length===1?JSON.parse(matches[0].data).id:guest.id
+  return {guest,contactGuestId,fresh:false,hashes}
+ }
  const origin:GuestFieldProvenance={source:actor?'staff-observed':'guest-supplied',actor:actor?.id??null,at:new Date().toISOString()}
- return {guest:{id:id(),name,email,phone,notes:'',provenance:{name:origin,...email?{email:origin}:{},...phone?{phone:origin}:{}}},fresh:true,hashes}
+ const guestId=id()
+ return {guest:{id:guestId,name,email,phone,notes:'',provenance:{name:origin,...email?{email:origin}:{},...phone?{phone:origin}:{}}},contactGuestId:guestId,fresh:true,hashes}
 }
 const phoneDigits=(value:string)=>{const digits=value.replace(/\D/g,'');return digits.length===11&&digits.startsWith('1')?digits.slice(1):digits}
 /** Search is deliberately separate from the exact-email identity lookup above. */

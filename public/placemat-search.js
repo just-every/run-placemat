@@ -149,7 +149,11 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const form=find('[data-public-command=book]');
     const embedOrigin = document.body.dataset.embedOrigin;
     const phone = contact.phone.trim();
-    if (Object.values(smsChoices).some(Boolean) && (!/^\+?[\d(). -]+$/.test(phone) || !/^1?[0-9]{10}$/.test(phone.replace(/\D/g, '')))) {
+    const digits = phone.replace(/\D/g, '');
+    const usNumber = /^\+?[\d(). -]+$/.test(phone) &&
+      /^[2-9][0-9]{2}[2-9][0-9]{6}$/.test(digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits) &&
+      (!phone.startsWith('+') || digits.length === 11);
+    if (Object.values(smsChoices).some(Boolean) && !usNumber) {
       throw new Error('Enter a valid US phone number for texts, or clear the text choices.');
     }
     const payload = {...contact,...requests,...smsChoices, closureEmailConsent:find('[name="closureEmailConsent"]')?.checked===true, feedbackEmailConsent:find('[name="feedbackEmailConsent"]')?.checked===true, ...(embedOrigin ? {embedOrigin} : {}), ...analytics.bookingFields(), partySize: query.partySize, area: query.area,

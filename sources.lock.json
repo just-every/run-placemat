@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "321e1b8d2de4d9f1a982558a952a268429a79d5c2060d8c9b4e9d5d3a39b96a7",
+      "sha256": "ac31af41230571feb0576589c5f51ec19909206be7defe524833f9a7cc039da6",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "67748ec38940cedb2bf9342f018138f0547b424e7324a489b999ad95cbdec2a6",
+      "sha256": "2645ebdd4dcae6b56f2295cf11c56bd8d4fd4f442aa5bc7526c89bc67739e8b1",
       "executable": false
     },
     "deploy-demo.json": {
@@ -286,7 +286,7 @@
       "executable": false
     },
     "docs/data-portability.md": {
-      "sha256": "6cc65b508be51abc9eff56edb0e64f0c0f227c142f7e984e22f570fed23ad1af",
+      "sha256": "88094869538383ac9285cb206a60de34038edcd5f1e404f11a1d0575e4f0b930",
       "executable": false
     },
     "docs/deploy.md": {
@@ -902,7 +902,7 @@
       "executable": false
     },
     "public/placemat-profiles.js": {
-      "sha256": "15286f2f317b00965678f3c946361c0a974d860c395058fc6733b6ecce2b348d",
+      "sha256": "2625d972f3fc587a354ccabcfc38573ac5deed3f4f2a7445326e64a87420ade6",
       "executable": false
     },
     "public/placemat-queue-guest-views.js": {
@@ -958,7 +958,7 @@
       "executable": false
     },
     "public/placemat-search.js": {
-      "sha256": "30a0b9713bf915e8dd708c4d5ad93f975048e32bfa864b869503a128e2f3e462",
+      "sha256": "fd90d38b167fc3581ca974c03adfa804735ee49caae9d59333c94db1675d0522",
       "executable": false
     },
     "public/placemat-service-changes.js": {
@@ -4370,7 +4370,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "a3313971190270564f661c377e3e73b693ad3ef4125c95a2951f0a5728581970",
+      "sha256": "8c5b5e957a4fc2c7c43288fcce0bf8cac9be1f54188899aadf286b5ad7c746eb",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -4430,11 +4430,11 @@
       "executable": false
     },
     "src/placemat/business-export-store.ts": {
-      "sha256": "7c5507dfe2a4df32f3cb2edf70426712435c5bca4852236458f089d94b39376d",
+      "sha256": "6935170ca567cb6c70be047bd1159a03c311f3758c4101cd218977e9d92c23d8",
       "executable": false
     },
     "src/placemat/business-export.ts": {
-      "sha256": "08e080a988c4bb658a89f0f7c99c32874b838ac1c5d0ed4aa77764703c99d24f",
+      "sha256": "51ce5875d206e3469c02881733db6ae15a19cbdacbb0dbb93dea745832d2a5fb",
       "executable": false
     },
     "src/placemat/capacity.ts": {
@@ -4458,7 +4458,7 @@
       "executable": false
     },
     "src/placemat/commands.ts": {
-      "sha256": "e02d562c7357fb3312099b66f6c75eebae6fd528e02ec16cdd93ba3b8b313ad4",
+      "sha256": "7e17c8db782026d98fe1286b8da83a8e0bc6d159ef6fac9e293bed9eb93f96f4",
       "executable": false
     },
     "src/placemat/costs-archive.mjs": {
@@ -4626,7 +4626,7 @@
       "executable": false
     },
     "src/placemat/guest-merge.ts": {
-      "sha256": "5e13406217b3161b433dfe0b27bdd786173199fb317fa5a54cf7cc95285d00ad",
+      "sha256": "aa587833a8b6af9e830b56d9cd44f022e1118e724eca83981e599d6dbf4661a3",
       "executable": false
     },
     "src/placemat/guest-sms-view.ts": {
@@ -4634,7 +4634,7 @@
       "executable": false
     },
     "src/placemat/guest-sms.ts": {
-      "sha256": "58d0cd9897b588579bbef22c535bc5daf8bbfe5cb2e10fc7925de8c67d1417d1",
+      "sha256": "d65680f72f9ba4b2f6b84e73d1ca8c2b1f2f19379fad428c255e5e74f84635ed",
       "executable": false
     },
     "src/placemat/guest-state-erasure.ts": {
@@ -4642,7 +4642,7 @@
       "executable": false
     },
     "src/placemat/guests.ts": {
-      "sha256": "c88f03b4af0e8623a43bdb1271c70f347ee980a810bcfa6bbfdaad43b00dc7bf",
+      "sha256": "6faae02f414ccd924b0cbb29af518964cf59baba0e9a432fec13b78a79d7bd8d",
       "executable": false
     },
     "src/placemat/handover.ts": {
@@ -4678,7 +4678,7 @@
       "executable": false
     },
     "src/placemat/import/erase.ts": {
-      "sha256": "2d6ff47834e1ae382e90a96c4c0064a57297fe982716ddba39052ce6cb19be78",
+      "sha256": "5316d43bf115a28e8a4afca35c6a2868f6a057b3e2297bfa4557a766883259bb",
       "executable": false
     },
     "src/placemat/import/identity.ts": {
@@ -5402,7 +5402,7 @@
       "executable": false
     },
     "tests/api/guest-sms.test.mjs": {
-      "sha256": "fb0069441832b4fa7f07e14e81a679c8903a697a0299e314d43b976e8fb340f4",
+      "sha256": "d799d9eb7b5978d534e60ad4577fe42fc9399db22851476ff4b408d1afcb1d4b",
       "executable": false
     },
     "tests/api/guests.test.mjs": {

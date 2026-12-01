@@ -95,9 +95,11 @@ export default {
   await validateBookingMail(read,rows,guests)
   const bookingContacts=await read('pm_booking_contacts')
   const smsPermissions=await read('pm_guest_sms_permissions'),retainedGuests=new Set(guests.filter(row=>!JSON.parse(row.data).erased).map(row=>row.id))
-  const smsBookingIds=new Set((rows.length?JSON.parse(rows[0].data).bookings:[]).map(booking=>booking.id))
+  const smsBookings=new Map((rows.length?JSON.parse(rows[0].data).bookings:[]).map(booking=>[booking.id,booking]))
   for(const permission of smsPermissions){
-   if(!retainedGuests.has(permission.guest_id)||!smsBookingIds.has(permission.booking_id)||!/^\+1[0-9]{10}$/.test(permission.phone)
+   const booking=smsBookings.get(permission.booking_id)
+   if(!retainedGuests.has(permission.guest_id)||booking?.source!=='online'||booking.createdAt!==permission.granted_at
+    ||!/^\+1[0-9]{10}$/.test(permission.phone)
     ||permission.historical!==1||permission.policy!=='booking-sms-v1'||!['reservation','marketing'].includes(permission.purpose)
     ||!Number.isFinite(Date.parse(permission.granted_at))
     ||(permission.withdrawn_at===null?permission.withdrawal_source!==null:!Number.isFinite(Date.parse(permission.withdrawn_at))||!['guest-preferences','guest-merge'].includes(permission.withdrawal_source)))throw Error('Invalid guest SMS permission')
