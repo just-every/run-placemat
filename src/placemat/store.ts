@@ -9,11 +9,16 @@ import {captureAudit} from './audit'
 import { emptyState, fail, type State, type Guest } from './model'
 export async function load(db:D1Database):Promise<{state:State;version:number}> {
  await db.prepare('INSERT OR IGNORE INTO pm_state(id,version,data) VALUES(1,0,?)').bind(JSON.stringify(emptyState())).run()
+ return readFloor(db)
+}
+
+/** Preview callers can read a new installation without initializing it. */
+export async function readFloor(db:D1Database):Promise<{state:State;version:number}> {
  const row=await db.prepare('SELECT version,data FROM pm_state WHERE id=1').first<{version:number;data:string}>()
- const state:State=JSON.parse(row!.data)
+ const state:State=row?JSON.parse(row.data):emptyState()
  state.combinations??=[]
  state.holds=await readActiveHolds(db)
- return {state,version:row!.version}
+ return {state,version:row?.version??0}
 }
 export async function guests(db:D1Database):Promise<Guest[]> {return (await db.prepare('SELECT data FROM pm_guests ORDER BY id').all<{data:string}>()).results.map(r=>JSON.parse(r.data)).filter(g=>!g.mergedInto)}
 export async function save(db:D1Database,state:State,version:number,before:D1PreparedStatement[]=[]) {

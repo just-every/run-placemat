@@ -1,3 +1,4 @@
+import {openTableForm,openTablePreview,openTableMappings} from './placemat-opentable.js'
 import {templateSettings,reminderPreview} from './placemat-message-templates.js'
 import {renderExperiences} from './placemat-experiences.js'
 import {mountReportSchedules} from './placemat-report-schedules.js'
@@ -60,6 +61,7 @@ let onboardingRules;
 let openingBookingIds, bookOpenedAt;
 const isNewBooking = booking => openingBookingIds && !openingBookingIds.has(booking.id);
 const newBookingMarker = booking => isNewBooking(booking) ? '<span class="badge" data-new-booking>New</span>' : '';
+let openTableInput,openTablePlan;
 let data, state, actor, serviceId = '', floorTime = '', guestQuery = '', importPlan, importCsv = '';
 const outage=createOutage({api,esc,field,select});
 const isPublic = document.body.dataset.page === 'public';
@@ -113,7 +115,7 @@ async function loadStaff(polling = false) {
   if (!state.services.some(s => s.id === serviceId)) { serviceId = state.services[0]?.id || ''; floorTime = ''; }
   if (!floorTime && service()) floorTime = floorStart(service());
   $('#venue-name').textContent = state.venue.name; $('#venue-zone').textContent = `${state.venue.timezone} · ${actor.agent ? 'Agent preparation access' : actor.role === 'member' ? 'Read-only access' : 'Live operations'}`;
-  const floorReady=renderFloor(); renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
+  const floorReady=renderFloor(); renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(); renderApprovals(polling); renderSettings(polling); renderMoveIn(polling); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
   await Promise.all([floorReady,guestsReady]);
   floorSync.synced(data.version);
   outage.mount(state,actor);
@@ -159,7 +161,7 @@ function renderBookings() {
   const rows = state.bookings.filter(b => b.serviceId === serviceId).sort((a,b) => a.startAt.localeCompare(b.startAt));
   const covers = rows.filter(b => !['cancelled','no-show'].includes(b.status)).reduce((n,b) => n+b.partySize,0);
   const s = service();
-  $('#bookings-list').innerHTML = (canIntake()?phoneIntake({...s,timezone:zone()},data.guests,{esc,form,field,select,localTime}):'')+`<div class="split-heading"><h2>Bookings</h2><span class="badge">${covers} / ${s.coverLimit} covers</span></div><p class="help" data-new-booking-count role="status" aria-live="polite">${rows.filter(isNewBooking).length} new since this view opened · ${esc(time(bookOpenedAt))}. Markers remain until you reopen the page.</p>${rows.length ? `<div class="table-scroll"><table class="bookings-table"><thead><tr><th>Guest</th><th>Arrival / end</th><th>Party / tables</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map(b => `<tr><td><strong>${esc(guest(b.guestId)?.name || 'Erased guest')}</strong> ${newBookingMarker(b)}<br><span class="muted">${esc(sourceLabel(b))}</span>${data.bookingContacts?.[b.id]?`<p class="help">Reservation contact: ${esc(data.bookingContacts[b.id].name)} · ${esc(data.bookingContacts[b.id].email)}${data.bookingContacts[b.id].phone?' · '+esc(data.bookingContacts[b.id].phone):''}</p>`:''}${profileSummary(guest(b.guestId),{esc,who,time})}${requestSummary(b.requests,esc)}${preorderSummary(b.preorders,esc)}</td><td>${esc(time(b.startAt))}<br><span class="muted">until ${esc(time(b.endAt))}${b.setupStartAt&&b.setupStartAt<b.startAt?`<br>Setup from ${esc(time(b.setupStartAt))}`:''}${b.cleanupEndAt>b.endAt?`<br>Reset until ${esc(time(b.cleanupEndAt))}`:''}</span></td><td>${b.partySize} guests<br>${esc(tableNames(b.tableIds))}<br><span class="muted">${esc(servingLabel(b))}</span></td><td>${badge((data.serviceStages?.[b.id]?.serviceStatus||b.status).replaceAll('-',' '))}${warningLabel(b,{esc})}</td><td><div class="actions">${canOperateFloor()?button('Update service','service-status',b.id):''}${canEdit() ? `<a href="/api/calendar/${encodeURIComponent(b.id)}">Calendar</a>` : ''}${canOperateFloor() || actor?.agent ? button(canOperateFloor()?'Change assignment':'Prepare reassignment','reassign',b.id):button('Assignment history','reassign',b.id)}${b.assignmentLocked?' <span class="badge">Locked</span>':''}</div></td></tr>`).join('')}</tbody></table></div>` : empty('No bookings for this service yet. Share the guest booking page or add a walk-in.')}<div id="bookings-pacing"></div><div id="reassignment">${assignmentId&&state.bookings.find(b=>b.id===assignmentId)?renderAssignment(assignmentId):''}</div><div id="service-status-editor">${serviceStatusId&&canOperateFloor()&&state.bookings.find(b=>b.id===serviceStatusId)?statusEditor(state.bookings.find(b=>b.id===serviceStatusId),state,data.serviceStages?.[serviceStatusId],{esc,form,select,field,who,time}):''}</div>${canSeat() && s.status === 'published' && !s.closedAt ? `<details><summary>Add a walk-in</summary>${form('booking.walkin', serviceField() + personFields() + startField() + tableField() + field('Required table access tags (comma separated)','requiredAccessTags') + field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"'), 'Seat walk-in')}</details>` : ''}`;
+  $('#bookings-list').innerHTML = (canIntake()?phoneIntake({...s,timezone:zone()},data.guests,{esc,form,field,select,localTime}):'')+`<div class="split-heading"><h2>Bookings</h2><span class="badge">${covers} / ${s.coverLimit} covers</span></div><p class="help" data-new-booking-count role="status" aria-live="polite">${rows.filter(isNewBooking).length} new since this view opened · ${esc(time(bookOpenedAt))}. Markers remain until you reopen the page.</p>${rows.length ? `<div class="table-scroll"><table class="bookings-table"><thead><tr><th>Guest</th><th>Arrival / end</th><th>Party / tables</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map(b => `<tr><td><strong>${esc(guest(b.guestId)?.name || 'Erased guest')}</strong> ${newBookingMarker(b)}<br><span class="muted">${esc(sourceLabel(b))}</span>${b.openTable?.notes?`<p class="help">OpenTable note · ${esc(b.openTable.notes)}</p>`:''}${data.bookingContacts?.[b.id]?`<p class="help">Reservation contact: ${esc(data.bookingContacts[b.id].name)} · ${esc(data.bookingContacts[b.id].email)}${data.bookingContacts[b.id].phone?' · '+esc(data.bookingContacts[b.id].phone):''}</p>`:''}${profileSummary(guest(b.guestId),{esc,who,time})}${requestSummary(b.requests,esc)}${preorderSummary(b.preorders,esc)}</td><td>${esc(time(b.startAt))}<br><span class="muted">until ${esc(time(b.endAt))}${b.setupStartAt&&b.setupStartAt<b.startAt?`<br>Setup from ${esc(time(b.setupStartAt))}`:''}${b.cleanupEndAt>b.endAt?`<br>Reset until ${esc(time(b.cleanupEndAt))}`:''}</span></td><td>${b.partySize} guests<br>${esc(tableNames(b.tableIds))}<br><span class="muted">${esc(servingLabel(b))}</span></td><td>${badge((data.serviceStages?.[b.id]?.serviceStatus||b.status).replaceAll('-',' '))}${warningLabel(b,{esc})}</td><td><div class="actions">${canOperateFloor()?button('Update service','service-status',b.id):''}${canEdit() ? `<a href="/api/calendar/${encodeURIComponent(b.id)}">Calendar</a>` : ''}${canOperateFloor() || actor?.agent ? button(canOperateFloor()?'Change assignment':'Prepare reassignment','reassign',b.id):button('Assignment history','reassign',b.id)}${b.assignmentLocked?' <span class="badge">Locked</span>':''}</div></td></tr>`).join('')}</tbody></table></div>` : empty('No bookings for this service yet. Share the guest booking page or add a walk-in.')}<div id="bookings-pacing"></div><div id="reassignment">${assignmentId&&state.bookings.find(b=>b.id===assignmentId)?renderAssignment(assignmentId):''}</div><div id="service-status-editor">${serviceStatusId&&canOperateFloor()&&state.bookings.find(b=>b.id===serviceStatusId)?statusEditor(state.bookings.find(b=>b.id===serviceStatusId),state,data.serviceStages?.[serviceStatusId],{esc,form,select,field,who,time}):''}</div>${canSeat() && s.status === 'published' && !s.closedAt ? `<details><summary>Add a walk-in</summary>${form('booking.walkin', serviceField() + personFields() + startField() + tableField() + field('Required table access tags (comma separated)','requiredAccessTags') + field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"'), 'Seat walk-in')}</details>` : ''}`;
 }
 function renderAssignment(id) {return assignmentEditor(state.bookings.find(b=>b.id===id),state,data.version,{esc,guest,time,form,field,select,tableField,who,tableNames,canOperate:canOperateFloor(),canPrepare:canPrepare()});}
 function serviceTime(value){const offset=new Intl.DateTimeFormat('en-US',{timeZone:zone(),timeZoneName:'shortOffset'}).formatToParts(new Date(value)).find(p=>p.type==='timeZoneName')?.value;return `${time(value)} (${offset})`;}
@@ -195,7 +197,7 @@ async function renderGuestResults(expanded=expandedGuests()) {
   if(query!==guestQuery)return;
   $('#guest-results').innerHTML = rows.map(g => {
     const visits = [...(g.history || []), ...state.bookings.filter(b => b.guestId === g.id).map(b => ({date:b.startAt, partySize:b.partySize, status:b.status}))].sort((a,b) => b.date.localeCompare(a.date));
-    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
+    return `<details class="card guest"${expanded.includes(g.id)?' open':''}><summary><span class="guest-name">${esc(g.name)}</span> <span class="muted">${esc([g.email, g.phone].filter(Boolean).join(' · '))}</span></summary><div class="guest-body"><div class="guest-visits"><p>${visits.length} recorded visits</p>${visits.length ? `<ul class="visits">${visits.map(v => `<li><span>${esc(v.date.length === 10 ? v.date : time(v.date))} · ${v.partySize} guests</span>${badge(v.status)}</li>`).join('')}</ul>` : ''}</div><div class="guest-notes">${g.openTable?`<p class="help">OpenTable email status · ${esc(g.openTable.consentStatus??'Unknown')} (export status only)${g.openTable.visitCount===undefined?'':` · ${g.openTable.visitCount} reported visits`}</p>`:''}${guestProfile(g,{esc,who,time,canEdit:canEdit(),form,field,select})}<button type="button" data-action="guest-review" data-id="${esc(g.id)}" aria-expanded="false">Review possible duplicates</button><div data-guest-review aria-live="polite"></div>${canEdit()?`<button type="button" class="secondary" data-action="guest-merge-journal" data-id="${esc(g.id)}" aria-expanded="false">Review merge journal</button><div data-merge-journal aria-live="polite"></div>`:''}</div></div>${isOwner() ? `<details><summary>Erase personal details</summary><p class="help">Erases this guest’s personal details and notes, including reviewed aliases and unresolved merged identities. Merge snapshots are removed and reversal becomes unavailable. Booking records remain anonymous.</p>${form('guest.erase', `<input type="hidden" name="guestId" value="${esc(g.id)}">${field('Type ERASE to confirm','confirm','text','','required pattern="ERASE" autocomplete="off"')}`, 'Erase guest')}</details>` : ''}</details>`;
   }).join('') || empty(guestQuery ? 'No guests match your search.' : 'Guests appear here after a booking, walk-in, waitlist entry or import.');
 }
 async function loadGuestReview(button) {
@@ -238,9 +240,21 @@ function renderSettings(polling=false) {
   if(canEdit())api('/api/hoststand/security-events').then(result=>{const target=$('#host-security-events');if(target)target.innerHTML=result.events.map(e=>`<p>${esc(e.action)} · ${esc(time(e.at))}${e.operator_id?' · '+esc(e.operator_id):''}</p>`).join('')||'<p>No host-stand security events.</p>'}).catch(error=>notice(error.message,'error'));
   if(isOwner())api('/api/hoststand/devices').then(result=>{const target=$('#registered-devices');if(target)target.innerHTML=result.devices.map(d=>`<article class="card"><strong>${esc(d.label)}</strong><p>${d.revoked_at?'Revoked':'Active'} · Expires ${esc(time(d.expires_at))}</p>${d.revoked_at?'':(Date.parse(d.expires_at)||Number(d.expires_at))<=Date.now()+7*86400000?'<p role="status">Lease renewal due: expires within seven days.</p>':''}${d.revoked_at?'':form('hoststand.renew',`<input type="hidden" name="deviceId" value="${esc(d.id)}">`+field('Renew lease (days)','days','number',30,'required min="1" max="30"'),'Renew host stand')+button('Revoke device','device-revoke',d.id)}</article>`).join('')}).catch(error=>notice(error.message,'error'));
 }
-function renderMoveIn() {
-  $('#move-in-content').innerHTML = isOwner() ? `<p class="help">Tablein guest CSV. Required header: <code>guest_id,name,email,phone,notes,visit_date,party_size,visit_status</code>. Repeated guest IDs combine visit history. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details><summary>Import journal & undo</summary><p class="help">Undo removes only records written by an import, subject to the server’s integrity checks.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
+function renderMoveIn(polling) {
+  if(polling && $('#move-in-content').hasChildNodes())return;
+  $('#move-in-content').innerHTML = isOwner() ? `${openTableForm({esc,timezone:zone()})}<details><summary>Tablein guest history</summary><p class="help">Tablein guest CSV. Required header: <code>guest_id,name,email,phone,notes,visit_date,party_size,visit_status</code>. Repeated guest IDs combine visit history. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details><summary>Import journal & undo</summary><p class="help">Undo removes only records written by an import, subject to the server’s integrity checks.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
   if (importPlan && isOwner()) renderImportPlan();
+  if(openTablePlan&&isOwner())renderOpenTablePlan();
+}
+function renderOpenTablePlan(){
+  $('#opentable-plan').innerHTML=openTablePlan?openTablePreview(openTablePlan,{esc,select,button}):'';
+}
+async function previewOpenTable(input){
+  openTablePlan=undefined;renderOpenTablePlan();
+  openTableInput=input;
+  openTablePlan=(await api('/api/import/opentable/dry-run',input)).result;
+  renderOpenTablePlan();
+  notice(openTablePlan.canApply?'OpenTable preview ready for approval.':'Review the OpenTable CSV row report.',openTablePlan.canApply?'success':'error');
 }
 function renderImportPlan() {
   const plan = importPlan;
@@ -323,6 +337,11 @@ async function submitForm(el) {
   if (command === 'embed.origins') payload.origins = parseOrigins(payload.origins);
   if (command === 'analytics.settings') { await execute(command, analyticsPayload(el)); await loadStaff(); notice('Saved successfully.', 'success'); return; }
   if (command === 'analytics.remove-key') { await execute(command, payload); await loadStaff(); notice('Saved key removed.', 'success'); return; }
+  if(command==='opentable.preview'){
+    const [guestbook,reservations]=await Promise.all([payload.guestbook.text(),payload.reservations.text()]);
+    return previewOpenTable({guestbook,reservations});
+  }
+  if(command==='opentable.map')return previewOpenTable({...openTableInput,...openTableMappings(el)});
   if (command === 'import.preview') {
     importCsv = await payload.csvFile.text();
     importPlan = (await api('/api/import/dry-run',{csv:importCsv})).result;
@@ -384,6 +403,14 @@ document.addEventListener('submit', event => {
 document.addEventListener('change', event => {
   selectReturningGuest(event);
   const el = event.target;
+  if(el.closest('form[data-command="opentable.preview"]')){
+    openTableInput=undefined;openTablePlan=undefined;renderOpenTablePlan();
+  }
+  if(el.closest('form[data-command="opentable.map"]')){
+    const approval=$('#opentable-confirm'),apply=$('[data-action="opentable-apply"]');
+    if(approval){approval.checked=false;approval.disabled=true;}
+    if(apply)apply.disabled=true;
+  }
   if (el.name === 'floor-service') { serviceStatusId='';assignmentId='';floorSection='';floorServer='';serviceId = el.value; floorTime = floorStart(service()); renderFloor(); renderWaitlist(); renderApprovals(); }
   if (el.name === 'floor-section') { floorSection=el.value; renderRoom(); }
   if (el.name === 'floor-server') { floorServer=el.value; renderRoom(); }
@@ -454,6 +481,13 @@ document.addEventListener('click', event => {
     if (action === 'reminders') await prepare('reminders',{serviceId:id,language:document.querySelector('[name=reminderLanguage]').value},'Prepare a reminder batch for this service for export to the venue’s own sender.');
     if (['approve','decline'].includes(action)) { await execute(`proposal.${action}`,{proposalId:id}); await loadStaff(); notice(action === 'approve' ? 'Plan approved and applied.' : 'Plan declined.', 'success'); }
     if (action === 'revoke-key') { await api(`/api/agent-keys/${encodeURIComponent(id)}`,{},'DELETE'); await loadStaff(); notice('Key revoked.', 'success'); }
+    if(action==='opentable-apply'){
+      if(!openTablePlan?.canApply||!$('#opentable-confirm')?.checked)throw new Error('Confirm that you reviewed the OpenTable import plan.');
+      const result=(await api('/api/import/opentable/apply',{...openTableInput,confirm:openTablePlan.fingerprint})).result;
+      openTablePlan=undefined;openTableInput=undefined;
+      await loadStaff();
+      notice(result.replayed?'These OpenTable records were already reconciled.':'OpenTable import applied. Review your reservations on the floor.','success');
+    }
     if (action === 'import-apply') {
       if (!$('#import-confirm')?.checked) throw new Error('Confirm that you reviewed the import plan before applying it.');
       const result = (await api('/api/import/apply',{csv:importCsv,confirm:importPlan.fingerprint})).result;
