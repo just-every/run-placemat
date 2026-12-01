@@ -1,5 +1,7 @@
 import { Problem,type Actor,type Booking,type State } from '../model'
 import { localResolver } from '../local-time'
+import { checkBookingSlot } from '../availability'
+import { sameTables } from '../combinations'
 import { ruleFor } from '../booking-rules'
 import { readFloor,save } from '../store'
 import { fitAt } from '../turn-fit'
@@ -38,7 +40,7 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
  const diagnostics:{severity:string;code:string;message:string;location:{artifact:string;row:number}}[]=[]
  const report:Report=({file,line},severity,code,message)=>diagnostics.push({severity,code,message,location:{artifact:file,row:line}})
  const source=readOpenTableCsv(guestbook,reservations,report)
- const people=await reconcileGuests(db,source.guests,report)
+ const {changes:people,versions}=await reconcileGuests(db,source.guests,report)
  const now=new Date().toISOString(),timezone=state.venue.timezone,resolveTime=localResolver(timezone)
  const open=state.services.filter(service=>service.status==='published'&&!service.closedAt&&service.endAt>now)
  const physical=state.tables.filter(table=>!table.retiredAt&&!table.inventoryKind)
@@ -56,11 +58,21 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
   ids.set(row.sourceId,row.row)
  }
 
+ let excludedReservations=0
  const arrivals=source.bookings.flatMap(row=>{
-  if(!row.bookable)return []
+  if(!row.bookable){
+   if(row.valid){
+    excludedReservations++
+    report(row.row,'warning','INACTIVE_RESERVATION','This reservation is inactive and will not be imported.')
+   }
+   return []
+  }
   try{
    const time=resolveTime(row.localDate,row.localTime,row.offset||undefined)
-   return time.at>now?[{...row,...time}]:[]
+   if(time.at>now)return [{...row,...time}]
+   excludedReservations++
+   report(row.row,'warning','PAST_RESERVATION','This arrival has passed. The reservation and its details will not be imported.')
+   return []
   }catch(error){
    if(!(error instanceof Problem))throw error
    report(row.row,'error','LOCAL_TIME',error.message)
@@ -102,15 +114,18 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
   const existing=state.bookings.find(booking=>booking.id===bookingId)
   if(existing){
    if(existing.openTable?.sourceHash!==sourceHash||existing.guestId!==guest.id)report(row.row,'error','RESERVATION_CHANGED','This reservation ID was already imported with different details. Review the existing reservation on the floor.')
+   else if(existing.status!=='booked'||existing.startAt!==row.at||existing.partySize!==row.covers||existing.serviceId!==service.id||!sameTables(existing.tableIds,tableIds))report(row.row,'error','RESERVATION_DIVERGED','The reservation was edited after import. Reconcile the existing booking on the floor and remove this row from the import.')
    else allocations.push({booking:existing,row:row.row,existing:true,guestName:guest.name})
    continue
   }
   try{
    if(ledger.bookings.some(b=>b.guestId===guest.id&&b.startAt===row.at&&!['cancelled','no-show'].includes(b.status)))throw new Problem(409,'This guest already has a reservation at this time. Review the existing reservation on the floor.')
-   if(ruleFor(service,'online').blockedStarts.includes(row.at))throw new Problem(409,'This arrival time is blocked. Review the service before importing.')
+   const rule=ruleFor(service,'online')
+   checkBookingSlot(service,row.at,rule.slotMinutes)
+   if(rule.blockedStarts.includes(row.at))throw new Problem(409,'This arrival time is blocked. Review the service before importing.')
    const {tables:_,...slot}=fitAt(ledger,service,row.covers,row.at,tableIds,[],false,'opentable')
    const booking:Booking={id:bookingId,serviceId:service.id,guestId:guest.id,partySize:row.covers,...slot,tableIds,status:'booked',source:'opentable',createdAt:now,
-    openTable:{sourceId:row.sourceId,sourceHash,localDate:row.localDate,localTime:row.localTime,offset:row.offset,notes:row.notes}}
+    openTable:{sourceId:row.sourceId,sourceHash,localDate:row.localDate,localTime:row.localTime,offset:row.offset,timezone,notes:row.notes}}
    const [serving]=checkStaffing(ledger,[booking],now)
    recordServing(booking,serving,actor.id,now,action)
    ledger.bookings.push(booking)
@@ -134,15 +149,15 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
   optedIn:consent('opted-in'),optedOut:consent('opted-out'),unknown:consent(undefined),
  }
  const preview={
-  timezone,counts,days,excludedReservations:source.bookingRows-arrivals.length,
+  timezone,counts,days,excludedReservations,
   mappings:{services:[...services.values()],tables:[...tables.values()]},tableChoices,diagnostics,
   guests:[...people.entries()].map(([sourceId,{row,guest,prior,changed}])=>({row:row.line,sourceId,name:guest.name,email:guest.email,phone:guest.phone,tags:guest.profile?.tags??[],notes:guest.notes,
    consentStatus:guest.openTable?.consentStatus,visitCount:guest.openTable?.visitCount,change:prior?(changed?'Update existing':'Already reconciled'):'New guest'})),
   bookings:allocations.map(({booking,row,existing,guestName})=>({row:row.line,sourceId:booking.openTable?.sourceId,guestName,serviceId:booking.serviceId,service:state.services.find(s=>s.id===booking.serviceId)?.name,
    tableIds:booking.tableIds,tables:booking.tableIds.map(id=>state.tables.find(table=>table.id===id)?.label??id),startAt:booking.startAt,endAt:booking.endAt,setupStartAt:booking.setupStartAt,cleanupEndAt:booking.cleanupEndAt,
-   serverId:booking.serverId,sectionId:booking.sectionId,localDate:booking.openTable?.localDate,localTime:booking.openTable?.localTime,offset:booking.openTable?.offset,notes:booking.openTable?.notes,partySize:booking.partySize,status:booking.status,existing})),
+   serverId:booking.serverId,sectionId:booking.sectionId,localDate:booking.openTable?.localDate,localTime:booking.openTable?.localTime,offset:booking.openTable?.offset,timezone:booking.openTable?.timezone??timezone,notes:booking.openTable?.notes,partySize:booking.partySize,status:booking.status,existing})),
  }
- const fingerprint=sha256(canonicalJson(JSON.parse(JSON.stringify({inputHash,preview,people:[...people.values()].map(({guest,prior})=>({guest,version:prior?.version}))}))))
+ const fingerprint=sha256(canonicalJson(JSON.parse(JSON.stringify({inputHash,principal:actor.id,preview,people:[...people.values()].map(({guest,prior})=>({guest,version:prior?.version}))}))))
  const canApply=!diagnostics.some(diagnostic=>diagnostic.severity==='error')
  if(!apply)return {...preview,fingerprint,canApply}
  if(confirm!==fingerprint)throw new Problem(409,'The OpenTable preview changed. Preview again to review the current rows and floor.')
@@ -153,7 +168,7 @@ export async function openTableMoveIn(db:D1Database,input:Record<string,unknown>
  const authority=db.prepare(`INSERT INTO pm_assertions(ok) SELECT CASE WHEN (${auth.sql}) THEN 1 ELSE 0 END`).bind(...auth.params??[])
  const previous=state.audit
  ledger.audit=[...previous,{id:'opentable-'+fingerprint,subject:inputHash,action,actor:actor.id,at:now,changes:changes.filter(change=>change.changed).map(({guest})=>({kind:'guests',id:guest.id,before:null,after:{imported:true}}))}]
- try{await save(db,ledger,version,[authority,...guestChanges(db,changes)])}
+ try{await save(db,ledger,version,[authority,...guestChanges(db,changes,versions)])}
  catch(error){if(error instanceof Problem&&error.status===409&&replay((await readFloor(db)).state))return {replayed:true};throw error}
  return {replayed:false,counts}
 }

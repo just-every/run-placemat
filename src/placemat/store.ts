@@ -18,13 +18,15 @@ export async function readFloor(db:D1Database):Promise<{state:State;version:numb
  const state:State=row?JSON.parse(row.data):emptyState()
  state.combinations??=[]
  state.holds=await readActiveHolds(db)
- return {state,version:row?.version??0}
+ return {state,version:row?.version??-1}
 }
 export async function guests(db:D1Database):Promise<Guest[]> {return (await db.prepare('SELECT data FROM pm_guests ORDER BY id').all<{data:string}>()).results.map(r=>JSON.parse(r.data)).filter(g=>!g.mergedInto)}
 export async function save(db:D1Database,state:State,version:number,before:D1PreparedStatement[]=[]) {
- const previous=await db.prepare('SELECT data FROM pm_state WHERE id=1 AND version=?').bind(version).first<{data:string}>()
- if(!previous)fail(409,'The floor changed. Refresh and review the current availability.')
- const prior:State=JSON.parse(previous!.data);prior.holds=await readActiveHolds(db)
+ const uninitialized=version===-1
+ const previous=uninitialized?null:await db.prepare('SELECT data FROM pm_state WHERE id=1 AND version=?').bind(version).first<{data:string}>()
+ if(!uninitialized&&!previous)fail(409,'The floor changed. Refresh and review the current availability.')
+ const prior:State=previous?JSON.parse(previous.data):emptyState()
+ prior.holds=await readActiveHolds(db)
  const releases=prior.bookings.filter(b=>['booked','seated'].includes(b.status)).filter(b=>!state.bookings.some(n=>n.id===b.id&&['booked','seated'].includes(n.status))).map(b=>b.id)
  const releaseFence=releases.length?await assertPaymentReleaseAllowed(db,releases):undefined
  assertExperienceCommitments(prior,state)
@@ -33,9 +35,15 @@ export async function save(db:D1Database,state:State,version:number,before:D1Pre
  assertHeldConfiguration(prior,state)
  const {holds,...persisted}=state
  captureAudit(prior,persisted)
- const fence=db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(version)
+ const fence=uninitialized
+  ?db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM pm_state WHERE id=1) THEN 1 ELSE 0 END')
+  :db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(version)
+ const data=JSON.stringify(persisted)
+ const write=uninitialized
+  ?db.prepare('INSERT INTO pm_state(id,version,data) VALUES(1,1,?)').bind(data)
+  :db.prepare('UPDATE pm_state SET data=?,version=version+1 WHERE id=1 AND version=?').bind(data,version)
  let out:D1Result[]
- try{out=await db.batch([fence,...(releaseFence?[releaseFence]:[]),...before,...reservationEvents(db,prior,state),db.prepare('DELETE FROM pm_assertions'),db.prepare('UPDATE pm_state SET data=?,version=version+1 WHERE id=1 AND version=?').bind(JSON.stringify(persisted),version)])}
+ try{out=await db.batch([fence,...(releaseFence?[releaseFence]:[]),...before,...reservationEvents(db,prior,state),db.prepare('DELETE FROM pm_assertions'),write])}
  catch(error){if(/pm_assertions|CHECK constraint failed/.test(String(error)))fail(409,'The floor or authority changed. Refresh and review before saving.');throw error}
  if(out.at(-1)!.meta.changes!==1) fail(409,'The floor changed. Refresh and review the current availability.')
 }

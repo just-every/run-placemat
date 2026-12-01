@@ -38,6 +38,8 @@ test('MIG-002 previews, reconciles and atomically publishes exactly one OpenTabl
   assert.equal(plan.bookings[0].startAt,s.startAt)
   assert.equal(plan.bookings[0].localTime,'18:00')
   assert.equal(plan.bookings[0].offset,'+10:00')
+  assert.equal(plan.bookings[0].timezone,'Australia/Brisbane')
+  assert.ok(plan.diagnostics.some(d=>d.code==='INACTIVE_RESERVATION'&&d.location.row===4))
   const admin=await h.signIn('opentable-admin@example.test','admin')
   await h.api(root+'/dry-run',input,{as:admin,status:403})
   await h.api(root+'/apply',{...input,confirm:plan.fingerprint},{as:admin,status:403})
@@ -73,6 +75,15 @@ test('MIG-002 previews, reconciles and atomically publishes exactly one OpenTabl
   assert.ok(repeated.bookings.every(b=>b.existing))
   assert.equal((await h.api(root+'/apply',{...input,confirm:repeated.fingerprint})).result.replayed,true)
   assert.deepEqual(await database(h),snapshot,'A fresh approval of already reconciled rows writes nothing')
+  const unknownConsent={...input,guestbook:guestbook.replace(',Yes,3,',',unknown,3,')}
+  const unknownPlan=await preview(h,unknownConsent)
+  assert.deepEqual(unknownPlan.counts.unknown,{exported:1,reconciled:1})
+  await h.api(root+'/apply',{...unknownConsent,confirm:unknownPlan.fingerprint})
+  assert.equal((await floor(h)).guests.find(g=>g.id===ada.id).openTable.consentStatus,undefined)
+  await h.command('booking.status',{bookingId:imported[0].id,status:'cancelled'})
+  const edited=await preview(h,input)
+  assert.equal(edited.canApply,false)
+  assert.deepEqual(edited.diagnostics.filter(d=>d.code==='RESERVATION_DIVERGED').map(d=>d.location.row),[2])
   await h.command('guest.erase',{guestId:ada.id,confirm:'ERASE'})
   const erased=await floor(h)
   assert.equal(erased.state.bookings.find(b=>b.id===imported[0].id).openTable,undefined)
@@ -101,6 +112,12 @@ test('MIG-002 gives physical CSV row numbers for conflicting guests, venue scope
   assert.ok(overlapping.diagnostics.some(d=>d.code==='ALLOCATION_CONFLICT'&&d.location.row===3&&/occupied/.test(d.message)))
   await h.api(root+'/apply',{...doubleBooked,confirm:overlapping.fingerprint},{status:422})
   assert.deepEqual(await database(h),start,'A conflict cannot partially import otherwise valid rows')
+  const offSlot=await preview(h,{...input,reservations:reservations.replace('6:00 PM','6:05 PM')})
+  assert.equal(offSlot.canApply,false)
+  assert.ok(offSlot.diagnostics.some(d=>d.code==='ALLOCATION_CONFLICT'&&d.location.row===2&&/15-minute/.test(d.message)))
+  const mixedIds=await preview(h,{...input,reservations:reservations.split('\n').map((row,index)=>row+','+['Restaurant ID','venue-a','venue-b','venue-a'][index]).join('\n')})
+  assert.equal(mixedIds.canApply,false)
+  assert.ok(mixedIds.diagnostics.some(d=>d.code==='MULTIPLE_VENUES'&&d.location.row===3))
   const ready=await preview(h,input)
   assert.equal(ready.canApply,true)
   const hold={requestId:randomUUID(),token:randomBytes(32).toString('hex'),booking:publicGuest(s,2)}
@@ -129,4 +146,40 @@ test('MIG-002 dry run on an untouched installation leaves its floor uninitialize
   assert.equal(blocked.canApply,false)
   assert.deepEqual(await database(h),before)
  }finally{await h.close()}
+})
+
+
+test('MIG-002 reports unsupported populated columns and imports a Guestbook on a fresh installation',async()=>{
+ const h=await installation(),other=await installation({origin:'https://other-venue.example.test'})
+ try{
+  const input={
+   guestbook:'Guest ID,Name,Email Opt-In,Last Visit,Guest Tier\ng-1,Ada Reed,Yes,2026-06-25,\ng-2,Morgan Lin,No,,Loyal',
+   reservations:'Reservation ID,Guest ID,Date,Time,Service,Table,Covers,Status,Experience,Payment Reference',
+  }
+  const member=await h.signIn('opentable-member@example.test')
+  const before=await database(h),otherBefore=await database(other)
+  await h.api(root+'/dry-run',input,{as:member,status:403})
+  assert.deepEqual(await database(h),before)
+  assert.deepEqual(before.pm_state,[])
+  const plan=await preview(h,input)
+  assert.equal(plan.canApply,true,JSON.stringify(plan.diagnostics))
+  assert.deepEqual(plan.counts.reservations,{exported:0,reconciled:0})
+  const warnings=plan.diagnostics.filter(d=>d.code==='UNSUPPORTED_COLUMNS')
+  assert.deepEqual(warnings.map(d=>d.location),[{artifact:'Guestbook CSV',row:2},{artifact:'Guestbook CSV',row:3}])
+  assert.match(warnings[0].message,/Last Visit/)
+  assert.match(warnings[1].message,/Guest Tier/)
+  assert.doesNotMatch(JSON.stringify(plan),/2026-06-25|Loyal/)
+  const approved={...input,confirm:plan.fingerprint}
+  await other.api(root+'/apply',approved,{as:h.cookie,status:401})
+  await other.api(root+'/apply',approved,{status:409})
+  assert.deepEqual(await database(other),otherBefore)
+  assert.deepEqual(await database(h),before)
+  const [one,two]=await Promise.all([h.api(root+'/apply',approved),h.api(root+'/apply',approved)])
+  assert.deepEqual([one.result.replayed,two.result.replayed].sort(),[false,true])
+  const state=await floor(h)
+  assert.equal(state.guests.length,2)
+  assert.equal(state.state.bookings.length,0)
+  assert.equal(state.state.audit.filter(entry=>entry.action==='import.opentable').length,1)
+  assert.doesNotMatch(JSON.stringify(await database(h)),/2026-06-25|Loyal/)
+ }finally{await h.close();await other.close()}
 })

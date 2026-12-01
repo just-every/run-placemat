@@ -1,6 +1,6 @@
 The venue owner can bring a single restaurant’s OpenTable Guestbook and future reservations into Placemat. Open **Move in**, select both CSV files, and press **Preview OpenTable import**. Publish the dated services and add your tables first. The preview lets you map the source service on each local date and the source table labels to destinations on your floor.
 
-Review the CSV row report, correct the files or mapping, and preview again. The reconciliation shows the source and matched counts for guests, future reservations, covers, tags, notes, and email opt-in status. Check the guest and reservation previews, then approve the plan to apply it in a single save. The approved reservations appear on the floor and in the service timeline. A retry of the same approval cannot create another copy.
+Review the CSV row report for excluded reservations and populated columns that require separate reconciliation. Correct any errors in the files or mapping, then preview again. The reconciliation shows the source and matched counts for guests, future reservations, covers, tags, notes, and email opt-in status. Check the guest and reservation previews, then approve the plan to apply it in a single save. The approved reservations appear on the floor and in the service timeline. A retry of the same approval cannot create another copy.
 
 See the [OpenTable CSV formats](MOVE-IN.md#opentable-guestbook-and-future-reservations) for supported columns and sample rows. OpenTable email opt-in values are retained as source status only.
 

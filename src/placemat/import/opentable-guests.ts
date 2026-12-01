@@ -1,5 +1,6 @@
 import { guestIdentityHashes,openTableGuestKey } from './identity'
 import { canonicalJson } from './kit'
+import { normalizedGuestName } from '../guests'
 import type { Guest,GuestFieldProvenance } from '../model'
 import type { Report,SourceGuest } from './opentable-csv'
 
@@ -46,7 +47,10 @@ export async function reconcileGuests(db:D1Database,sources:SourceGuest[],report
   const current=matching[0],existing=current?.guest
   const emailDiffers=email&&existing?.email&&email!==existing.email.trim().toLowerCase()
   const phoneDiffers=phone&&existing?.phone&&!guestIdentityHashes({phone:existing.phone}).some(hash=>hashes.includes(hash))
-  if(matching.length>1||existing?.mergedInto||existing?.openTable&&existing.openTable.sourceId!==sourceId||emailDiffers||phoneDiffers){
+  const phoneOnlyMatch=existing&&existing.id!==guestId&&existing.openTable?.sourceId!==sourceId
+   &&(!email||existing.email.trim().toLowerCase()!==email)
+  const nameDiffers=existing&&normalizedGuestName(existing.name)!==normalizedGuestName(name)
+  if(matching.length>1||phoneOnlyMatch&&nameDiffers||existing?.mergedInto||existing?.openTable&&existing.openTable.sourceId!==sourceId||emailDiffers||phoneDiffers){
    report(row,'error','GUEST_IDENTITY_CONFLICT','Contact details match conflicting or merged guest records. Review the guest profiles and correct the Guestbook row.');continue
   }
   const target=existing?.id??guestId,previous=selected.get(target)??hashes.map(hash=>selected.get(hash)).find(Boolean)
@@ -58,6 +62,7 @@ export async function reconcileGuests(db:D1Database,sources:SourceGuest[],report
   for(const key of [target,...hashes])selected.set(key,source)
   const provenance:GuestFieldProvenance={source:'imported',actor:null,at:null,reference:'opentable:'+sourceId}
   const guest:Guest=existing?structuredClone(existing):{id:target,name,email:'',phone:'',notes:'',provenance:{name:provenance}}
+  if(nameDiffers)report(row,'warning','NATIVE_NAME_RETAINED','The matched Placemat profile has a different name. Its current name will be kept.')
   const knownTags=new Map((guest.profile?.tags??[]).map(tag=>[tag.toLowerCase(),tag]))
   for(const tag of tags)if(!knownTags.has(tag.toLowerCase()))knownTags.set(tag.toLowerCase(),tag)
   const combinedTags=[...knownTags.values()]
@@ -78,24 +83,33 @@ export async function reconcileGuests(db:D1Database,sources:SourceGuest[],report
    guest.provenance={...guest.provenance,notes:provenance}
    guest.notesHistory=[...guest.notesHistory??[],{notes,provenance}]
   }
-  guest.openTable={...guest.openTable,sourceId,...consentStatus?{consentStatus}:{},...visitCount!==undefined?{visitCount}:{}}
+  guest.openTable={...guest.openTable,sourceId,...visitCount!==undefined?{visitCount}:{}}
+  if(consentStatus)guest.openTable.consentStatus=consentStatus
+  else delete guest.openTable.consentStatus
   bySource.set(sourceId,{row,guest,prior:current?.row,hashes,changed:!existing||canonicalJson(guest)!==canonicalJson(existing)})
  }
- return bySource
+ return {changes:bySource,versions:rows.map(({id,version})=>({id,version}))}
 }
 
-/** Compare the native row and contact fence in the same save transaction as the floor. */
-export function guestChanges(db:D1Database,changes:GuestChange[]){
+/** Fence the guest set because another import can change identity matches independently of the floor. */
+export function guestChanges(db:D1Database,changes:GuestChange[],versions:{id:string;version:number}[]){
  if(!changes.length)return []
  const payload=JSON.stringify(changes.map(({guest,prior,hashes,changed})=>({id:guest.id,data:JSON.stringify(guest),version:prior?.version??null,before:prior?.data??null,hashes,changed})))
  return [
-  db.prepare(`INSERT INTO pm_assertions(ok)
-   SELECT CASE WHEN NOT EXISTS(
+  db.prepare(`WITH expected AS (SELECT value->>'id' AS id,value->>'version' AS version FROM json_each(?))
+   INSERT INTO pm_assertions(ok)
+   SELECT CASE WHEN (SELECT COUNT(*) FROM pm_guests)=(SELECT COUNT(*) FROM expected)
+    AND NOT EXISTS(
+     SELECT 1 FROM expected
+     LEFT JOIN pm_guests g ON g.id=expected.id AND g.version=expected.version
+     WHERE g.id IS NULL
+    )
+    AND NOT EXISTS(
     SELECT 1 FROM json_each(?) c LEFT JOIN pm_guests g ON g.id=c.value->>'id'
     WHERE (c.value->>'version' IS NULL AND g.id IS NOT NULL)
        OR (c.value->>'version' IS NOT NULL AND (g.id IS NULL OR g.version!=c.value->>'version' OR g.data!=c.value->>'before'))
        OR EXISTS(SELECT 1 FROM pm_erased WHERE identity_hash IN (SELECT value FROM json_each(c.value->'hashes')))
-   ) THEN 1 ELSE 0 END`).bind(payload),
+   ) THEN 1 ELSE 0 END`).bind(JSON.stringify(versions),payload),
   db.prepare(`INSERT INTO pm_guests(id,version,data)
    SELECT value->>'id',1,value->>'data' FROM json_each(?) WHERE value->>'changed'=1
    ON CONFLICT(id) DO UPDATE SET version=pm_guests.version+1,data=excluded.data`).bind(payload),
