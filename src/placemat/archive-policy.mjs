@@ -14,6 +14,21 @@ import {validateGuestMerges} from './guest-merge-archive.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
 import {validatePayments} from './payment-archive.mjs'
+function validateCampaigns(s){
+ const drafts=s.campaigns===undefined?[]:s.campaigns,campaigns=new Map()
+ if(!Array.isArray(drafts))throw Error('Invalid campaign drafts')
+ const text=(value,max)=>typeof value==='string'&&value.trim()&&value.length<=max
+ const instant=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value
+ for(const draft of drafts){
+  if(!draft||typeof draft.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(draft.id)||campaigns.has(draft.id)||!Number.isSafeInteger(draft.version)||draft.version<1||!text(draft.title,120)||!text(draft.message,2000)||!instant(draft.createdAt)||!instant(draft.attributionEndsAt)||draft.createdAt>=draft.attributionEndsAt)throw Error('Invalid campaign draft')
+  campaigns.set(draft.id,draft)
+ }
+ for(const booking of s.bookings){
+  if(booking.attribution?.door!=='campaign')continue
+  const draft=campaigns.get(booking.attribution.campaignId)
+  if(!draft||booking.source!=='online'||!instant(booking.createdAt)||booking.createdAt<draft.createdAt||booking.createdAt>=draft.attributionEndsAt)throw Error('Invalid campaign reservation attribution')
+ }
+}
 function validateMessageTemplates(s){
  const templates=s.messageTemplates??[],versions={en:0,es:0},templateIds=new Set()
  if(!Array.isArray(templates))throw Error('Invalid message templates')
@@ -99,6 +114,7 @@ export default {
   validateGuestMerges(guests,await read('pm_guest_merges'),s)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
   validateOnboarding(s)
+  validateCampaigns(s)
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')
   if(s.reportScopes!==undefined&&(!s.reportScopes||typeof s.reportScopes!=='object'||Array.isArray(s.reportScopes)||Object.entries(s.reportScopes).some(([id,ids])=>!id||!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!s.services.some(service=>service.id===id)))))throw Error('Invalid report scope')

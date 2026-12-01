@@ -1,7 +1,8 @@
 import {cartSummary} from './placemat-experience-options.js'
 /* Recovery keeps only this tab's random checkout capability, never contact or request text. */
-export function createCheckout({api,root,esc,notice,formatTime,onConfirmed,onReleased}){
- const key='placemat-checkout',random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
+export function createCheckout({api,root,esc,notice,campaignId,formatTime,onConfirmed,onReleased}){
+ const key=campaignId?'placemat-checkout:'+campaignId:'placemat-checkout'
+ const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
  let capability,payload,expiryTimer
  // Embedded browsers may refuse web storage. The frame's own history still
  // retains its random capability across reloads, without contact or request text.

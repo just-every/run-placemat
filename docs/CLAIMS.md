@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 56 done, 45 partial, 47 missing; 148 total.
+Inventory: 56 done, 46 partial, 46 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | DIST-001 | missing |  |
 | DIST-002 | missing |  |
 | DIST-003 | missing |  |
-| DIST-004 | partial | `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs`; `tests/api/embed.test.mjs`; `tests/api/flows.test.mjs` |
+| DIST-004 | partial | `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs`; `tests/api/embed.test.mjs`; `tests/api/flows.test.mjs`; `tests/api/campaigns.test.mjs` |
 | DIST-005 | done | `tests/diner-ui.mjs`; `tests/api/guests.test.mjs`; `tests/api/diner-journeys.mjs`; `tests/api/diner-management-journey.mjs`; `tests/api/diner-custody-journey.mjs`; `tests/api/diner-journeys.mjs`; `tests/api/diner-portability.mjs`; `docs/data-portability.md` |
 | DIST-006 | partial | `tests/api/reviews.test.mjs`; `tests/reviews-ui.mjs`; `tests/api/feedback.test.mjs`; `scripts/reviews-sandbox.mjs`; `docs/reviews.md` |
 | FLOOR-002 | done | `src/placemat/floor-plan.ts`; `src/placemat/combinations.ts`; `public/placemat-floor-plan.js`; `tests/api/combinations.test.mjs`; `tests/floor-plan-ui.mjs` |
@@ -89,7 +89,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | GUEST-006 | partial | `tests/api/group.test.mjs`; `tests/api/guests.test.mjs`; `tests/api/group-guest-journey.mjs`; `tests/group-ui.mjs` |
 | CRM-001 | missing |  |
 | CRM-002 | missing |  |
-| CRM-003 | missing |  |
+| CRM-003 | partial | `src/placemat/campaigns.ts`; `src/placemat/campaign-view.ts`; `public/placemat-campaigns.js`; `tests/api/campaigns.test.mjs`; `tests/campaigns-ui.mjs` |
 | CRM-004 | missing |  |
 | CRM-005 | done | `tests/api/feedback.test.mjs`; `tests/api/feedback-portability.mjs`; `tests/feedback-ui.mjs`; `scripts/feedback-sandbox.mjs` |
 | CRM-006 | missing |  |
@@ -102,7 +102,7 @@ Inventory: 56 done, 45 partial, 47 missing; 148 total.
 | POS-007 | missing |  |
 | REPORT-001 | done | `src/placemat/reports.ts`; `src/placemat/http.ts`; `public/placemat-reports.js`; `tests/api/reports.test.mjs`; `tests/service-close-report-ui.mjs` |
 | REPORT-002 | done | `src/placemat/performance.ts`; `src/placemat/performance-store.ts`; `public/placemat-performance.js`; `tests/api/reports.test.mjs`; `tests/api/pacing.test.mjs`; `tests/performance-ui.mjs` |
-| REPORT-003 | partial | `src/placemat/model.ts`; `public/placemat.js`; `tests/api/flows.test.mjs` |
+| REPORT-003 | partial | `src/placemat/model.ts`; `public/placemat.js`; `tests/api/flows.test.mjs`; `tests/api/campaigns.test.mjs` |
 | REPORT-004 | missing |  |
 | REPORT-005 | done | `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `tests/api/business-export.test.mjs`; `tests/api/finance-role.test.mjs`; `scripts/report-schedule-sandbox.mjs`; `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `scripts/recurring-reports-sandbox.mjs` |
 | REPORT-008 | done | `tests/api/reports.test.mjs`; `tests/group-ui.mjs`; `scripts/recurring-reports-sandbox.mjs` |

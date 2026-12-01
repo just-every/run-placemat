@@ -34,6 +34,7 @@ import {executeServiceStatus} from './service-status'
 import {executeSchedule,approveSchedule} from './schedules'
 import {initializeQueue,queueCanSeat,markQueueSeated,executeQueue} from './queue'
 import {normalizeRules,checkBookingRules} from './booking-rules'
+import {activeCampaignId,saveCampaign} from './campaigns'
 import {setEmbedOrigins,bookingAttribution} from './embed'
 import {setAnalytics,removeAnalyticsKey,savedKeys} from './analytics'
 import { fail,id,text,number,type State,type Actor,type Booking } from './model'
@@ -63,6 +64,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(['experienceId','ticketClassId','experienceVersion'].some(key=>p[key]!==undefined))fail(400,'Experience reservations use the guest experience availability and booking doors. No reservation was made.')
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
  switch(command){
+ case 'campaign.save':{result=saveCampaign(s,actor,p,now);break}
  case 'message-template.save':{result=saveMessageTemplate(s,actor,p,now);break}
  case 'experience.save':case 'experience.publish':case 'experience.withdraw':{result=executeExperience(s,actor,command,p,now);break}
  case 'booking.late':{result=executeLate(s,actor,p,now);break}
@@ -252,7 +254,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  for(const entry of s.audit)if(entry.at===now&&entry.actor===actor.id){entry.source=actor.companyAgent?'company-agent':actor.agent?'preparation-key':'person';if(actor.deviceId&&!priorAuditIds.has(entry.id))entry.deviceId=actor.deviceId}
  if(guestChange)s.audit.at(-1)!.changes=[guestChange]
  if(mergeChanges.length)s.audit.at(-1)!.changes=mergeChanges
- if(['message-template.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
+ if(['campaign.save','message-template.save','proposal.approve','proposal.decline'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
  try{await save(db,s,version,before)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
@@ -266,7 +268,10 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
  if(held)s.holds=s.holds?.filter(h=>h.id!==held.hold.id)
  if(service.status!=='published')fail(404,'This service is not open for bookings.')
  if(service.closedAt)fail(409,'This service is closed. Choose an open service; no booking has been made.')
- const partySize=number(p.partySize,'Party size',1,500),attribution=bookingAttribution(s,p.embedOrigin)
+ const partySize=number(p.partySize,'Party size',1,500),now=new Date().toISOString()
+ const source=bookingAttribution(s,p.embedOrigin)
+ const campaignId=source.door==='booking-page'?activeCampaignId(s,p.campaignId,now):undefined
+ const attribution:Booking['attribution']=campaignId?{door:'campaign',campaignId}:source
  checkBookingRules(s,service,partySize,instant(p.startAt,'Start'),'online')
  const experience=experienceContext(s,service,p,partySize)
  if(experience.experience&&p.acknowledgedExperienceTerms!==true)fail(400,'Acknowledge this experience menu, dining time and cancellation terms before booking.')
@@ -281,7 +286,7 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
  const experienceCart=normalizeExperienceCart(s,service.id,experience.experience,partySize,p)
  const entry=await guestFor(db,p)
  if(s.bookings.some(b=>b.guestId===entry.guest.id&&b.startAt===slot.startAt&&!['cancelled','no-show'].includes(b.status)))fail(409,'A booking already exists for this guest at that time.')
- const b:Booking={...(p.feedbackEmailConsent===true?{feedbackEmailConsent:{at:new Date().toISOString(),emailHash:await hash(entry.guest.email.toLowerCase()),source:'guest-supplied' as const}}:{}),...(experienceCart?{experienceCart}:{}),...(experience.experience?{experience:experience.experience}:{}),...(p.closureEmailConsent===true?{closureEmailConsent:{at:new Date().toISOString(),emailHash:await hash(entry.guest.email.toLowerCase()),source:'guest-supplied' as const}}:{}),preorders,...requests?{requests,requestsAcknowledgedAt:new Date().toISOString()}:{},id:id(),serviceId:service.id,guestId:entry.guest.id,partySize,requiredAccessTags,...(requiredArea&&!tables[0].inventoryId?{requiredArea}:{}),...slot,tableIds:tables.map(t=>t.id),status:'booked',source:'online',attribution,createdAt:new Date().toISOString()}
+ const b:Booking={...(p.feedbackEmailConsent===true?{feedbackEmailConsent:{at:new Date().toISOString(),emailHash:await hash(entry.guest.email.toLowerCase()),source:'guest-supplied' as const}}:{}),...(experienceCart?{experienceCart}:{}),...(experience.experience?{experience:experience.experience}:{}),...(p.closureEmailConsent===true?{closureEmailConsent:{at:new Date().toISOString(),emailHash:await hash(entry.guest.email.toLowerCase()),source:'guest-supplied' as const}}:{}),preorders,...requests?{requests,requestsAcknowledgedAt:new Date().toISOString()}:{},id:id(),serviceId:service.id,guestId:entry.guest.id,partySize,requiredAccessTags,...(requiredArea&&!tables[0].inventoryId?{requiredArea}:{}),...slot,tableIds:tables.map(t=>t.id),status:'booked',source:'online',attribution,createdAt:now}
  recordServing(b,servingFor(s,service.id,b.tableIds),'guest',b.createdAt,'booking.online')
  s.bookings.push(b);s.audit.push({id:id(),at:b.createdAt,actor:'guest',action:'booking.online',subject:b.id})
  const result={...(experienceCart?{experienceCart:{...experienceCart,dietaryChoices:[]}}:{}),...(experience.experience?{experienceId:experience.experience.id,ticketClassId:experience.experience.classId,experienceName:experience.experience.name,className:experience.experience.className}:{}),assignment:tables.map(t=>t.label).join(', '),id:b.id,startAt:b.startAt,endAt:b.endAt,cleanupEndAt:b.cleanupEndAt,partySize,preorders,area:requiredArea??null,requiredAccessTags,...requests?{requests,requestTerms:requestTerms(requests)}:{},confirmation:tables[0].inventoryKind==='pool'?`Your unassigned pool covers at ${s.venue.name} are reserved. Physical seats are assigned by the host on arrival.`:tables[0].inventoryKind==='counter'?`Your counter seats at ${s.venue.name} are booked.`:`Your table at ${s.venue.name} is booked.`,timezone:s.venue.timezone}
