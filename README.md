@@ -22,7 +22,7 @@ cd run-placemat
 rer dev
 ```
 
-If you already have a clone or worktree, change into its root and run `rer dev`. For a quick start from the published repository, use `rer dev just-every/run-placemat` outside your edited checkout.
+If you already have a clone or worktree, change into its root and run `rer dev`. For a quick start from the published repository, use `npx -y @runeditrun/rer dev just-every/run-placemat` outside your edited checkout. [Run page](https://run-placemat.com/run)
 
 The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open `RER_OPEN` on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. Treat the link as a credential. Some launcher versions print it again in the ready summary. Local development sends no email. A fresh installation is empty.
 

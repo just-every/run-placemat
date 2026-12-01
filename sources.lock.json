@@ -358,7 +358,7 @@
       "executable": false
     },
     "docs/upgrading-an-adaptation.md": {
-      "sha256": "3d008fae8e4b0435cb5c8ead2f606dadffa0775bfee961e8f6eb53245cc06fc1",
+      "sha256": "567e7930e4a5d2bdd2b15e603485f531fcae1be0d101d0f005930cccab1a277c",
       "executable": false
     },
     "edition.json": {
@@ -366,15 +366,15 @@
       "executable": false
     },
     "examples/juniper-legal/consultations.patch": {
-      "sha256": "174f9b766a93e930e3ae6547c62e3aff287e3784dffdef1b518e402c335ae4ff",
+      "sha256": "ebcdac78834d262112e1f310bd88574a1f10c552cab56610f6fdedaed9510e24",
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "c3c2ced6a3e7c013b52a08109b99c0fe0555f0ac199b3118dc34646c9f46b835",
+      "sha256": "800174d0d24fcc4cbe507419f0dac6f2ebe4a01102e35c29cb02da79a5d18146",
       "executable": false
     },
     "examples/juniper-legal/verify.mjs": {
-      "sha256": "0d3dabb5594f298796edbca6e59de19d9c6d37f42f6cebe4298df30f5e188128",
+      "sha256": "f4b40b4820e4a7b6428ef54557468261379fc88d0413c67c654f010217cced9f",
       "executable": false
     },
     "fixtures/tablein-guests.csv": {
@@ -1106,7 +1106,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "4b1d47dc45eccfa46053fa954404ff57a10a77ef652aa9067fd989e7b098c79f",
+      "sha256": "2e5b8352e23493e395ac866f69779a9b17dc30b8ede095d6180e2ecdb5444108",
       "executable": false
     },
     "RELEASE.json": {

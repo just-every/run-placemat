@@ -23,7 +23,7 @@ The name uses `src/branding.json`. The indigo `#344477` also needs the frame and
 2. In **Settings**, enter **Juniper Legal** under **Venue name** and **America/Toronto** under **Venue timezone**, then press **Save venue**.
 3. Under **Services & tables**, create a two-seat table named **Intake line 1**. Create a weekday **Employment intake** service at least two days ahead, 9 AM to noon Toronto time, with a 30-minute turn. In **online booking rules**, set **Lead time (minutes)** to **1440**. Apply this 24-hour rule to each new dated intake service so staff can check the parties' names before the call. Prepare and approve publication.
 4. Open **Guest booking page** in a separate browser profile. Pick an available time and **Workplace dismissal**, enter a fictional contact, acknowledge the intake terms and press **Confirm consultation**. The public policy shows the minimum notice before confirmation.
-5. In **Floor & bookings**, select the service date and enter **Workplace dismissal** in the service timeline search. The appointment shows **Consultation type** alongside the guest name. In **Settings → Business CSV exports**, download **bookings CSV** and check `requests_json.occasion`. In the all-records download, filter `kind=bookings` and check `data_json.requests.occasion`.
+5. In **Floor & bookings**, set the timeline date and service, enter **Workplace dismissal** in the search, and apply the filters. The appointment shows **Consultation type** alongside the guest name. In **Settings → Business CSV exports**, download **bookings CSV** and check `requests_json.occasion`. In the all-records download, filter `kind=bookings` and check `data_json.requests.occasion`.
 
 ## Hand off and rehearse recovery
 

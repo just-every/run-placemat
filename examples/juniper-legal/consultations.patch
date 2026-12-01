@@ -150,7 +150,7 @@ index c5b8c9e8ab5e09b1ab710630cbb3828c707b3a75..2ee0afaeaf01621571c9c23915ba7bce
 +  "primaryColor": "#344477"
  }
 diff --git a/src/placemat/views.ts b/src/placemat/views.ts
-index 852af3ed0d825918009df1b8fa6bb72aa8908993..56b29cb2927fde3246a6ab6e5288677c589fddae 100644
+index 852af3ed0d825918009df1b8fa6bb72aa8908993..1ecf861ce8536a60580b2dc4b0ae66ee12389313 100644
 --- a/src/placemat/views.ts
 +++ b/src/placemat/views.ts
 @@ -36,16 +36,16 @@ export async function productPage(request: Request, _env: unknown, actor?: Actor
@@ -158,7 +158,7 @@ index 852af3ed0d825918009df1b8fa6bb72aa8908993..56b29cb2927fde3246a6ab6e5288677c
    const body = widget
      ? allowed
 -      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript></main>`
-+      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book an employment-law consultation</h1><p id="venue-line">Choose a time for a 30-minute intake call with our Toronto firm.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a consultation.</p></noscript></main>`
++      ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book an employment-law consultation</h1><p id="venue-line">Choose a time for a 30-minute intake call with our Toronto firm.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm consultation.</p><noscript><p>Enable JavaScript to check live availability and book a consultation.</p></noscript></main>`
        : `<main class="booking-shell widget-shell">${frame.brand}<h1>Booking is not available here</h1><p>This website is not on the venue’s list of sites allowed to show its booking widget. No booking can be made in this frame.</p></main>`
      : publicPage
 -    ? `<main class="booking-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a></p><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
