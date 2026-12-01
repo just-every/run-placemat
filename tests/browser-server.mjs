@@ -25,8 +25,14 @@ export async function browserServer(h,{network}={}){
    const forward=()=>h.mf.dispatchFetch(h.origin+req.url,{method:req.method,headers,body})
    const response=await (network?network({path,body,forward}):forward())
    if(!response){res.destroy();return}
-   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()))
-  }catch{res.writeHead(500);res.end('Browser transport failed')}
+   const payload=Buffer.from(await response.arrayBuffer())
+   if(res.destroyed)return
+   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(payload)
+  }catch{
+   if(res.destroyed)return
+   if(res.headersSent){res.destroy();return}
+   res.writeHead(500);res.end('Browser transport failed')
+  }
  })
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)})
  origin=`https://127.0.0.1:${server.address().port}`

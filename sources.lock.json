@@ -5810,7 +5810,7 @@
       "executable": false
     },
     "tests/browser-server.mjs": {
-      "sha256": "f80481866c191dddef0944374b84d1f08f3167f89b6ec0c009124e79df709892",
+      "sha256": "6c81a955fd2260eedb1b849696605e8d6abf4b36e7b990c3e2a64bcb94bc1b97",
       "executable": false
     },
     "tests/business-export-ui.mjs": {
