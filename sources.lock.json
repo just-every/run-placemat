@@ -5878,7 +5878,7 @@
       "executable": false
     },
     "tests/guest-segments-ui.mjs": {
-      "sha256": "dfa1d4e50535fdc88b1ed762ad2331bf5a704ac4b4a3580110d55d911bcded29",
+      "sha256": "7f49f169ec2a86833b24b79509d6f656d1c318d0bfcec2e99f6b392385d99b0a",
       "executable": false
     },
     "tests/inquiries-ui.mjs": {
@@ -5918,7 +5918,7 @@
       "executable": false
     },
     "tests/pacing-trials-ui.mjs": {
-      "sha256": "4a6f0723e86f31f8c46721350e68fcf392c48805d8f35f3b047ca69e5b8d7b23",
+      "sha256": "04ef901ff71da4225eac0cae83ff8f5136dc29e236b79b25bc43e31a76d6139e",
       "executable": false
     },
     "tests/pacing-ui.mjs": {

@@ -50,17 +50,22 @@ export async function guestSegmentsJourney(browser) {
    await expect(results).toContainText('2 matches · 1 excluded')
    await expect(panel.getByLabel('Guest tag')).toHaveValue('Patio')
 
-   await page.route('**/api/guests/segments/preview?id=*',async route=>{
-    // Refresh the floor while the preview is in flight, then let it read the new snapshot.
-    const oldSearch=await page.locator('#guest-search').elementHandle()
-    await h.command('booking.status',{bookingId:booking.id,status:'seated'})
-    await h.command('booking.status',{bookingId:booking.id,status:'completed'})
-    await h.command('guest.erase',{guestId:toErase.id,confirm:'ERASE'})
-    await page.getByRole('button',{name:'Refresh',exact:true}).click()
-    await page.waitForFunction(input=>!input.isConnected,oldSearch)
-    await route.continue()
-   },{times:1})
-   await panel.getByRole('button',{name:'Run saved segment'}).click()
+   const previewPath='**/api/guests/segments/preview?id=*',heldPreview=Promise.withResolvers()
+   await page.route(previewPath,route=>heldPreview.resolve(route),{times:1})
+   const oldSearch=await page.locator('#guest-search').elementHandle()
+   await Promise.all([
+    page.waitForRequest(previewPath),
+    panel.getByRole('button',{name:'Run saved segment'}).click(),
+   ])
+   // Refresh the floor while the preview is in flight, then let it read the new snapshot.
+   await h.command('booking.status',{bookingId:booking.id,status:'seated'})
+   await h.command('booking.status',{bookingId:booking.id,status:'completed'})
+   await h.command('guest.erase',{guestId:toErase.id,confirm:'ERASE'})
+   await page.getByRole('button',{name:'Refresh',exact:true}).click()
+   await page.waitForFunction(input=>!input.isConnected,oldSearch)
+   const preview=await heldPreview.promise
+   const [response]=await Promise.all([page.waitForResponse(previewPath),preview.continue()])
+   assert.equal(response.status(),200)
    await expect(results).toContainText('0 matches · 2 excluded')
    await results.getByText('Why guests were excluded').click()
    await expect(results).toContainText('Last completed visit was 0 days ago')

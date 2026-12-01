@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
-import {extname,resolve} from 'node:path'
 import {expect} from '@playwright/test'
 import {installation,publicGuest} from './api/harness.mjs'
+import {browserServer} from './browser-server.mjs'
 import {runBrowserJourneys} from './browser-journeys.mjs'
 
 export async function pacingTrialJourney(browser) {
@@ -12,7 +11,9 @@ export async function pacingTrialJourney(browser) {
   for(const width of [1440,390]){
    let now=Date.parse(after(controlStart,-60))
    const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
-   const context=await browser.newContext({viewport:{width,height:900}})
+   const transport=await browserServer(h)
+   const context=await browser.newContext({viewport:{width,height:900},ignoreHTTPSErrors:true})
+   const setBrowserClock=()=>context.setExtraHTTPHeaders({'x-placemat-test-clock':String(now)})
    try{
     await h.command('venue.update',{name:'Cedar & Salt',timezone:'America/New_York'})
     for(const [i,x] of [20,40,60].entries())await h.command('table.save',{label:`T${i+1}`,seats:4,x,y:30})
@@ -30,25 +31,14 @@ export async function pacingTrialJourney(browser) {
     await h.command('booking.stage',{bookingId:controlBooking.id,stage:'completed'})
     await h.command('booking.stage',{bookingId:controlBooking.id,stage:'ready'})
     now=Date.parse(after(controlStart,121))
+    await setBrowserClock()
     await context.addCookies(h.cookie.split('; ').map(value=>{
      const at=value.indexOf('=')
-     return {name:value.slice(0,at),value:value.slice(at+1),url:h.origin,secure:true,sameSite:'Lax'}
+     return {name:value.slice(0,at),value:value.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}
     }))
-    await context.route('**/*',async route=>{
-     const req=route.request(),url=new URL(req.url())
-     if(url.origin!==h.origin){await route.abort();return}
-     const file=resolve('public','.'+url.pathname),ext=extname(file)
-     if(file.startsWith(resolve('public')+'/')&&ext){
-      const body=await readFile(file).catch(()=>null)
-      if(body){await route.fulfill({contentType:{'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[ext]||'application/octet-stream',body});return}
-     }
-     const body=req.postDataBuffer()
-     const response=await h.mf.dispatchFetch(req.url(),{method:req.method(),headers:{...req.headers(),host:url.host,'x-placemat-test-clock':String(now)},...(body?{body}:{})})
-     await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
-    })
     const page=await context.newPage(),errors=[]
     page.on('pageerror',error=>errors.push(error.message))
-    await page.goto(h.origin+'/setup')
+    await page.goto(transport.origin+'/setup')
     await page.getByRole('checkbox').check()
     await page.getByRole('button',{name:'Finish setup',exact:true}).click()
     await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
@@ -69,6 +59,7 @@ export async function pacingTrialJourney(browser) {
     now=Date.parse(trialStart)
     await h.command('booking.stage',{bookingId:booking.id,stage:'seated'})
     now=Date.parse(after(trialStart,20))
+    await setBrowserClock()
     await page.getByRole('link',{name:'Services & tables',exact:true}).click()
     await region.getByRole('button',{name:'Stop pacing trial',exact:true}).click()
     await expect(page.getByRole('status').filter({hasText:'Pacing trial stopped'})).toBeVisible()
@@ -80,7 +71,7 @@ export async function pacingTrialJourney(browser) {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Pacing trial fits the viewport')
     assert.deepEqual(errors,[])
     console.log(`AGENT-008 manager preparation, approval, comparison and stop passed at ${width}px`)
-   }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+   }finally{await context.close();await transport.close();await h.close()}
   }
 }
 
