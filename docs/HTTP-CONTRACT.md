@@ -29,6 +29,10 @@ before the next effect. A person/agent pair alone cannot authorize that work.
 
 `/app` floor, operations, guests, approvals and move-in screens share one page with navigation anchors; `/book` is the guest page. Scripts must show server errors and wait for success before updating the screen. Datetimes are ISO UTC; UI labels times in the venue timezone and converts local input via Intl (reject ambiguous/nonexistent times). First setup is empty, never demo data.
 
+### POS-006 check matches
+
+Personal owners and admins can read `GET /api/check-matches` for checks, split revisions, visit suggestions and attributed `spendByGuest` in USD cents. In `POST /api/commands`, use `check.record` with `{checks:[{reference,tableId,checkedAt,amountsCents}]}` to record one check or combine several into a single review group. References are unique per venue-local date. `check.match` takes `{splitId,revision,guestId,bookingId?}`. The optional visit must belong to the selected guest. `check.reverse` takes `{splitId,revision,reason}` and puts that split back in review. A stale `revision` returns 409. Check amounts and references remain in the original record across revisions.
+
 ### REPORT-001 reservation reports
 
 A signed-in owner/admin reads `GET /api/reports/reservations` or downloads the identical row selection at `GET /api/reports/reservations.csv`. Members and preparation keys cannot export reports. Query filters combine: `venue` (current venue name), `dateFrom` / `dateTo` (inclusive local service-start dates), `serviceId` (shift), `area`, `source`, `status`, `partyMin` / `partyMax` (inclusive 1–500, the largest supported party; omitted means every size), and `period` (`all`, `past`, `current`, `future`, based on the service interval). Omit a filter for all values. Invalid dates, enums and reversed bounds return 400. Unknown venue, area or shift yields no rows.

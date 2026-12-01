@@ -1,3 +1,5 @@
+import {checkSpend} from './placemat-check-matches.js';
+
 /* Structured, explicitly supplied profile facts; no automatic enrichment. */
 export function profileSummary(g,{esc,who,time}) {
  if(!g||g.erased)return '';
@@ -19,12 +21,14 @@ function conflictList(conflicts,esc) {
  const value=v=>esc(Array.isArray(v)?v.join(', '):v)||'empty';
  return conflicts.length?conflicts.map(f=>`<p>${esc(f.field)} — selected: ${value(f.selected)}; candidate: ${value(f.candidate)}</p>`).join(''):'<p>No profile field conflicts.</p>';
 }
-function reviewFacts(entry,{esc,time}) {
- return `<p>${esc(entry.guest.email||'No email')} · ${esc(entry.guest.phone||'No phone')}</p><p>${entry.importedVisits.length} imported visits · ${entry.bookings.length} linked bookings</p>${entry.importedVisits.map(v=>`<p>${esc(v.date)} · ${esc(v.partySize)} guests · ${esc(v.status)}</p>`).join('')}${entry.bookings.map(b=>`<p>Booking ${esc(b.id)} · ${esc(time(b.startAt))} · ${esc(b.partySize)} guests · ${esc(b.status)} · ${esc(b.source)}</p>`).join('')}<p>Marketing permission: ${esc(entry.marketingPermission)}. Spend: not recorded.</p>${entry.queueContactPermissions.map(w=>`<p>Queue ${esc(w.entryId)} contact permission: ${w.contactConsent===null?'not recorded':w.contactConsent?'yes':'no'} (this entry only)</p>`).join('')}`;
+function reviewFacts(entry,{esc,time,spend}) {
+ const amount=spend?.[entry.guest.id];
+ return `<p>${esc(entry.guest.email||'No email')} · ${esc(entry.guest.phone||'No phone')}</p><p>${entry.importedVisits.length} imported visits · ${entry.bookings.length} linked bookings</p>${entry.importedVisits.map(v=>`<p>${esc(v.date)} · ${esc(v.partySize)} guests · ${esc(v.status)}</p>`).join('')}${entry.bookings.map(b=>`<p>Booking ${esc(b.id)} · ${esc(time(b.startAt))} · ${esc(b.partySize)} guests · ${esc(b.status)} · ${esc(b.source)}</p>`).join('')}<p>Marketing permission: ${esc(entry.marketingPermission)}.${spend?` Spend: ${amount?checkSpend(amount):'not recorded'}.`:''}</p>${entry.queueContactPermissions.map(w=>`<p>Queue ${esc(w.entryId)} contact permission: ${w.contactConsent===null?'not recorded':w.contactConsent?'yes':'no'} (this entry only)</p>`).join('')}`;
 }
-export function duplicatePreview(review,{esc,time,canEdit}) {
+export function duplicatePreview(review,{esc,time,canEdit,spend}) {
  const selected=review.selected.guest.id;
- return `<p class="help">${esc(review.notice)}</p><details open><summary>Selected profile: ${esc(review.selected.guest.name)}</summary>${reviewFacts(review.selected,{esc,time})}</details>`+(review.candidates.length?review.candidates.map(c=>`<details class="card" data-duplicate="${esc(c.guest.id)}"><summary>Possible duplicate: ${esc(c.guest.name)}</summary><p>${esc(c.reasons.join(' · '))}</p>${reviewFacts(c,{esc,time})}<h4>Profile conflicts</h4>${conflictList(c.conflicts,esc)}${canEdit?`<button type="button" class="secondary" data-action="guest-merge-preview" data-id="${esc(selected)}" data-duplicate-id="${esc(c.guest.id)}">Preview merge</button><div data-merge-preview aria-live="polite"></div>`:''}</details>`).join(''):'<p>No possible duplicates found.</p>')+review.households.map(c=>`<details class="card" data-household="${esc(c.guest.id)}"><summary>Shared contact household: ${esc(c.guest.name)}</summary><p>${esc(c.reasons.join(' · '))}</p><p class="help">A shared phone with a different name is a household contact, not a duplicate suggestion.</p>${reviewFacts(c,{esc,time})}</details>`).join('');
+ const facts=entry=>reviewFacts(entry,{esc,time,spend});
+ return `<p class="help">${esc(review.notice)}</p><details open><summary>Selected profile: ${esc(review.selected.guest.name)}</summary>${facts(review.selected)}</details>`+(review.candidates.length?review.candidates.map(c=>`<details class="card" data-duplicate="${esc(c.guest.id)}"><summary>Possible duplicate: ${esc(c.guest.name)}</summary><p>${esc(c.reasons.join(' · '))}</p>${facts(c)}<h4>Profile conflicts</h4>${conflictList(c.conflicts,esc)}${canEdit?`<button type="button" class="secondary" data-action="guest-merge-preview" data-id="${esc(selected)}" data-duplicate-id="${esc(c.guest.id)}">Preview merge</button><div data-merge-preview aria-live="polite"></div>`:''}</details>`).join(''):'<p>No possible duplicates found.</p>')+review.households.map(c=>`<details class="card" data-household="${esc(c.guest.id)}"><summary>Shared contact household: ${esc(c.guest.name)}</summary><p>${esc(c.reasons.join(' · '))}</p><p class="help">A shared phone with a different name is a household contact, not a duplicate suggestion.</p>${facts(c)}</details>`).join('');
 }
 const permissionLabel=value=>value===null?'not recorded':value?'yes':'no';
 export function mergePreview(preview,{esc,field,form}) {

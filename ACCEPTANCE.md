@@ -228,7 +228,7 @@ Ct policy (23 October 2026): **Access.** "Staff" means the owner, active manager
 
 - **POS-005 — NCR Aloha connection.** **Status: missing.** Disconnect the Aloha bridge during dinner, complete two checks, reconnect and inspect backfill spend while proving yesterday’s close event does not clear today’s occupied table. **Remaining:** No implementation of this journey exists.
 
-- **POS-006 — Guest and check matching controls.** **Status: missing.** Move a party between tables, combine two checks and split payment; review an ambiguous guest match, correct it and compare both profiles’ spend before and after. **Remaining:** No implementation of this journey exists.
+- **POS-006 — Guest and check matching controls.** **Status: partial.** Move a party between tables, combine two checks and split payment; review an ambiguous guest match, correct it and compare both profiles’ spend before and after. **Evidence:** `migrations/core/0059_pos_check_matches.sql`; `src/placemat/check-matches.ts`; `src/placemat/timeline.ts`; `public/placemat-check-matches.js`; `tests/api/check-matches.test.mjs`; `tests/check-matches-ui.mjs` **Remaining:** Provider-verified deterministic guest links and provider-fed check ingestion remain.
 
 - **POS-007 — Live check and kitchen pace.** **Status: missing.** Open, course, pay and clear a check, slow a kitchen signal and inspect suggested availability; drop the POS feed and prove the last observed state is labeled stale instead of assumed ready. **Remaining:** No implementation of this journey exists.
 

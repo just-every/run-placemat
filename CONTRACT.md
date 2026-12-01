@@ -244,7 +244,7 @@ Before shipping, GUEST-006 inherits DIST-005’s explicit booking identity and p
 
 - **POS-005 — NCR Aloha connection.** An approved NCR Aloha restaurant adapter securely bridges restaurant check/table and payment events, maps shifts and guests and handles on-premise connectivity outages. Backfilled checks retain original service times and cannot mark current tables ready from old events. **Acceptance evidence:** Disconnect the Aloha bridge during dinner, complete two checks, reconnect and inspect backfill spend while proving yesterday’s close event does not clear today’s occupied table.
 
-- **POS-006 — Guest and check matching controls.** Deterministic links use reservation/table/time/location and verified guest identity; probable matches show confidence/reasons for human review. Split/combined checks, multiple payers, table moves and walk-ins preserve provenance, with reversible corrections and unmatched-check queues. **Acceptance evidence:** Move a party between tables, combine two checks and split payment; review an ambiguous guest match, correct it and compare both profiles’ spend before and after.
+- **POS-006 — Guest and check matching controls.** Deterministic links use reservation/table/time/location and verified guest identity; probable matches show confidence/reasons for human review. Split/combined checks, multiple payers, table moves and walk-ins preserve provenance, with reversible corrections and unmatched-check queues. Managers record POS references and USD split amounts under Guests and confirm suggested matches using the table and visit timeline. Reversals require a reason and return just that split to review. Profile spend sums current matches. **Acceptance evidence:** Move a party between tables, combine two checks and split payment; review an ambiguous guest match, correct it and compare both profiles’ spend before and after.
 
 - **POS-007 — Live check and kitchen pace.** POS check/course status, actual turn progress, server staffing and permitted kitchen-load signals inform availability and proposed pacing. Stale signals are clearly aged, paid does not mean clean, and kitchen/host limits always constrain an automatic status update. **Acceptance evidence:** Open, course, pay and clear a check, slow a kitchen signal and inspect suggested availability; drop the POS feed and prove the last observed state is labeled stale instead of assumed ready.
 
@@ -623,7 +623,7 @@ Every capability claim on the built homepage (`src/site/landing/`, desk pages 01
 | 46 | 7:15 PM · No-show · "Nguyen, 4 · quoted 35 · waited 34m" | `WAIT-003` | partial |
 | 47 | 7:48 PM · Kitchen pace · "Placemat reads tickets from Toast, Square or Clover" (mains ticket time from Toast) | `POS-001`, `POS-002`, `POS-003`, `POS-007` | missing |
 | 48 | 7:48 PM · Kitchen pace · "…and spaces the next seatings": agent suggestion applied by the host | `AGENT-003`, `AGENT-004` | partial |
-| 49 | 10:40 PM · Close · "Each check from your POS lands on the guest" (average check $186, tonight $238, usually orders) | `GUEST-005`, `POS-006` | missing |
+| 49 | 10:40 PM · Close · "Match checks from your POS to guest profiles" (average check $186, tonight $238, usually orders) | `GUEST-005`, `POS-006` | partial — managers record and match splits and see attributed profile spend. |
 | 50 | 10:40 PM · Close · Guest profile: Regular · 15 visits, anniversary, shellfish allergy, window table | `GUEST-001`, `GUEST-002`, `GUEST-003` | partial |
 | 51 | 10:40 PM · Close · "Texts: opted in" | `MSG-008` | missing |
 | 52 | 10:40 PM · Close · Post-visit text ("How was tonight?" · "Perfect, thank you!") | `CRM-005` | missing |
@@ -639,8 +639,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 45 | 47 | 133 |
-| All | 56 | 45 | 47 | 148 |
+| Target and push further | 41 | 46 | 46 | 133 |
+| All | 56 | 46 | 46 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -736,7 +736,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `POS-003` | Clover connection | target | missing |  | No implementation of this journey exists. |
 | `POS-004` | Lightspeed connection | target | missing |  | No implementation of this journey exists. |
 | `POS-005` | NCR Aloha connection | target | missing |  | No implementation of this journey exists. |
-| `POS-006` | Guest and check matching controls | target | missing |  | No implementation of this journey exists. |
+| `POS-006` | Guest and check matching controls | target | partial | `migrations/core/0059_pos_check_matches.sql`; `src/placemat/check-matches.ts`; `src/placemat/timeline.ts`; `public/placemat-check-matches.js`; `tests/api/check-matches.test.mjs`; `tests/check-matches-ui.mjs` | Provider-verified deterministic guest links and provider-fed check ingestion remain. |
 | `POS-007` | Live check and kitchen pace | target | missing |  | No implementation of this journey exists. |
 | `REPORT-001` | Covers cancellations and no-shows | target | done | `src/placemat/reports.ts`; `src/placemat/http.ts`; `public/placemat-reports.js`; `tests/api/reports.test.mjs`; `tests/service-close-report-ui.mjs` |  |
 | `REPORT-002` | Turns waits and server performance | target | done | `src/placemat/performance.ts`; `src/placemat/performance-store.ts`; `public/placemat-performance.js`; `tests/api/reports.test.mjs`; `tests/api/pacing.test.mjs`; `tests/performance-ui.mjs` | Current turn/wait distributions, missing data, historical staffing, utilization, pacing/overrides, traceable corrections and immutable archive-portable publications are asserted through manager HTTP and 1440/390 browser doors. |

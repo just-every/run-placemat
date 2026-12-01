@@ -29,6 +29,7 @@ import {normalizePacing} from './pacing'
 import {seatingPreview,approvePacing,mayPace} from './pacing-review'
 import {normalizeIntake,assertNoActiveDuplicate,issueQueueToken,executeIntake} from './wait-join'
 import {extendTurn} from './timeline'
+import {executeCheckMatch} from './check-matches'
 import {executeAssignment,validateAssignment,validateAssignments,applyAssignment,assignmentSnapshot,accessTags} from './assignments'
 import {executeServiceStatus} from './service-status'
 import {executeSchedule,approveSchedule} from './schedules'
@@ -63,6 +64,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(['experienceId','ticketClassId','experienceVersion'].some(key=>p[key]!==undefined))fail(400,'Experience reservations use the guest experience availability and booking doors. No reservation was made.')
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
  switch(command){
+ case 'check.record':case 'check.match':case 'check.reverse':{result=await executeCheckMatch(db,s,actor,command,p,now,before);break}
  case 'message-template.save':{result=saveMessageTemplate(s,actor,p,now);break}
  case 'experience.save':case 'experience.publish':case 'experience.withdraw':{result=executeExperience(s,actor,command,p,now);break}
  case 'booking.late':{result=executeLate(s,actor,p,now);break}

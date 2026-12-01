@@ -64,6 +64,42 @@ function auditFor(row:Audit,bookingId:string):boolean {
  return false
 }
 
+/** Visit windows and the table changes that were recorded during service. */
+export function checkVisitHistory(state:State){
+ const moves=new Map<string,Array<{at:string;before:string[];after:string[]}>>()
+ for(const event of state.audit){
+  if(!Array.isArray(event.before)||!Array.isArray(event.after))continue
+  const after=event.after
+  for(const prior of event.before){
+   const next=after.find(row=>row.bookingId===prior.bookingId)
+   if(!next||prior.tableIds.join()===next.tableIds.join())continue
+   const history=moves.get(prior.bookingId)??[]
+   history.push({at:event.at,before:prior.tableIds,after:next.tableIds})
+   moves.set(prior.bookingId,history)
+  }
+ }
+ const observations=new Map<string,ServiceEvent[]>()
+ for(const event of state.serviceEvents??[]){
+  const history=observations.get(event.bookingId)??[]
+  history.push(event)
+  observations.set(event.bookingId,history)
+ }
+ return state.bookings.filter(b=>!['cancelled','no-show'].includes(b.status)).map(b=>{
+  const actual=observedTimes(b,observations.get(b.id)??[]),startAt=actual.actualSeatAt??actual.actualArrivalAt??b.startAt
+  const endAt=actual.actualDepartureAt??(b.status==='seated'?null:b.expectedEndAt??b.endAt)
+  const changes=moves.get(b.id)??[]
+  return {bookingId:b.id,guestId:b.guestId,serviceId:b.serviceId,source:b.source,startAt,endAt,seated:!!actual.actualSeatAt,
+   tableEvidence(tableId:string,at:string){
+    if(at<startAt||endAt&&at>endAt)return null
+    const later=changes.findIndex(change=>change.at>at)
+    const tableIds=later===-1?changes.at(-1)?.after??b.tableIds:changes[later].before
+    if(tableIds.includes(tableId))return 'at-check-time'
+    if(changes.some(change=>change.at>=startAt&&change.at<=at&&change.before.includes(tableId)))return 'earlier-in-visit'
+    return null
+   }}
+ })
+}
+
 export function timeline(state:State,guests:Guest[],params:TimelineParams,now=new Date().toISOString()) {
  if(!Number.isFinite(Date.parse(now)))fail(400,'A valid timeline time is required.')
  now=new Date(now).toISOString()

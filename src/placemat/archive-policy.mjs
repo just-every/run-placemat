@@ -63,6 +63,20 @@ function validateStaffing(s,tables){
  }
  for(const b of s.bookings)if(b.servingHistory!==undefined&&(!Array.isArray(b.servingHistory)||b.servingHistory.some(e=>!e||typeof e.id!=='string'||typeof e.at!=='string'||!Number.isFinite(Date.parse(e.at))||typeof e.actor!=='string'||typeof e.action!=='string'||!validServing(e.from)||!validServing(e.to)||e.reason!==undefined&&typeof e.reason!=='string')))throw Error('Invalid serving history')
 }
+async function validateCheckMatches(read,state,guests){
+ const [checks,splits,events]=await Promise.all(['pm_pos_checks','pm_pos_check_splits','pm_pos_match_events'].map(read))
+ const checkIds=new Set(checks.map(row=>row.id)),splitIds=new Set(splits.map(row=>row.id)),checksWithSplits=new Set(splits.map(row=>row.check_id))
+ const bookingIds=new Set(state.bookings.map(row=>row.id)),activeIds=new Set(guests.filter(row=>!JSON.parse(row.data).erased).map(row=>row.id))
+ const hasTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))
+ if(checks.some(row=>!checksWithSplits.has(row.id)||!row.reference?.trim()||!row.group_id||!hasTime(row.checked_at)||!hasTime(row.recorded_at))||splits.some(row=>!checkIds.has(row.check_id)||!Number.isInteger(row.amount_cents)||row.amount_cents<1||row.amount_cents>100000000))throw Error('Invalid recorded POS check or split')
+ const latest=new Map()
+ for(const row of events.sort((a,b)=>a.revision-b.revision)){
+  const prior=latest.get(row.split_id)
+  if(!splitIds.has(row.split_id)||row.revision!==(prior?.revision??0)+1||!hasTime(row.at)||row.guest_id!==null&&!activeIds.has(row.guest_id)||row.booking_id!==null&&!bookingIds.has(row.booking_id)||
+   (row.action==='reversed'?(prior?.action!=='matched'||row.guest_id!==prior.guest_id||row.booking_id!==prior.booking_id||row.guest_id!==null&&!row.reason?.trim()):row.action!=='matched'||prior?.action==='matched'&&prior.guest_id!==null))throw Error('Invalid POS split match history')
+  latest.set(row.split_id,row)
+ }
+}
 // Both native rer export/import and the owner HTTP backup use this policy.
 export default {
  product:'hospitality/placemat',
@@ -79,7 +93,7 @@ export default {
   return table==='pm_refunds'?{...row,processing_until:0}:row
  },
  requiredConfiguration:['OWNER_EMAIL','SESSION_SECRET','SETUP_TOKEN','AUTH_ORIGIN','MAIL_PROVIDER','MAIL_FROM'],
- async validateStaged({read}) {
+ async validateStaged({read,tables:stagedTables}) {
   const rows=await read('pm_state'),guests=await read('pm_guests'),reports=await read('pm_performance_reports')
   await validateMoneyLedger(read,rows)
   await validatePaymentOperations(read,rows,guests)
@@ -94,6 +108,7 @@ export default {
   await validateBookingMail(read,rows,guests)
   const bookingContacts=await read('pm_booking_contacts')
   for(const row of guests){const g=JSON.parse(row.data);if(g.id!==row.id||typeof g.name!=='string'||typeof g.email!=='string'||typeof g.notes!=='string')throw Error('Invalid guest')}
+  if(stagedTables?.pm_pos_checks)await validateCheckMatches(read,rows.length?JSON.parse(rows[0].data):{bookings:[]},guests)
   if(!rows.length){if(reports.length||(await read('pm_guest_merges')).length)throw Error('Business journals need their venue state');await validatePayments({bookings:[]},read);await validateFees({bookings:[]},read);return}
   const s=JSON.parse(rows[0].data)
   validateGuestMerges(guests,await read('pm_guest_merges'),s)
