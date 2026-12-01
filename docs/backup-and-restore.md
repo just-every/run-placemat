@@ -16,6 +16,8 @@ A backup restores only into an empty installation, so it can never overwrite a v
 
 Placemat checks the file's integrity and that it fits together before restoring anything, and refuses a damaged file. Booking analytics keys (the GA4 API secret and Meta access token) are never part of a backup either: the analytics settings come back, but nothing is sent and guests are not asked until you enter the keys again in **Settings → Booking analytics**. People and agent keys are not part of a backup: invite your staff again in the new installation.
 
+Instagram and Facebook profile links keep their IDs, campaigns and revocation status. Reservation attribution still refers to the original link. If the venue changes its domain, copy active links from Settings and update them on the social profiles.
+
 ## Erased guests and older backups
 
 When you erase a guest, Placemat refuses to restore an older backup it knows still holds that guest. When restoring an older backup somewhere new, also choose a later backup in **Trusted later backup for erasure journal**, so the new installation learns of erasures made since.

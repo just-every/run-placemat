@@ -14,6 +14,25 @@ import {validateGuestMerges} from './guest-merge-archive.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
 import {validatePayments} from './payment-archive.mjs'
+function validateSocialBookingLinks(state){
+ const invalid=()=>Object.assign(new Error('The backup contains invalid social booking links or attribution. Nothing was restored. Download a fresh backup from the original venue.'),{status:400})
+ const links=state.socialBookingLinks===undefined?[]:state.socialBookingLinks
+ if(!Array.isArray(links))throw invalid()
+ const byId=new Map()
+ const instant=value=>typeof value==='string'&&/(Z|[+-]\d\d:\d\d)$/.test(value)&&Number.isFinite(Date.parse(value))
+ for(const link of links){
+  if(!link||typeof link.id!=='string'||!link.id||byId.has(link.id)||!['instagram','facebook'].includes(link.channel)||
+   typeof link.campaign!=='string'||!link.campaign.trim()||link.campaign.length>80||!instant(link.createdAt)||
+   link.revokedAt!==undefined&&(!instant(link.revokedAt)||Date.parse(link.revokedAt)<Date.parse(link.createdAt)))throw invalid()
+  byId.set(link.id,link)
+ }
+ for(const booking of state.bookings){
+  const attribution=booking.attribution
+  if(attribution?.door!=='social-link')continue
+  const link=byId.get(attribution.linkId)
+  if(!link||booking.source!=='online'||attribution.channel!==link.channel||attribution.campaign!==link.campaign)throw invalid()
+ }
+}
 function validateMessageTemplates(s){
  const templates=s.messageTemplates??[],versions={en:0,es:0},templateIds=new Set()
  if(!Array.isArray(templates))throw Error('Invalid message templates')
@@ -98,6 +117,7 @@ export default {
   const s=JSON.parse(rows[0].data)
   validateGuestMerges(guests,await read('pm_guest_merges'),s)
   if(!s.venue||!['tables','services','bookings','waitlist','proposals','reminders','audit'].every(k=>Array.isArray(s[k])))throw Error('Invalid floor state')
+  validateSocialBookingLinks(s)
   validateOnboarding(s)
   validateMessageTemplates(s)
   if(s.leadIds?.some(id=>s.hostIds?.includes(id))||s.serverIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id))||s.financeIds?.some(id=>s.hostIds?.includes(id)||s.leadIds?.includes(id)||s.serverIds?.includes(id)))throw Error('Conflicting staff grants')

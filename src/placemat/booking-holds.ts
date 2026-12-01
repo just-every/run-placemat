@@ -4,6 +4,7 @@ import {bookingFit,instant,serviceBy} from './availability'
 import {checkBookingRules} from './booking-rules'
 import {searchTables} from './reservation-search'
 import {servingFor} from './staffing-capacity'
+import {socialBookingAttribution} from './social-booking-links'
 import {fail,id,number,type CombinationSnapshot,type ServingAssignment} from './model'
 import {hash,load} from './store'
 
@@ -11,7 +12,7 @@ import {hash,load} from './store'
 export type HoldAllocation=Partial<ServingAssignment>&{
  experienceCart?:ExperienceCart;experience?:ExperienceCommitment;kind:'hold';id:string;serviceId:string;partySize:number;tableIds:string[];
  startAt:string;endAt:string;cleanupEndAt?:string;setupStartAt?:string;
- combination?:CombinationSnapshot;requiredArea?:string;requiredAccessTags:string[];expiresAt:string
+ combination?:CombinationSnapshot;requiredArea?:string;requiredAccessTags:string[];expiresAt:string;socialLinkId?:string
 }
 type HoldRow={request_hash:string;id:string;token_hash:string;payload_hash:string;allocation:string;created_at:string;expires_at:string;state:'active'|'abandoned'|'completed';result:string|null;booking_id:string|null}
 export type HoldInput={requestId:unknown;token:unknown;booking?:Record<string,unknown>;ttlSeconds?:unknown}
@@ -56,8 +57,12 @@ export async function readActiveHolds(db:D1Database):Promise<HoldAllocation[]>{
 /** Create/reload uses the same client-owned capability; only its digest is retained. */
 export async function createHold(db:D1Database,p:HoldInput){
  const {requestHash,tokenHash,payloadHash}=await identity(p,true),previous=await find(db,requestHash)
- if(previous)return view(await protectCompleted(db,authorize(previous,tokenHash,payloadHash)))
- const {state:s,version}=await load(db),booking=p.booking!,service=serviceBy(s,booking.serviceId)
+ const existing=previous&&authorize(previous,tokenHash,payloadHash),booking=p.booking!
+ if(existing&&(existing.state==='completed'||booking.socialLinkId===undefined))return view(await protectCompleted(db,existing))
+ const {state:s,version}=await load(db)
+ const attribution=socialBookingAttribution(s,booking.socialLinkId,booking.embedOrigin)
+ if(existing)return view(existing)
+ const service=serviceBy(s,booking.serviceId)
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open published service.')
  const partySize=number(booking.partySize,'Party size',1,500),startAt=instant(booking.startAt,'Arrival')
  if(Date.parse(startAt)<=Date.now())fail(409,'Choose a future arrival.')
@@ -70,6 +75,7 @@ export async function createHold(db:D1Database,p:HoldInput){
  const ttlSeconds=p.ttlSeconds===undefined?120:number(p.ttlSeconds,'Hold lifetime seconds',5,300)
  const createdAt=new Date().toISOString(),expiresAt=new Date(Math.min(Date.now()+ttlSeconds*1000,Date.parse(startAt))).toISOString()
  const allocation:HoldAllocation={...(cart?{experienceCart:{...cart,dietaryChoices:[]}}:{}),...(experience.experience?{experience:experience.experience}:{}),kind:'hold',id:id(),serviceId:service.id,partySize,...slot,tableIds:tables.map(t=>t.id),requiredAccessTags:filtered.requiredAccessTags,...filtered.requiredArea?{requiredArea:filtered.requiredArea}:{},...servingFor(s,service.id,tables.map(t=>t.id))??{},expiresAt}
+ if(attribution)allocation.socialLinkId=attribution.linkId
  try{await db.batch([stateFence(db,version),db.prepare("INSERT INTO pm_booking_holds(request_hash,id,token_hash,payload_hash,allocation,created_at,expires_at,state) VALUES(?,?,?,?,?,?,?,'active')").bind(requestHash,allocation.id,tokenHash,payloadHash,JSON.stringify(allocation),createdAt,expiresAt),db.prepare('DELETE FROM pm_assertions'),db.prepare('UPDATE pm_state SET version=version+1 WHERE id=1 AND version=?').bind(version)])}
  catch(error){
   const raced=await find(db,requestHash)
@@ -77,6 +83,10 @@ export async function createHold(db:D1Database,p:HoldInput){
   conflict(error)
  }
  return view((await find(db,requestHash))!)
+}
+/** Release only unconfirmed checkouts for the revoked link, in the same state write. */
+export function abandonSocialLinkHolds(db:D1Database,linkId:string){
+ return db.prepare("UPDATE pm_booking_holds SET state='abandoned' WHERE state='active' AND json_extract(allocation,'$.socialLinkId')=?").bind(linkId)
 }
 export async function readHold(db:D1Database,p:HoldInput){
  const key=await identity(p)
@@ -94,6 +104,7 @@ export async function abandonHold(db:D1Database,p:HoldInput){
 export async function holdForCompletion(db:D1Database,p:HoldInput):Promise<HoldCompletion>{
  const key=await identity(p,true),row=authorize(await find(db,key.requestHash),key.tokenHash,key.payloadHash)
  if(row.state==='completed'){await protectCompleted(db,row);return {hold:JSON.parse(row.allocation),requestHash:key.requestHash,tokenHash:key.tokenHash,payloadHash:key.payloadHash!,replay:JSON.parse(row.result!)}}
+ if(row.state==='abandoned'&&p.booking?.socialLinkId!==undefined)socialBookingAttribution((await load(db)).state,p.booking.socialLinkId,p.booking.embedOrigin)
  if(row.state!=='active'||row.expires_at<=new Date().toISOString())fail(409,'This checkout hold expired or was abandoned. No booking or payment was made by this request.')
  return {hold:JSON.parse(row.allocation),requestHash:key.requestHash,tokenHash:key.tokenHash,payloadHash:key.payloadHash!}
 }

@@ -16,6 +16,7 @@ const confirmation=(payload,r,reason='Host accepted the kitchen warning')=>({...
 test('SERVICE-005 / REPORT-002: two channels race the final arrival allocation; interval, parties, simultaneous and kitchen limits refuse public booking with alternatives and require a reviewed staff override',async()=>{
  const h=await installation();try{
   const {service,at}=await prepare(h)
+  const socialLink=await h.command('social-link.create',{channel:'instagram',campaign:'Dinner service'})
   for(let i=0;i<2;i++)await h.api('/api/public/book',publicGuest(service,i,{partySize:4}),{as:'',status:201})
   const requests=await Promise.all([
    h.request('/api/public/book',{method:'POST',as:'',body:publicGuest(service,2,{partySize:4})}),
@@ -25,9 +26,13 @@ test('SERVICE-005 / REPORT-002: two channels race the final arrival allocation; 
   assert.equal(requests.filter(r=>r.ok).length,1,'one physical and arrival allocation wins across channels')
   let report=await h.api('/api/pacing?serviceId='+service.id)
   assert.equal(report.intervals[0].covers,12);assert.equal(report.intervals[0].parties,3);assert.equal(report.intervals[0].full,true);assert.equal(report.intervals[0].areas.Dining.covers,12);assert.equal(report.intervals[0].bookingIds.length,3)
-  const refused=await h.api('/api/public/book',publicGuest(service,4,{partySize:4}),{as:'',status:409});assert.match(refused.error,/Arrival interval covers.*12.*16.*4/)
+  for(const attribution of [{},{socialLinkId:socialLink.id}]){
+   const refused=await h.api('/api/public/book',publicGuest(service,4,{partySize:4,...attribution}),{as:'',status:409});assert.match(refused.error,/Arrival interval covers.*12.*16.*4/)
+  }
   for(let group=1;group<=3;group++)for(let i=0;i<3;i++)await h.api('/api/public/book',publicGuest(service,5+group*3+i,{partySize:4,startAt:at(group*15)}),{as:'',status:201})
-  const concurrent=await h.api('/api/public/book',publicGuest(service,19,{partySize:4,startAt:at(60)}),{as:'',status:409});assert.match(concurrent.error,/Concurrent dining covers.*48.*52.*4/)
+  for(const attribution of [{},{socialLinkId:socialLink.id}]){
+   const concurrent=await h.api('/api/public/book',publicGuest(service,19,{partySize:4,startAt:at(60),...attribution}),{as:'',status:409});assert.match(concurrent.error,/Concurrent dining covers.*48.*52.*4/)
+  }
   const state=await h.api('/api/state');assert.equal(state.state.bookings.length,12);assert.equal(state.state.bookings.reduce((n,b)=>n+b.partySize,0),48);assert.ok(state.state.tables.length>state.state.bookings.length,'free physical tables remain')
   const found=await h.api('/api/public/search?'+new URLSearchParams({date:service.startAt.slice(0,10),partySize:'4'}),undefined,{as:''});assert.ok(found.results.length);assert.ok(!found.results.some(r=>r.startAt===at(0)));assert.ok(found.results.every(r=>r.startAt>=at(120)))
   // Reacquiring a cancelled booking must reserve pacing again even with a free table.
@@ -61,6 +66,7 @@ test('SERVICE-005 / REPORT-002: two channels race the final arrival allocation; 
 test('ROLE-003 / SERVICE-007: owner grants hosts explicit pacing authority; signed exact review, revocation, public/agent refusal, physical clashes, history and erasure guard overrides',async()=>{
  const h=await installation();try{
   const {service,tables}=await prepare(h)
+  const socialLink=await h.command('social-link.create',{channel:'facebook',campaign:'Dinner service'})
   for(let i=0;i<3;i++)await h.api('/api/public/book',publicGuest(service,i,{partySize:4}),{as:'',status:201})
   const key=(await h.api('/api/agent-keys',{name:'Pacing preparation only'})).result,agent={as:'',headers:{authorization:'Bearer '+key.key}}
   const host=await h.signIn('pacing-host@example.test'),member=await h.signIn('pacing-reader@example.test'),manager=await h.signIn('pacing-manager@example.test','admin'),operator=(await h.api('/auth/operators')).find(p=>p.email==='pacing-host@example.test')
@@ -78,7 +84,9 @@ test('ROLE-003 / SERVICE-007: owner grants hosts explicit pacing authority; sign
   const timeline=await h.api('/api/timeline?'+new URLSearchParams({serviceId:service.id,date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(service.startAt))}));assert.ok(timeline.rows.find(row=>row.id===saved.id).pacingOverride)
   const covers=await h.api('/api/reports/reservations?serviceId='+service.id);assert.equal(covers.summary.pacingOverrides.bookings,1);assert.deepEqual(covers.summary.pacingOverrides.bookingIds,[saved.id]);
   const csv=await (await h.request('/api/reports/reservations.csv?serviceId='+service.id)).text();assert.ok(csv.includes('pacingOverrideCount'));assert.ok(csv.includes(saved.id));
-  const denied=await h.api('/api/public/book',{...publicGuest(service,11,{partySize:4}),pacingReview:fresh.review,pacingReason:'cannot bypass',pacingConfirm:'yes'},{as:'',status:409});assert.match(denied.error,/Arrival interval/)
+  for(const attribution of [{},{socialLinkId:socialLink.id}]){
+   const denied=await h.api('/api/public/book',{...publicGuest(service,11,{partySize:4,...attribution}),pacingReview:fresh.review,pacingReason:'cannot bypass',pacingConfirm:'yes'},{as:'',status:409});assert.match(denied.error,/Arrival interval/)
+  }
   const waiting=await h.command('waitlist.add',publicGuest(service,12,{partySize:2})),waitPayload={waitlistId:waiting.id,startAt:service.startAt},waitReview=await review(h,'waitlist.seat',waitPayload,{as:host});const hostSeat=await h.command('waitlist.seat',confirmation(waitPayload,waitReview),{as:host});assert.equal(hostSeat.source,'waitlist');assert.equal(hostSeat.pacingOverride.actor,operator.id);
   await h.command('guest.erase',{guestId:saved.guestId,confirm:'ERASE'});assert.ok(!JSON.stringify(await h.api('/api/state')).includes('Priya asked'));assert.ok(!JSON.stringify(await h.api('/api/backup')).includes('Priya asked'))
  }finally{await h.close()}

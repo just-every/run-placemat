@@ -11,7 +11,6 @@ const caseModifiers = new Set(['only', 'skip', 'todo']);
 const preparationCommands = new Set([
  'node scripts/test-budget.mjs',
  'pnpm run check --profile first-party',
- 'node scripts/contract-docs.mjs check REPORT-008 REPORT-005 CRM-005',
  'pnpm run build',
  'pnpm run build --site --no-queue',
  'pnpm run typecheck',
@@ -79,7 +78,7 @@ const commands = [...plan.push, ...plan.nightly].flatMap(shard => shard.commands
 let api = 0;
 let journeys = 0;
 for (const command of commands) {
- if (preparationCommands.has(command)) continue;
+ if (preparationCommands.has(command) || /^node scripts\/contract-docs\.mjs check(?: [A-Z]+(?:-[A-Z]+)*-\d+)+$/.test(command)) continue;
  const shard = /^node scripts\/test-api-shard\.mjs ([12])$/.exec(command);
  if (shard) {
   const files = JSON.parse(execFileSync(process.execPath, ['scripts/test-api-shard.mjs', shard[1], '--list'], {encoding: 'utf8'}));

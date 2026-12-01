@@ -7,7 +7,7 @@ import {reviewRelocation,cancelAffected} from './service-relocation'
 import {executeLate} from './late-arrivals'
 import {executeNeeds} from './needs'
 import {outageSheet,outageOwner,approveOutage} from './outage'
-import {holdForCompletion,completionResult,completionStatements} from './booking-holds'
+import {holdForCompletion,completionResult,completionStatements,abandonSocialLinkHolds} from './booking-holds'
 import {phoneBooking} from './phone-bookings'
 import {executeDelegation} from './delegation'
 import {deviceFence} from './shared-device'
@@ -35,6 +35,7 @@ import {executeSchedule,approveSchedule} from './schedules'
 import {initializeQueue,queueCanSeat,markQueueSeated,executeQueue} from './queue'
 import {normalizeRules,checkBookingRules} from './booking-rules'
 import {setEmbedOrigins,bookingAttribution} from './embed'
+import {changeSocialBookingLink,socialBookingAttribution} from './social-booking-links'
 import {setAnalytics,removeAnalyticsKey,savedKeys} from './analytics'
 import { fail,id,text,number,type State,type Actor,type Booking } from './model'
 import { instant,bookingFit,serviceBy } from './availability'
@@ -73,6 +74,12 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'booking.handover':case 'booking.handover.assign':case 'booking.handover.complete':{result=await executeHandover(db,s,actor,command,p,now,before);break}
  case 'service.note':case 'service.preorder-item':case 'service.preorder-active':case 'service.preorder-count':{result=executeServiceNotes(s,actor,command,p,now);break}
  case 'embed.origins':{result=setEmbedOrigins(s,actor,p,now);break}
+ case 'social-link.create':case 'social-link.revoke':{
+  result=changeSocialBookingLink(s,actor,command,p,now)
+  before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner') THEN 1 ELSE 0 END").bind(actor.id))
+  if(command==='social-link.revoke')before.push(abandonSocialLinkHolds(db,result.id))
+  break
+ }
  case 'analytics.settings':{const change=setAnalytics(db,s,actor,p,await savedKeys(db),version,now);before.push(...change.statements);result=change.result;break}
  case 'analytics.remove-key':{const change=removeAnalyticsKey(db,s,actor,p,await savedKeys(db),version,now);before.push(...change.statements);result=change.result;break}
  case 'service.relocation':{result=reviewRelocation(s,actor,p,now);break}
@@ -266,7 +273,8 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
  if(held)s.holds=s.holds?.filter(h=>h.id!==held.hold.id)
  if(service.status!=='published')fail(404,'This service is not open for bookings.')
  if(service.closedAt)fail(409,'This service is closed. Choose an open service; no booking has been made.')
- const partySize=number(p.partySize,'Party size',1,500),attribution=bookingAttribution(s,p.embedOrigin)
+ const partySize=number(p.partySize,'Party size',1,500)
+ const attribution=socialBookingAttribution(s,p.socialLinkId,p.embedOrigin)??bookingAttribution(s,p.embedOrigin)
  checkBookingRules(s,service,partySize,instant(p.startAt,'Start'),'online')
  const experience=experienceContext(s,service,p,partySize)
  if(experience.experience&&p.acknowledgedExperienceTerms!==true)fail(400,'Acknowledge this experience menu, dining time and cancellation terms before booking.')
