@@ -57,7 +57,7 @@ import {publicJoin,publicQueue,publicQueueUpdate,publicQueueRotate} from './wait
 import {sectionsDashboard} from './staffing'
 import {groupInvite,groupAccept,groupJoin,groupLeave,groupGrant,groupDisconnect,groupToken,groupStatus,isGroupAdmin} from './group'
 import {groupGuestBatch,groupGuestRead,groupGuestRedeem,groupGuestCheck,groupGuestDirectory} from './group-guestbook'
-import {groupIntrospect,groupRead} from './group-access'
+import {groupBenchmark,groupBenchmarkContribution,groupBenchmarkForMember,groupIntrospect,groupRead,setGroupBenchmark} from './group-access'
 import {financeSummary,financeExport,isFinance} from './finance'
 import {financePage} from './finance-view'
 import {timeline} from './timeline'
@@ -222,12 +222,14 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    if(visit&&!result.checkoutReplay)defer(sendAnalytics(env.DB,'booking',visit,env.AUTH_ORIGIN+'/book'))
    return json({result},201)
   }
-  if(['/api/group/guest-redeem','/api/group/guest-check','/api/group/join-accept','/api/group/introspect'].includes(path)){
+  if(['/api/group/guest-redeem','/api/group/guest-check','/api/group/join-accept','/api/group/introspect','/api/group/benchmark/member','/api/group/benchmark/contribution'].includes(path)){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
    const bucket=await hash((request.headers.get('CF-Connecting-IP')??'local')+':group:'+Math.floor(Date.now()/60000))
    const count=await env.DB.prepare('INSERT INTO pm_public_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket).first<{count:number}>()
    if((count?.count??0)>60)fail(429,'Too many group requests. Please wait a minute.')
    const p=await jsonBody(request)
+   if(path==='/api/group/benchmark/member')return json(await groupBenchmarkForMember(env.DB,request.headers.get('x-group-link')))
+   if(path==='/api/group/benchmark/contribution')return json(await groupBenchmarkContribution(env.DB,p))
    if(path==='/api/group/guest-redeem')return json(await groupGuestRedeem(env.DB,request.headers.get('x-group-link'),p))
    if(path==='/api/group/guest-check')return json(await groupGuestCheck(env.DB,request.headers.get('x-group-link'),p))
    return json(path==='/api/group/join-accept'?await groupAccept(env.DB,p):await groupIntrospect(env.DB,request.headers.get('x-group-link'),p.token))
@@ -317,11 +319,13 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    if(path==='/api/payments/fees')return json({result:await assessFee(env,actor!,p)})
   }
   if(path==='/api/group'||path.startsWith('/api/group/')){
+   if(path==='/api/group/benchmark'&&request.method==='GET')return json(await groupBenchmark(env.DB,actor!))
    if(path==='/api/group/guest-directory'&&request.method==='GET')return json(await groupGuestDirectory(env.DB,actor!))
    if(path==='/api/group'&&request.method==='GET')return json(await groupStatus(env.DB,actor!))
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
    if(path==='/api/group/token')return json({result:await groupToken(env.DB,actor!)},201)
    const p=await jsonBody(request)
+   if(path==='/api/group/benchmark')return json({result:await setGroupBenchmark(env.DB,actor!,p.optedIn)})
    if(path==='/api/group/invite')return json({result:await groupInvite(env.DB,actor!,p)},201)
    if(path==='/api/group/join')return json({result:await groupJoin(env.DB,actor!,p,env.AUTH_ORIGIN)})
    if(path==='/api/group/leave')return json({result:await groupLeave(env.DB,actor!)})

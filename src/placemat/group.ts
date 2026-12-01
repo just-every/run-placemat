@@ -59,7 +59,7 @@ export async function groupLeave(db:D1Database,actor:Actor){
  const row=await db.prepare('SELECT home_origin FROM pm_group_home').first<{home_origin:string}>();if(!row)return fail(409,'This venue is not in a group.')
  const {state,version}=await load(db)
  audit(state,actor.id,'group.leave',row.home_origin,[{kind:'groupHome',id:'home',before:{origin:row.home_origin},after:null}])
- await save(db,state,version,[ownerGate(db,actor.id),db.prepare('DELETE FROM pm_group_home')])
+ await save(db,state,version,[ownerGate(db,actor.id),db.prepare('DELETE FROM pm_group_home'),db.prepare('DELETE FROM pm_group_benchmark')])
  return {left:true}
 }
 
@@ -92,7 +92,7 @@ export async function groupDisconnect(db:D1Database,actor:Actor,p:any){
  if(!link)return fail(404,'Connected venue not found.')
  const {state,version}=await load(db),now=new Date().toISOString()
  audit(state,actor.id,'group.disconnect',linkId,[{kind:'groupLinks',id:linkId,before:{name:link.name,origin:link.origin},after:null}])
- await save(db,state,version,[ownerGate(db,actor.id),db.prepare('UPDATE pm_group_links SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(now,linkId),db.prepare('DELETE FROM pm_group_admins WHERE venue_id=?').bind(linkId)])
+ await save(db,state,version,[ownerGate(db,actor.id),db.prepare('UPDATE pm_group_links SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(now,linkId),db.prepare('DELETE FROM pm_group_admins WHERE venue_id=?').bind(linkId),db.prepare('DELETE FROM pm_group_benchmark WHERE NOT EXISTS(SELECT 1 FROM pm_group_links WHERE revoked_at IS NULL)')])
  return {linkId,disconnected:true}
 }
 
@@ -114,9 +114,9 @@ export async function groupStatus(db:D1Database,actor:Actor){
   if(!mine.length)fail(403,'The owner has not granted you group access.')
   return {role:'admin' as const,venues:[{id:'home',name:(await load(db)).state.venue.name},...(await db.prepare('SELECT id,name FROM pm_group_links WHERE revoked_at IS NULL').all<{id:string;name:string}>()).results],rights:Object.fromEntries(mine.map(r=>[r.venue_id,JSON.parse(r.rights)])),available:groupRights}
  }
- const [home,links,admins,invites]=await db.batch([db.prepare('SELECT home_origin,ceiling,joined_at FROM pm_group_home'),db.prepare('SELECT id,name,origin,ceiling,joined_at,revoked_at FROM pm_group_links ORDER BY joined_at'),db.prepare('SELECT operator_id,venue_id,rights FROM pm_group_admins ORDER BY operator_id,venue_id'),db.prepare('SELECT label,created_at,expires_at,used_at FROM pm_group_invites ORDER BY created_at DESC LIMIT 20')]) as unknown as Row<any>[]
+ const [home,links,admins,invites,benchmark]=await db.batch([db.prepare('SELECT home_origin,ceiling,joined_at FROM pm_group_home'),db.prepare('SELECT id,name,origin,ceiling,joined_at,revoked_at FROM pm_group_links ORDER BY joined_at'),db.prepare('SELECT operator_id,venue_id,rights FROM pm_group_admins ORDER BY operator_id,venue_id'),db.prepare('SELECT label,created_at,expires_at,used_at FROM pm_group_invites ORDER BY created_at DESC LIMIT 20'),db.prepare('SELECT id FROM pm_group_benchmark')]) as unknown as Row<any>[]
  const member=home.results[0]
- return {role:'owner' as const,available:groupRights,standing:member?'member':links.results.some((l:any)=>!l.revoked_at)?'home':'none',home:member?{origin:member.home_origin,ceiling:JSON.parse(member.ceiling),joinedAt:member.joined_at}:null,
+ return {role:'owner' as const,available:groupRights,benchmarkOptedIn:benchmark.results.length>0,standing:member?'member':links.results.some((l:any)=>!l.revoked_at)?'home':'none',home:member?{origin:member.home_origin,ceiling:JSON.parse(member.ceiling),joinedAt:member.joined_at}:null,
   links:links.results.map((l:any)=>({id:l.id,name:l.name,origin:l.origin,ceiling:JSON.parse(l.ceiling),joinedAt:l.joined_at,revokedAt:l.revoked_at})),
   admins:[...new Set(admins.results.map((r:any)=>r.operator_id))].map(operatorId=>({operatorId,venues:Object.fromEntries(admins.results.filter((r:any)=>r.operator_id===operatorId).map((r:any)=>[r.venue_id,JSON.parse(r.rights)]))})),
   invites:invites.results.map((i:any)=>({label:i.label,createdAt:i.created_at,expiresAt:i.expires_at,usedAt:i.used_at}))}

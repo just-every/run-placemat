@@ -72,3 +72,64 @@ test('Consented group guestbook reads only independently verified visits and pre
  const {groupGuestJourney}=await import('./group-guest-journey.mjs')
  await groupGuestJourney()
 })
+
+test('REPORT-006: owners compare de-identified monthly benchmarks with live opt-out and minimum cohorts',async()=>{
+ const {benchmarkGroup,benchmarkPath,benchmarkTime}=await import('./group-benchmark-fixture.mjs')
+ const {home,members,venues,links,closed,close}=await benchmarkGroup()
+ try{
+  const localPath='/api/reports/reservations?dateFrom=2031-10-01&dateTo=2031-10-31&period=past'
+  const baseline=await Promise.all(venues.map(h=>h.api(localPath)))
+  for(const h of venues){
+   assert.equal((await h.api('/api/group')).benchmarkOptedIn,false)
+   await h.api(benchmarkPath,undefined,{status:403})
+  }
+  const staff=await home.signIn('benchmark-manager@example.test','admin')
+  await home.api(benchmarkPath,undefined,{as:'',status:401})
+  await home.api(benchmarkPath,{optedIn:true},{as:staff,status:403})
+  await home.api(benchmarkPath,undefined,{as:staff,status:403})
+  await home.api(benchmarkPath,{optedIn:'true'},{status:400})
+  await home.api(benchmarkPath+'/member',{}, {as:'',status:403})
+  await members[0].api(benchmarkPath+'/contribution',{asOf:new Date(benchmarkTime).toISOString(),proof:'0'.repeat(64)},{as:'',status:403})
+
+  for(const h of venues)await h.api(benchmarkPath,{optedIn:true})
+  const result=await home.api(benchmarkPath)
+  assert.deepEqual(result,{
+   period:{dateFrom:'2031-10-01',dateTo:'2031-10-31'},
+   own:{bookedCovers:4,attendedCovers:2,noShowRate:50,observedTurnMinutes:47},
+   minimumCohortSize:3,
+   benchmark:{cohortSize:4,checkedAt:'2031-11-02T14:05:00.000Z',bookedCovers:10,attendedCovers:5,noShowRate:32,observedTurnMinutes:60},
+  })
+  assert.deepEqual(await home.api(benchmarkPath+'?venueId='+links[0].id+'&dateFrom=2031-10-30'),result,'Selectors cannot isolate a peer or narrow the period')
+  const asMember=await members[0].api(benchmarkPath)
+  assert.equal(asMember.own.observedTurnMinutes,52)
+  assert.equal(asMember.benchmark.cohortSize,4)
+  assert.equal(asMember.benchmark.noShowRate,36,'The member sees other venues, including the participating home')
+  for(const privateText of [...links.flatMap(link=>[link.id,link.name,link.origin]),...closed.flatMap(r=>r.bookings.map(b=>b.id)),'guest0@example.test','Alex Rowan','Private table'])
+   assert.ok(!JSON.stringify({result,asMember}).includes(privateText))
+
+  await members[0].api(benchmarkPath,{optedIn:false})
+  const noTurnCohort=await home.api(benchmarkPath)
+  assert.equal(noTurnCohort.benchmark.cohortSize,3)
+  assert.equal(noTurnCohort.benchmark.observedTurnMinutes,null,'Three coverage contributors can still have too few observed turns')
+  await members[0].api(benchmarkPath,{optedIn:true})
+  await members[3].api(benchmarkPath,{optedIn:false})
+  const reduced=await home.api(benchmarkPath)
+  assert.equal(reduced.benchmark.cohortSize,3)
+  assert.equal(reduced.benchmark.bookedCovers,5)
+  assert.equal(reduced.benchmark.noShowRate,29)
+  await members[3].api(benchmarkPath,undefined,{status:403})
+  await members[2].api(benchmarkPath,{optedIn:false})
+  assert.deepEqual(await home.api(benchmarkPath),{...result,benchmark:null})
+  await home.api(benchmarkPath,{optedIn:false})
+  await home.api(benchmarkPath,undefined,{status:403})
+  for(const [i,h] of venues.entries()){
+   const local=await h.api(localPath)
+   assert.deepEqual(local.rows,baseline[i].rows)
+   assert.deepEqual(local.summary,baseline[i].summary)
+  }
+  await home.api('/api/group/link/revoke',{linkId:links[1].id})
+  await members[1].api(benchmarkPath,undefined,{status:403})
+  await members[1].api('/api/group/leave',{})
+  assert.equal((await members[1].api('/api/group')).benchmarkOptedIn,false)
+ }finally{await close()}
+})

@@ -194,3 +194,47 @@ for(const width of [1440,390]){
   console.log(`PROBE GUEST-006 browser: default-off consent, two verified venues, purpose-scoped history and rebooking, opt-out and cleared projection passed at ${width}`)
  }finally{await browser.close();for(const t of transports)await t.close();await f.close()}
 }
+
+// REPORT-006: view the benchmark from the owner settings page and remove a live peer.
+{
+ const {benchmarkGroup,benchmarkPath,benchmarkTime}=await import('./api/group-benchmark-fixture.mjs')
+ const f=await benchmarkGroup(4),transport=await browserServer(f.home)
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic',`--ignore-certificate-errors-spki-list=${transport.certificateSpki}`]})
+ try{
+  for(const h of f.members)await h.api(benchmarkPath,{optedIn:true})
+  const context=await browser.newContext({viewport:{width:390,height:1000},ignoreHTTPSErrors:true,extraHTTPHeaders:{'x-placemat-test-clock':String(benchmarkTime)}})
+  await context.addCookies(f.home.cookie.split('; ').map(value=>{
+   const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}
+  }))
+  const page=await context.newPage(),errors=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.goto(transport.origin+'/setup')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button',{name:'Finish setup',exact:true}).click()
+  await page.locator('.app-main[aria-busy=false]').waitFor()
+  await page.getByRole('link',{name:'Settings',exact:true}).click()
+  const group=page.locator('details:has(> summary:text-is("Venue group"))')
+  const panel=page.getByRole('region',{name:'Venue benchmarks'})
+  await group.locator('summary').click()
+  await panel.getByText('Benchmark participation is off.').waitFor()
+  await panel.getByRole('button',{name:'Opt in to benchmarks'}).click()
+  await page.getByRole('status').filter({hasText:'Benchmark participation saved.'}).waitFor()
+  const compare=panel.getByRole('button',{name:'Compare venue benchmarks'})
+  await compare.click()
+  const output=page.locator('#group-benchmark')
+  await output.getByRole('heading',{name:'Peer averages'}).waitFor()
+  assert.match(await output.innerText(),/2031-10-01 through 2031-10-31[\s\S]*Your venue[\s\S]*47 min[\s\S]*3 contributing peers[\s\S]*Data checked[\s\S]*60 min/)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+  if(shots)await output.screenshot({path:resolve(shots,'REPORT-006-benchmark-390.png')})
+  await f.members[0].api(benchmarkPath,{optedIn:false})
+  await compare.click()
+  await output.getByText('Peer averages are hidden until at least 3 other venues contribute bookings.').waitFor()
+  assert.equal(await output.getByRole('heading',{name:'Peer averages'}).count(),0)
+  await panel.getByRole('button',{name:'Opt out of benchmarks'}).click()
+  await panel.getByText('Benchmark participation is off.').waitFor()
+  assert.equal(await compare.count(),0)
+  assert.deepEqual(errors,[])
+  await context.close()
+  console.log('REPORT-006 benchmark participation, comparison and suppression passed at 390')
+ }finally{await browser.close();await transport.close();await f.close()}
+}
