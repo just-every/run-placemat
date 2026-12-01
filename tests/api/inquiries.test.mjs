@@ -54,3 +54,91 @@ test('BOOK-007: required access and requested patio stay distinct; owned scoped 
   assert.equal(state.bookings.find(b=>b.id===converted.booking.id).requests.occasion,'')
  }finally{await h.close()}
 })
+
+test('ROLE-009: the assigned host replies in the guest thread and managers own offers and conversion',async()=>{
+ const h=await installation();let copy;try{
+  const {service}=await inquiryService(h)
+  const publicCall=(name,p,status=200)=>h.api('/api/public/inquiries/'+name,p,{as:'',status})
+  const manager=await h.signIn('inquiry-manager@example.test','admin')
+  const host=await h.signIn('inquiry-host@example.test'),otherHost=await h.signIn('other-host@example.test'),reader=await h.signIn('inquiry-reader@example.test')
+  const operators=await h.api('/auth/operators')
+  const operator=email=>operators.find(o=>o.email===email)
+  const hostId=operator('inquiry-host@example.test').id,otherHostId=operator('other-host@example.test').id
+  for(const operatorId of [hostId,otherHostId])await h.command('team.host',{operatorId,enabled:true})
+  const {id:inquiryId,token}=await publicCall('create',inquiryPayload(service),201)
+  const unrelated=await publicCall('create',{...inquiryPayload(service,'Another group','another@example.test'),message:'A separate private conversation.'},201)
+  const reply={inquiryId,message:'I will check options for your anniversary dinner.'}
+  const assign={inquiryId,ownerId:hostId,replyDueAt:new Date(Date.now()+2*86400000).toISOString()}
+  await h.command('inquiry.reply',reply,{as:host,status:403})
+  await h.command('inquiry.assign',assign,{as:host,status:403})
+  await h.command('inquiry.assign',{...assign,ownerId:operator('inquiry-reader@example.test').id},{as:manager,status:409})
+  const assigned=await h.command('inquiry.assign',assign,{as:manager})
+  assert.equal(assigned.ownerId,hostId);assert.equal(assigned.replyDueAt,assign.replyDueAt)
+  const hostState=(await h.api('/api/state',undefined,{as:host})).state
+  assert.deepEqual(hostState.inquiries.map(i=>i.id),[inquiryId])
+  assert.equal(hostState.inquiries[0].tokenHash,undefined)
+  assert.ok(!JSON.stringify(hostState).includes('A separate private conversation.'))
+  const otherState=(await h.api('/api/state',undefined,{as:otherHost})).state
+  assert.deepEqual(otherState.inquiries,[])
+  assert.ok(!otherState.audit.some(row=>row.subject===inquiryId||row.subject===unrelated.id))
+  await h.command('inquiry.reply',reply,{as:otherHost,status:403})
+  await h.command('inquiry.reply',reply,{as:reader,status:403})
+  const offer={serviceId:service.id,startAt:service.startAt}
+  for(const extra of [offer,{offer},{replyDueAt:assign.replyDueAt}])await h.command('inquiry.reply',{...reply,...extra},{as:host,status:403})
+  await h.command('inquiry.close',{inquiryId},{as:host,status:403})
+  const posted=await h.command('inquiry.reply',reply,{as:host})
+  assert.equal(posted.messages.at(-1).actorId,hostId)
+  assert.equal(posted.tokenHash,undefined)
+  const guest=(await publicCall('status',{token})).inquiry
+  assert.equal(guest.status,'open');assert.equal(guest.offer,null);assert.equal(guest.replyDueAt,assign.replyDueAt)
+  assert.equal(guest.messages.length,2);assert.equal(guest.messages.at(-1).author,'venue')
+  assert.equal(guest.messages.at(-1).message,reply.message);assert.equal(guest.messages.at(-1).actorId,undefined)
+  assert.equal((await publicCall('status',{token:unrelated.token})).inquiry.messages.length,1)
+  assert.ok(!JSON.stringify((await h.api('/api/state',undefined,{as:otherHost})).state).includes(reply.message))
+  const audit=(await h.api('/api/audit?subject='+inquiryId,undefined,{as:manager})).rows.find(row=>row.action==='inquiry.reply')
+  assert.equal(audit.actor,hostId)
+  assert.ok((await h.api('/api/audit?subject='+inquiryId,undefined,{as:host})).rows.some(row=>row.action==='inquiry.reply'))
+  assert.deepEqual((await h.api('/api/audit?subject='+inquiryId,undefined,{as:otherHost})).rows,[])
+  const credential=(await h.api('/api/agent-keys',{name:'Inquiry privacy check'})).result
+  await h.api('/agents/api/policy',{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},rules:[{id:'all',class:'*',do:'autonomous'}]}},{method:'PUT'})
+  const agentRead=async(name,args)=>{
+   const body={jsonrpc:'2.0',id:name,method:'tools/call',params:{name,arguments:args}}
+   const response=await h.api('/mcp',body,{as:'',headers:{authorization:'Bearer '+credential.key,'mcp-protocol-version':'2025-11-25'}})
+   assert.equal(response.result.isError,false)
+   return response.result.structuredContent.data
+  }
+  const snapshot=await agentRead('placemat.workspace.snapshot',{})
+  assert.ok(snapshot.audit.some(row=>row.action==='table.save'),'Ordinary operational audit remains available')
+  assert.ok(!JSON.stringify(snapshot).includes(reply.message))
+  assert.deepEqual((await agentRead('placemat.audit.inspect',{subject:inquiryId})).rows,[])
+  await h.command('inquiry.assign',{...assign,ownerId:otherHostId},{as:manager})
+  await h.command('inquiry.reply',reply,{as:host,status:403})
+  assert.deepEqual((await h.api('/api/state',undefined,{as:host})).state.inquiries,[])
+  await h.command('inquiry.assign',assign,{as:manager})
+  await h.command('team.host',{operatorId:hostId,enabled:false})
+  await h.command('inquiry.reply',reply,{as:host,status:403})
+  await h.command('inquiry.assign',assign,{as:manager,status:409})
+  await h.command('team.host',{operatorId:hostId,enabled:true})
+  const offered=await h.command('inquiry.reply',{inquiryId,...offer},{as:manager})
+  await publicCall('reply',{token,acceptOfferVersion:offered.offer.version})
+  await h.command('inquiry.convert',{inquiryId},{as:host,status:403})
+  await h.command('inquiry.reply',{inquiryId,message:'Thank you for accepting.'},{as:host})
+  copy=await installation({origin:'https://other-venue.example.test'})
+  await copy.api('/api/state',undefined,{as:host,status:401})
+  await copy.api('/api/public/inquiries/status',{token},{as:'',status:404})
+  const saved=(await h.api('/api/state')).state.inquiries
+  const archive=await h.api('/api/backup')
+  assert.ok(!JSON.stringify(archive).includes(token),'Only the link digest travels in the structured archive')
+  await copy.api('/api/restore',{archive,confirm:'RESTORE'})
+  assert.deepEqual((await copy.api('/api/state')).state.inquiries,saved,'Restore keeps all inquiry fields')
+  const restored=await copy.api('/api/public/inquiries/status',{token},{as:''})
+  assert.deepEqual(restored.inquiry,(await publicCall('status',{token})).inquiry,'The restored private thread still opens with the original link')
+  const converted=await h.command('inquiry.convert',{inquiryId},{as:manager})
+  assert.equal(converted.inquiry.status,'converted');assert.equal(converted.booking.partySize,16)
+  await h.command('inquiry.reply',reply,{as:host,status:409})
+  assert.deepEqual((await h.api('/api/state',undefined,{as:host})).state.inquiries,[])
+  assert.deepEqual((await h.api('/api/audit?subject='+inquiryId,undefined,{as:host})).rows,[])
+  assert.ok((await h.api('/api/audit?subject='+inquiryId,undefined,{as:manager})).rows.some(row=>row.action==='inquiry.reply'))
+  await publicCall('status',{token},404)
+ }finally{if(copy)await copy.close();await h.close()}
+})

@@ -66,7 +66,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(actor.deviceId)before.push(deviceFence(db,actor,Date.parse(now)))
  if(actor.agent&&command!=='proposal.prepare')fail(403,'Agents prepare proposals; a person must approve them.')
  const leadCommands=['booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','booking.walkin','waitlist.seat']
- const hostCommands=['booking.late','waitlist.quote','waitlist.pace-quote','waitlist.pace-decline','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party','waitlist.offer']
+ const hostCommands=['booking.late','waitlist.quote','waitlist.pace-quote','waitlist.pace-decline','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party','waitlist.offer','inquiry.reply']
  if(!actor.agent&&!['owner','admin'].includes(actor.role)&&!(actor.role==='lead'&&s.leadIds?.includes(actor.id)&&leadCommands.includes(command))&&!(actor.role==='host'&&s.hostIds?.includes(actor.id)&&(hostCommands.includes(command)||['booking.walkin','waitlist.seat'].includes(command)&&mayPace(s,actor))))fail(403,'A venue manager is required.')
  if(['experienceId','ticketClassId','experienceVersion'].some(key=>p[key]!==undefined))fail(400,'Experience reservations use the guest experience availability and booking doors. No reservation was made.')
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
@@ -101,7 +101,8 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  case 'service.cancel':{result=await cancelAffected(db,s,actor,p,now);break}
  case 'service.followup':{result=followupChange(s,actor,p,now);break}
  case 'inquiry.assign':case 'inquiry.reply':case 'inquiry.convert':case 'inquiry.close':{
-  result=await executeInquiry(s,actor,command,p,now,db);if(result.before){before.push(...result.before);delete result.before}break
+  result=await executeInquiry(s,actor,command,p,now,db,before)
+  break
  }
  case 'risk.decide':case 'risk.complete':{result=decideRisk(s,await guests(db),actor,command,p,now);break}
  case 'booking.move':case 'booking.swap':case 'booking.lock':{
