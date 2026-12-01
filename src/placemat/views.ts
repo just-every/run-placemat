@@ -3,8 +3,52 @@ import { themeFrame } from '../base/theme-frame'
 import branding from '../branding.json'
 import type { Actor } from './model'
 import { bookFrameHeaders, embedOrigin, isWidgetRequest } from './embed'
+import { localDay, type reservationSearch } from './reservation-search'
+import { venuePhoto, type VenueDiscovery, type VenueListing } from './venue-discovery'
 
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+async function venuePage(request: Request, title: string, content: string, status = 200) {
+  const frame = await themeFrame({ href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor })
+  const html = `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · ${escape(branding.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css"></head><body data-page="public"><main class="booking-shell venue-shell">${frame.brand}${content}</main></body></html>`
+  return new Response(request.method === 'HEAD' ? null : html, { status, headers: {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+    'content-security-policy': `default-src 'none'; ${frame.policy.replace("img-src 'self'", "img-src 'self' data: https:")}; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
+    'x-frame-options': 'DENY',
+  } })
+}
+
+export function venueDirectoryPage(request: Request, filters: { neighborhood: string; cuisine: string }, venues: VenueListing[]) {
+  const results = venues.length
+    ? venues.map(venue => `<article class="card"><h2><a href="${escape(venue.href)}">${escape(venue.name)}</a></h2><p>${escape(venue.neighborhood)} · ${escape(venue.cuisine)}</p></article>`).join('')
+    : '<p>No venues match your search. Try another neighborhood or cuisine.</p>'
+  return venuePage(request, 'Find a venue', `<h1>Find a venue</h1><form class="card" action="/venues" method="get"><div class="form-grid"><label>Neighborhood<input name="neighborhood" maxlength="120" value="${escape(filters.neighborhood)}"></label><label>Cuisine<input name="cuisine" maxlength="120" value="${escape(filters.cuisine)}"></label><button type="submit">Search venues</button></div></form><section aria-label="Matching venues">${results}</section>`)
+}
+
+export function venueProfilePage(request: Request, data: { profile: VenueDiscovery; availability: ReturnType<typeof reservationSearch> } | null) {
+  const back = '<p><a href="/venues">Find a venue</a></p>'
+  if (!data) return venuePage(request, 'Venue not found', `<h1>Venue not found</h1>${back}`, 404)
+  const { profile, availability: { venue, experiences, results, query } } = data
+  const location = [profile.neighborhood, profile.cuisine, venue.address].filter(Boolean).join(' · ')
+  const photos = profile.photos.map(venuePhoto).filter(Boolean)
+  const gallery = photos.length ? `<section class="card"><h2>Photos</h2><div class="venue-photos">${photos.map(photo => `<img src="${escape(photo)}" alt="${escape(venue.name)}" loading="lazy">`).join('')}</div></section>` : ''
+  const menu = profile.menu ? `<section class="card"><h2>Menu</h2><p class="experience-copy">${escape(profile.menu)}</p></section>` : ''
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: venue.timezone, dateStyle: 'medium', timeStyle: 'short' })
+  const book = (date: string, experienceId?: string) => '/book?' + escape(new URLSearchParams({ date, partySize: String(query.partySize), ...(experienceId ? { experienceId } : {}) }).toString())
+  const now = Date.now()
+  const published = experiences.flatMap(entry => {
+    const dates = entry.dates.filter(date => Date.parse(date.endAt) > now)
+    if (!dates.length) return []
+    return [`<article class="card"><h3>${escape(entry.name)}</h3>${entry.image ? `<img src="${escape(entry.image)}" alt="" width="320" loading="lazy" class="experience-image">` : ''}<p class="experience-copy">${escape(entry.menu)}</p><ul>${dates.map(date => {
+      const label = escape(time.format(new Date(date.startAt)))
+      return `<li>${entry.bookingAvailable ? `<a href="${book(localDay(date.startAt, venue.timezone), entry.id)}">${label} · Find experience tables</a>` : label}</li>`
+    }).join('')}</ul>${entry.bookingAvailable ? '' : `<p>${escape(entry.message)}</p>`}</article>`]
+  })
+  const slots = results.length
+    ? `<ul>${results.slice(0, 3).map(slot => `<li>${escape(time.format(new Date(slot.startAt)))} · ${escape(slot.serviceName)}</li>`).join('')}</ul>`
+    : '<p>No available times for 2 guests in the next seven days. Search another date or party size.</p>'
+  return venuePage(request, venue.name, `${back}<h1>${escape(venue.name)}</h1><p>${escape(location)}</p><section class="card" aria-label="Live availability"><h2>Live availability</h2><p>For 2 guests · ${escape(venue.timezone)}</p>${slots}<a class="button-link" href="${book(query.date)}">Find a table</a></section>${menu}${gallery}${published.length ? `<section aria-label="Dining experiences"><h2>Dining experiences</h2>${published.join('')}</section>` : ''}`)
+}
 
 // 20px ink line icons for the staff navigation, as drawn.
 const icon = (paths: string) => `<svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true">${paths}</svg>`
@@ -39,7 +83,7 @@ export async function productPage(request: Request, _env: unknown, actor?: Actor
       ? `<main class="booking-shell widget-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><p><a href="/inquiry" target="_blank" rel="noopener">Group and private dining inquiry (opens a new tab)</a></p><p class="help">Booking happens only when you press Confirm booking.</p><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript></main>`
       : `<main class="booking-shell widget-shell">${frame.brand}<h1>Booking is not available here</h1><p>This website is not on the venue’s list of sites allowed to show its booking widget. No booking can be made in this frame.</p></main>`
     : publicPage
-    ? `<main class="booking-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a></p><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
+    ? `<main class="booking-shell">${frame.brand}<h1>Book a table</h1><p id="venue-line">Choose a service and a time for your visit.</p><div id="notice" role="status" aria-live="polite">Loading available services…</div><p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a> · <a href="/venues">Find a venue</a></p><div id="public-content"></div><section class="panel" id="public-reviews" aria-label="Guest reviews"></section><noscript><p>Enable JavaScript to check live availability and book a table.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
     : `<header class="app-header">${frame.brand}<div class="who"><span>${escape(actor?.name ?? 'Staff')}</span><span class="badge">${escape(actor?.role ?? '')}</span></div><a class="guest-link" href="/book">Guest booking page ↗</a></header>`
       + `<div class="app-layout"><nav class="app-nav" aria-label="Operations">${nav.map(([id, label, paths]) => `<a href="#${id}">${icon(paths)}<span>${escape(label)}</span></a>`).join('')}${actor && ['owner','admin','host'].includes(actor.role) ? `<a href="/preshift">${icon('<path d="M4 3h12v15H4zM7 7h6M7 11h6M7 15h4"/>')}<span>Pre-shift sheet</span></a>` : ''}</nav>`
       + `<main class="app-main"><div class="page-heading"><div><p class="eyebrow">Restaurant operations</p><h1 id="venue-name">Placemat</h1><p id="venue-zone">Loading venue…</p></div><button type="button" class="secondary" data-action="refresh">Refresh</button></div><div id="notice" role="status" aria-live="polite">Loading your venue…</div>`

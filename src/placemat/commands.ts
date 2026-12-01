@@ -14,6 +14,7 @@ import {deviceFence} from './shared-device'
 import {executeHandover} from './handover'
 import {createInventory} from './seat-inventory'
 import {saveOnboarding} from './onboarding'
+import {saveVenueDiscovery} from './venue-discovery'
 import {serviceInput} from './service-input'
 import {executeServiceNotes,normalizePreorders} from './service-notes'
 import {prepareCloseReport} from './service-close-report'
@@ -111,6 +112,7 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
   result=executeSchedule(s,actor,p,command,now);break
  }
  case 'venue.onboard':{result=saveOnboarding(s,actor,p,now);break}
+ case 'venue.discovery':{result=saveVenueDiscovery(s,actor,p);break}
  case 'venue.update':{
   const name=text(p.name,'Venue name',120),timezone=text(p.timezone,'Timezone',80)
   try{new Intl.DateTimeFormat('en',{timeZone:timezone}).format()}catch{fail(400,'Use an IANA timezone such as America/New_York.')}
