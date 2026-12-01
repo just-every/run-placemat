@@ -105,7 +105,10 @@ function personFields() { return field('Guest name', 'name', 'text', '', 'requir
 function startField(value = '') { return field(`Arrival (${zone()})`, 'startAt', 'datetime-local', value || floorTime, 'required'); }
 async function loadStaff(polling = false) {
   const editor = actor ? canEdit() : 'editor' in document.body.dataset;
-  const [next, people] = await Promise.all([api('/api/state'), editor ? api('/auth/operators').then(rows => ({rows}), error => ({error})) : null]);
+  const nextState=api('/api/state');
+  const checks=nextState.then(({actor})=>!actor.agent&&['owner','admin'].includes(actor.role)
+    ?api('/api/check-matches').then(data=>({data}),error=>({error})):null);
+  const [next, people, checkResult] = await Promise.all([nextState, editor ? api('/auth/operators').then(rows => ({rows}), error => ({error})) : null, checks]);
   if (polling && !floorSync.canRefresh()) return;
   if (!openingBookingIds) { openingBookingIds = new Set(next.state.bookings.map(booking => booking.id)); bookOpenedAt = new Date().toISOString(); }
   data = next; state = next.state; actor = next.actor;
@@ -115,7 +118,7 @@ async function loadStaff(polling = false) {
   if (!state.services.some(s => s.id === serviceId)) { serviceId = state.services[0]?.id || ''; floorTime = ''; }
   if (!floorTime && service()) floorTime = floorStart(service());
   $('#venue-name').textContent = state.venue.name; $('#venue-zone').textContent = `${state.venue.timezone} · ${actor.agent ? 'Agent preparation access' : actor.role === 'member' ? 'Read-only access' : 'Live operations'}`;
-  const floorReady=renderFloor(); renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
+  const floorReady=renderFloor(); renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(checkResult); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
   await Promise.all([floorReady,guestsReady]);
   floorSync.synced(data.version);
   outage.mount(state,actor);
@@ -189,16 +192,18 @@ function expandedGuests() {return [...document.querySelectorAll('#guest-results 
 function checkUI() {
   return {esc,field,select,form,who,time,zone,localTime,tables:state.tables.filter(t=>t.inventoryKind!=='pool')};
 }
-async function renderGuests() {
+function renderGuests(checkResult) {
   const expanded=expandedGuests();
   const reviewOpen=$('#check-review')?.open??false;
   const openGroups=new Set([...document.querySelectorAll('[data-check-group][open]')].map(el=>el.dataset.checkGroup));
-  checkData=canEdit()?await api('/api/check-matches'):null;
+  checkData=checkResult?.data;
   $('#guests-content').innerHTML = `${canEdit()?'<p><a href="/feedback/manage">Visit feedback and recovery</a> · <a href="/reviews/manage">Public reviews and replies</a></p>':''}<label class="search-field"><span class="search-label">${searchIcon}Find a guest</span><input type="search" id="guest-search" value="${esc(guestQuery)}" placeholder="Name, email or phone"></label><div id="guest-results"></div>`;
   if(checkData){
     $('#guests-content > .search-field').insertAdjacentHTML('beforebegin',checkReviewQueue(checkData,data.guests,checkUI()));
     $('#check-review').open=reviewOpen;
     for(const el of document.querySelectorAll('[data-check-group]'))el.open=openGroups.has(el.dataset.checkGroup);
+  }else if(checkResult?.error){
+    $('#guests-content > .search-field').insertAdjacentHTML('beforebegin','<p role="status">Check matches are unavailable. Refresh the venue to try again.</p>');
   }
   return renderGuestResults(expanded);
 }
@@ -314,7 +319,10 @@ async function submitForm(el) {
   if(command.startsWith('check.')){
     const result=await execute(command,checkCommandPayload(el,toUtc));
     await loadStaff();
-    if(command==='check.record')$(`[data-check-group="${result.id}"]`).open=true;
+    if(command==='check.record'){
+      const group=$(`[data-check-group="${result.id}"]`);
+      if(group)group.open=true;
+    }
     notice({'check.record':'Checks recorded. Review each split below.','check.match':'Split matched. Guest spend updated.','check.reverse':'Match reversed. The split is ready for review.'}[command],'success');
     return;
   }

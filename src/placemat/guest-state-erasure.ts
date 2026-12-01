@@ -70,6 +70,7 @@ export async function guestStateErasure(db:D1Database,guestIds:string|string[]):
  const erasedIds=JSON.stringify(state.bookings.filter(b=>(typeof guestIds==='string'?[guestIds]:guestIds).includes(b.guestId)).map(b=>b.id))
  return [
   {sql:"UPDATE pm_pos_match_events SET guest_id=NULL,booking_id=NULL,reason='' WHERE guest_id IN (SELECT value FROM json_each(?))",params:[dinerGuests]},
+  {sql:"UPDATE pm_pos_match_events SET booking_id=NULL,reason=CASE WHEN reason='' THEN '' ELSE 'Reason removed during guest erasure.' END WHERE booking_id IN (SELECT value FROM json_each(?))",params:[erasedIds]},
   {sql:'DELETE FROM pm_booking_mail WHERE guest_id IN (SELECT value FROM json_each(?))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_review_events WHERE review_id IN (SELECT id FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
   {sql:'DELETE FROM pm_review_reports WHERE review_id IN (SELECT id FROM pm_reviews WHERE guest_id IN (SELECT value FROM json_each(?)))',params:[dinerGuests]},
