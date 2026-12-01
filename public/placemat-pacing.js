@@ -43,7 +43,7 @@ export function renderPacingTrials({trials,generatedAt},services,{esc,time,field
  const published=services.filter(s=>s.status==='published');
  const activeIds=new Set(trials.filter(t=>t.status==='active').flatMap(t=>t.plan.services.map(s=>s.id)));
  const upcoming=published.filter(s=>!s.closedAt&&s.startAt>generatedAt&&!activeIds.has(s.id));
- const controls=published.filter(s=>s.endAt<=generatedAt&&!trials.some(t=>t.plan.services.some(row=>row.id===s.id)&&(!t.stoppedAt||t.stoppedAt>s.startAt)));
+ const controls=published.filter(s=>s.endAt<=generatedAt&&!trials.some(t=>t.plan.services.some(row=>row.id===s.id)));
  const choices=rows=>rows.map(s=>[s.id,`${s.name} · ${time(s.startAt)}`]);
  const serviceList=(label,name,rows)=>select(label,name,choices(rows),'',`required multiple size="4" aria-label="${esc(label)}"`);
  const prepare=upcoming.length&&controls.length?`<details><summary>Prepare a pacing trial</summary><p class="help">Choose upcoming services and earlier services for comparison. Use Ctrl or ⌘ to select several. The approved limit takes effect for new bookings as soon as a manager approves it.</p>${form('pacing.trial.prepare',serviceList('Trial services','serviceIds',upcoming)+serviceList('Control services','controlServiceIds',controls)+field('Temporary arrival covers per interval','arrivalCovers','number','','required min="1" max="500" step="1"')+field('Reason for trial','reason','text','','required maxlength="1000"'),'Prepare for approval')}</details>`:'<p class="help">A trial needs an upcoming published service and a past published control service.</p>';

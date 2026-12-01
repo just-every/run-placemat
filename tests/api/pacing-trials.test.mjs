@@ -61,7 +61,16 @@ test('AGENT-008: manager approval applies a multi-service trial and stopping pre
   const stale=await prepare()
   await h.command('service.pacing',{serviceId:later.id,pacing:pacing(8)})
   await h.command('proposal.approve',{proposalId:stale.id},{as:manager,status:409})
-  const proposal=await prepare({},agent)
+  const document={schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'native-preparation',class:'*',do:'autonomous'}],spend:{none:true}}
+  await h.api('/agents/api/policy',{document},{method:'PUT'})
+  const {version:revision}=await h.api('/api/state')
+  const args={kind:'pacing.trial',plan,reason:'Compare selected dinners with the prior supper',expected_revision:revision,idempotency_key:randomUUID()}
+  const agentPrepare=()=>h.api('/mcp',{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'placemat.plans.prepare',arguments:args}},
+   {...agent,headers:{...agent.headers,'mcp-protocol-version':'2025-11-25'}})
+  const prepared=await agentPrepare()
+  assert.equal(prepared.result?.isError,false)
+  const proposal=prepared.result.structuredContent.data
+  assert.equal(proposal.status,'pending')
   assert.equal(proposal.plan.services[1].arrivalCovers,8)
   assert.deepEqual(await compare(h),[])
   assert.equal((await h.api('/api/pacing?serviceId='+trial.id)).policy.arrivalCovers,6)
@@ -69,6 +78,7 @@ test('AGENT-008: manager approval applies a multi-service trial and stopping pre
   await h.command('proposal.approve',{proposalId:proposal.id},{as:member,status:403})
   const approved=await h.command('proposal.approve',{proposalId:proposal.id},{as:manager})
   assert.equal(approved.status,'approved')
+  assert.equal((await agentPrepare()).result.structuredContent.data.id,proposal.id)
   await prepare({},{status:409})
   await h.command('service.pacing',{serviceId:trial.id,pacing:pacing(10)},{status:409})
   for(const [service,limit] of [[trial,2],[later,2],[other,6],[control,6]]){
@@ -126,7 +136,7 @@ test('AGENT-008: manager approval applies a multi-service trial and stopping pre
  }finally{await h.close()}
 })
 
-test('AGENT-008: an in-flight checkout can finish under its reserved cover limit after a trial stops',async()=>{
+test('AGENT-008: stopping honors in-flight checkouts, and scheduled limits expire at the service end',async()=>{
  const startAt='2030-11-06T18:00:00.000Z'
  let now=Date.parse(after(startAt,-1440))
  const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
@@ -134,6 +144,7 @@ test('AGENT-008: an in-flight checkout can finish under its reserved cover limit
   for(const [index,x] of [15,35,55].entries())await h.command('table.save',{label:`T${index+1}`,seats:4,x,y:20})
   const control=await publish(h,'Control supper',after(startAt,-360),2)
   const trial=await publish(h,'Higher arrival cover trial',startAt,2)
+  const future=await publish(h,'Another supper',after(startAt,1440),2)
   now=Date.parse(after(startAt,-120))
   const p=await h.command('proposal.prepare',{kind:'pacing.trial',plan:{serviceIds:[trial.id],controlServiceIds:[control.id],arrivalCovers:4},reason:'Review additional arrival capacity'})
   await h.command('proposal.approve',{proposalId:p.id})
@@ -143,5 +154,13 @@ test('AGENT-008: an in-flight checkout can finish under its reserved cover limit
   await h.command('pacing.trial.stop',{trialId:p.id})
   assert.match((await h.api('/api/public/book',publicGuest(trial,2),{as:'',status:409})).error,/Arrival interval covers: limit 2/)
   assert.equal((await h.api('/api/public/book',{...booking,checkout},{as:'',status:201})).result.partySize,2)
+  const repeat=await h.command('proposal.prepare',{kind:'pacing.trial',plan:{serviceIds:[trial.id],controlServiceIds:[control.id],arrivalCovers:5},reason:'Try a revised cover cap'})
+  await h.command('proposal.approve',{proposalId:repeat.id})
+  assert.equal((await h.api('/api/pacing?serviceId='+trial.id)).policy.arrivalCovers,5)
+  now=Date.parse(trial.endAt)
+  assert.equal((await compare(h))[0].status,'ended')
+  assert.equal((await h.api('/api/pacing?serviceId='+trial.id)).policy.arrivalCovers,2)
+  await h.command('pacing.trial.stop',{trialId:repeat.id},{status:409})
+  await h.command('proposal.prepare',{kind:'pacing.trial',plan:{serviceIds:[future.id],controlServiceIds:[trial.id],arrivalCovers:5},reason:'Review control eligibility'},{status:409})
  }finally{await h.close()}
 })

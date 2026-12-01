@@ -234,7 +234,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "3d79a4db90cfe071412472f721b0474f6e261612d72e310ee44c5628281606bb",
+      "sha256": "0f6f4891aa6c94b2412ae90fdc6f4c59c0fd328824012a8687ccee05da94dbe5",
       "executable": false
     },
     "AGENTS.md": {
@@ -858,7 +858,7 @@
       "executable": false
     },
     "public/placemat-pacing.js": {
-      "sha256": "5058fb074ad35ce05409077be304d2707967c8efb3425c768c802258d74a5f7e",
+      "sha256": "c597d44bd2e4b2fd8b1aa40c9776fc646a417ae150a03fe7dfd9222c2dd426d4",
       "executable": false
     },
     "public/placemat-payment-operations.css": {
@@ -1934,7 +1934,7 @@
       "executable": false
     },
     "src/agent-door/proposals.ts": {
-      "sha256": "4dd83963a60f4eb2112f88de5fcc6b7eaa8e83b5d7756f277f2f2db5f9e43347",
+      "sha256": "27f357907d902f157159b97aef1fd6c2d475ba5b4efbd02639db4489254f3b96",
       "executable": false
     },
     "src/agent-door/reads.ts": {
@@ -4754,7 +4754,7 @@
       "executable": false
     },
     "src/placemat/pacing.ts": {
-      "sha256": "70bc1f1b52b191cc67b55f9a11526977edfbfc228ce6cfcba188e7291645f8b9",
+      "sha256": "086322d995e8e3797fbe5879a9400cc8d0d5c89e63bfdedc06ee9954d414f717",
       "executable": false
     },
     "src/placemat/payment-accounting-provider.ts": {
@@ -5430,7 +5430,7 @@
       "executable": false
     },
     "tests/api/pacing-trials.test.mjs": {
-      "sha256": "f5947415a717024641d58333abeb41ff6449a1f68b394f2a37ebc03a1a1cde1e",
+      "sha256": "d06479c45b081ca37e99aaefa1c3fff5a330ca0ba84868fd1671880b32c80b1f",
       "executable": false
     },
     "tests/api/pacing.test.mjs": {

@@ -51,7 +51,7 @@ export function preparePacingTrial(s:State,p:Record<string,unknown>,now:string):
  if(services.some(v=>v.status!=='published'||v.closedAt||v.startAt<=now))fail(409,'Choose upcoming open published services for the trial.')
  if(controls.some(v=>v.status!=='published'||v.endAt>now))fail(409,'Choose past published services for the control period.')
  if(services.some(v=>activePacingTrial(s,v,now)))fail(409,'A selected service already has an active pacing trial.')
- if(controls.some(v=>s.pacingTrials?.some(t=>t.plan.services.some(row=>row.id===v.id)&&(!t.stop||t.stop.at>v.startAt))))fail(409,'Choose control services that did not run under a pacing trial.')
+ if(controls.some(v=>s.pacingTrials?.some(t=>t.plan.services.some(row=>row.id===v.id))))fail(409,'Choose control services that were never assigned to a pacing trial.')
  if(services.every(v=>basePolicy(v).arrivalCovers===arrivalCovers))fail(400,'Choose a cover limit that changes the pacing of at least one trial service.')
  const describe=({id,name,startAt,endAt,pacing}:Service)=>({id,name,startAt,endAt,arrivalCovers:pacing?.arrivalCovers??500,intervalMinutes:pacing?.intervalMinutes??30})
  return {arrivalCovers,services:services.map(describe),controls:controls.map(describe)}
