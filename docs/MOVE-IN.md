@@ -13,11 +13,19 @@ publicly described US export fields. [OpenTable’s export guide](https://suppor
 The reader finds columns by name, in any order. It uses `First Name` and
 `Last Name` (or `Guest Name`), `Email`, `Phone Number` or `Mobile Phone`,
 `Guestbook Notes`, and `Guest Tags` or `Tags`. Keep the email or phone column
-even when a guest’s contact is blank. `First Visit Date`, `Most Recent Visit`
-and visit counts become a labeled guest note. Dates accept US month/day/year
-and ISO year-month-day. Visit summaries contain aggregate information only.
-Reservation reports, future bookings and marketing consent are outside this
-import. Unmapped data stays in the retained original, subject to erasure.
+even when a guest’s contact is blank. If a row has different values in multiple
+columns for the same kind of contact, choose one email or phone before applying.
+`First Visit Date`, `Most Recent Visit` and supported visit counts become a
+labeled guest note. Dates accept US month/day/year and ISO year-month-day.
+
+The preview compares CSV rows with the guest profiles, notes and tags in the
+plan. It lists each populated column left in the original CSV, such as phonetic
+name, company, birthday, anniversary, guest requests, individual visit notes and
+POS spend. Row warnings identify any dates or counts that could not be mapped.
+Marketing status stays in the source and grants no contact permission. Guest
+Export files can include reservation columns. Those values stay in the source
+and create no bookings. Use the one-venue Guest Export for this workflow.
+The private original CSV is retained by the import journal, subject to erasure.
 
 A guest ID is used when present. Otherwise Placemat matches by name and available
 contact details, or the full row for contactless guests. Identical profiles

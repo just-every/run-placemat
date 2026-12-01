@@ -16,7 +16,7 @@ const words = (line: string) => line.split(/(\S*install\.sh \| sh|\S+)/).map(par
 }).join('')
 
 export const moveIn = () => section('move-in', null,
-  `<div class="mi-copy">${eyebrow('Day one · Moving in')}${heading('move-in', 'Bring your book from OpenTable.')}${lede('Export your OpenTable Guestbook CSV, then review it in Placemat before importing.')}</div>`
+  `<div class="mi-copy">${eyebrow('Day one · Moving in')}${heading('move-in', 'Bring your guestbook from OpenTable.')}${lede('Export your OpenTable Guestbook CSV, then review it in Placemat before importing.')}</div>`
   + `<div class="card mi-import"><h3>OpenTable Guest Export</h3>`
   + `<ul>${row('Guests and contact details')}${row('Tags and notes')}${row('Visit summaries')}</ul></div>`
   + `<div class="term mi-term"><p class="term-dots" aria-hidden="true"><i></i><i></i><i></i></p><h3>Run it yourself</h3>`

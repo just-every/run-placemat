@@ -3,7 +3,7 @@ import { canonicalJson,eraseD1ImportTarget,upgradeD1ImportErasureIndex, type D1D
 import { contextWithAuthority,requireOwner } from './context'
 import { guestIdentityHashes, importedGuestId } from './identity'
 import { OPENTABLE, TABLEIN } from './formats'
-import { openTableColumns, openTableIdentity } from './opentable'
+import { openTableColumns, openTableContacts, openTableIdentity } from './opentable'
 import { parseCsv } from './csv'
 import { Problem,type Actor,type Guest } from '../model'
 
@@ -63,7 +63,11 @@ function parseOriginal(bytes:Uint8Array,artifact:string,selected:Set<string>,has
  if(artifact===TABLEIN.artifact)return rows.some(({cells})=>matches(importedGuestId(cells[0]),cells[2],cells[3]))
  if(artifact===OPENTABLE.artifact&&header){
   const columns=openTableColumns(header.cells)
-  return rows.some(({cells})=>{const {id,email,phone}=openTableIdentity(cells,columns);return matches(id,email,phone)})
+  return rows.some(({cells})=>{
+   const {id}=openTableIdentity(cells,columns)
+   const {emails,phones}=openTableContacts(cells,columns)
+   return selected.has(id)||emails.some(email=>matches(id,email,''))||phones.some(phone=>matches(id,'',phone))
+  })
  }
  return false
 }

@@ -48,9 +48,8 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
  const diagnostics: Diagnostic[] = []
  const diagnostic: Report = (severity,code,message,row) => diagnostics.push({severity,code,message,...row?{location:{artifact,row}}:{}})
  const artifactHash = sha256(csv)
- const groups = format === TABLEIN
-  ? readTableinGuests(header, rows, artifactHash, diagnostic)
-  : readOpenTableGuests(header, rows, artifactHash, diagnostic)
+ const openTable = format === OPENTABLE ? readOpenTableGuests(header, rows, artifactHash, diagnostic) : undefined
+ const groups = openTable?.guests ?? readTableinGuests(header, rows, artifactHash, diagnostic)
  if(!rows.length)diagnostic('error','EMPTY_CSV','CSV contains no guest rows.')
 
  const contacts=new Map<string,string>()
@@ -75,5 +74,5 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
   bundle.records.push({namespace,kind:'guest',sourceId:recordId,payload:guest as unknown as Json,payloadHash:sha256(canonicalJson(guest)),artifactHash,location:{artifact,row}})
  }
  const plan=await planD1Import(bundle,{version:mappingVersion,map:record=>({effects:[{targetKind:'guest',targetId:(record.payload as any).id,value:record.payload}]})},context)
- return {context,plan,preview:[...groups.values()].map(g=>g.guest),canApply:!plan.diagnostics.some(d=>d.severity==='error')}
+ return {context,plan,preview:[...groups.values()].map(g=>g.guest),sourceSummary:openTable?.sourceSummary,canApply:!plan.diagnostics.some(d=>d.severity==='error')}
 }

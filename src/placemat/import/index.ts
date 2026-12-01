@@ -63,7 +63,7 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
   const input=await body(request)
   if(path==='/api/import/dry-run'||path==='/api/import/apply'){
    const csv=required(input.csv,'csv',64*1024),review=await reviewCsv(csv,base),{plan,context}=review
-   if(path.endsWith('/dry-run'))return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,preview:review.preview,canApply:review.canApply})
+   if(path.endsWith('/dry-run'))return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,preview:review.preview,sourceSummary:review.sourceSummary,canApply:review.canApply})
    if(input.confirm!==plan.fingerprint)throw new Problem(409,'Plan confirmation differs. Run dry-run again and confirm its exact fingerprint.')
    if(!review.canApply)throw new Problem(422,'Resolve every dry-run error before applying.')
    context.reviewedFingerprint=plan.fingerprint;context.operationKey=sha256('placemat-move-in:'+plan.fingerprint)

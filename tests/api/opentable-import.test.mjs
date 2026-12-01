@@ -20,6 +20,12 @@ test('OpenTable Guest Export maps private guest profiles and replays within the 
   const plan = await preview(venue)
   assert.equal(plan.canApply, true)
   assert.equal(plan.counts.effects, 13)
+  assert.equal(plan.sourceSummary.rows, 14)
+  assert.equal(plan.sourceSummary.guests, 13)
+  assert.deepEqual(plan.sourceSummary.sourceOnly, [
+    { column: 12, heading: 'Marketing Opt-In', rows: 7 },
+    { column: 13, heading: 'Company', rows: 2 },
+  ])
   assert.deepEqual(await guestbook(venue), [])
   assert.deepEqual(await journal(venue), [])
   for (const code of ['DUPLICATE_GUEST', 'DUPLICATE_CONTACT', 'NO_CONTACT', 'NO_SOURCE_ID', 'CONSENT_NOT_IMPORTED']) {
@@ -69,6 +75,7 @@ test('OpenTable Guest Export maps private guest profiles and replays within the 
   await other.api('/api/import/journal/' + job.id, undefined, { status: 404 })
   await other.api('/api/import/undo', { jobId: job.id, confirm: 'UNDO', fingerprint: job.fingerprint }, { status: 404 })
 
+  assert.ok(JSON.stringify(await venue.api('/api/backup')).includes(Buffer.from(csv).toString('base64')))
   await venue.command('guest.erase', { guestId: elodie.id, confirm: 'ERASE' })
   const erased = await preview(venue)
   assert.equal(erased.canApply, false)
@@ -77,6 +84,37 @@ test('OpenTable Guest Export maps private guest profiles and replays within the 
   assert.ok(!archive.includes('elodie@example.test'))
   assert.ok(!archive.includes('Élodie Martin'))
   assert.ok(!archive.includes(Buffer.from(csv).toString('base64')), 'The exact original is withdrawn on erasure')
+})
+
+test('OpenTable previews optional export fields and resolves empty contact aliases', async t => {
+  const venue = await installation()
+  t.after(() => venue.close())
+
+  const header = 'Guest ID,Guest Name,Email,Email Address,Mobile Phone,Phone Number,Guestbook Notes,Tags,First Visit Date,Phonetic Name,Company,Birthday,Anniversary,Lifetime Spend,Guest Requests,Visit Notes,Reservation Status,Upcoming Visits'
+  const row = '123,Jaime Park,,jaime@example.test,,415-555-0140,Window please,Regular,3/14/2024,JAY-mee,Hotel,3/14,4/15,310.00,High chair,Seated early,Booked,2'
+  const source = [header, row].join('\n')
+  const plan = await preview(venue, source)
+  assert.equal(plan.canApply, true)
+  const { email, phone, notes, profile } = plan.preview[0]
+  assert.equal(email, 'jaime@example.test')
+  assert.equal(phone, '415-555-0140')
+  assert.match(notes, /First visit: 2024-03-14/)
+  assert.deepEqual(profile.tags, ['Regular'])
+  assert.deepEqual(plan.sourceSummary, {
+    rows: 1, rowsWithNotes: 1, rowsWithTags: 1, guests: 1, guestsWithNotes: 1, guestsWithTags: 1,
+    sourceOnly: header.split(',').slice(9).map((heading, index) => ({ column: index + 10, heading, rows: 1 })),
+  })
+
+  const conflicting = source.replace('Park,,', 'Park,other@example.test,')
+  const refused = await preview(venue, conflicting)
+  assert.equal(refused.canApply, false)
+  assert.equal(refused.diagnostics.find(d => d.code === 'MULTIPLE_CONTACTS')?.location.row, 2)
+  await venue.api('/api/import/apply', { csv: conflicting, confirm: refused.fingerprint }, { status: 422 })
+  assert.deepEqual(await guestbook(venue), [])
+
+  await apply(venue, plan, source)
+  assert.equal((await guestbook(venue))[0].email, 'jaime@example.test')
+  assert.equal((await venue.api('/api/state')).state.bookings.length, 0)
 })
 
 test('OpenTable applies only valid reviewed data and shares journal and undo with Tablein', async t => {
