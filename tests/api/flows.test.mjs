@@ -697,6 +697,39 @@ import './refund-notice-journeys.mjs'
 import {phoneBookingJourney} from './phone-booking-journeys.mjs'
 test('Future staff reservations retain returning-guest identity, concierge source, declared requests and reviewed pacing without bypassing hard capacity',async()=>{const h=await installation();try{await phoneBookingJourney(h)}finally{await h.close()}})
 
+test('DIST-004: staff referral sources are validated, immutable and retained through backup and restore',async()=>{
+ const h=await installation();let restored
+ try{
+  const {service:s}=await service(h)
+  const intake=source=>({source,contactPreference:'none',confirmationConsent:false})
+  const referrals=[]
+  for(const [index,source] of ['google','instagram'].entries()){
+   const payload={...publicGuest(s,index),staffIntake:intake(source)}
+   await h.command('booking.phone',{...payload,staffIntake:intake('website')},{status:400})
+   const booking=await h.command('booking.phone',payload)
+   assert.equal(booking.source,'phone')
+   assert.deepEqual(booking.staffIntake,intake(source))
+   const startAt=new Date(Date.parse(s.startAt)+15*60000).toISOString()
+   const change={bookingId:booking.id,startAt,partySize:2,version:(await h.api('/api/state')).version}
+   const refused=await h.api('/api/commands',{command:'booking.phone.change',payload:{...change,staffIntake:intake('phone')}},{status:409})
+   assert.match(refused.error,/original reservation source/)
+   const changed=await h.command('booking.phone.change',change)
+   assert.equal(changed.startAt,startAt)
+   assert.deepEqual(changed.staffIntake,booking.staffIntake)
+   referrals.push(changed)
+  }
+  const archive=await h.api('/api/backup')
+  restored=await installation()
+  await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+  const {state}=await restored.api('/api/state')
+  for(const {id,startAt,staffIntake} of referrals){
+   const booking=state.bookings.find(b=>b.id===id)
+   assert.equal(booking.startAt,startAt)
+   assert.deepEqual(booking.staffIntake,staffIntake)
+  }
+ }finally{if(restored)await restored.close();await h.close()}
+})
+
 import './checkout-payment-journeys.mjs'
 import {bookingHoldsJourney} from './booking-holds-journeys.mjs'
 test('Checkout holds protect the final table across channels, expire and abandon safely, and recover one booking and one charge after interruption',async()=>{

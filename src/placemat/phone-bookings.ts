@@ -14,8 +14,8 @@ async function returningGuest(db:D1Database,value:unknown){
 function intake(p:any,previous?:Booking){
  if(p.staffIntake===undefined)return previous?.staffIntake??{source:'phone' as const,contactPreference:'none' as const,confirmationConsent:false}
  const value=p.staffIntake
- if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['source','contactPreference','confirmationConsent'].includes(k))||!['phone','concierge','offline'].includes(value.source)||!['email','sms','none'].includes(value.contactPreference)||typeof value.confirmationConsent!=='boolean')fail(400,'Choose a reservation source, contact preference and explicit confirmation permission.')
- if(previous?.staffIntake&&value.source!==previous.staffIntake.source)fail(409,'The original reservation source must be preserved.')
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['source','contactPreference','confirmationConsent'].includes(k))||!['phone','concierge','offline','google','instagram'].includes(value.source)||!['email','sms','none'].includes(value.contactPreference)||typeof value.confirmationConsent!=='boolean')fail(400,'Choose a reservation source, contact preference and explicit confirmation permission.')
+ if(previous&&value.source!==(previous.staffIntake?.source??previous.source))fail(409,'The original reservation source must be preserved.')
  if(value.confirmationConsent&&value.contactPreference==='none')fail(400,'Choose a channel before recording confirmation permission.')
  return {source:value.source,contactPreference:value.contactPreference,confirmationConsent:value.confirmationConsent} as NonNullable<Booking['staffIntake']>
 }

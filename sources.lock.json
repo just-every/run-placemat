@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "07f909a6034f731de1099dec71adb972c19c8a387bb40b49871a3ea8266472d5",
+      "sha256": "7d03952d85bee45d51ea3eaa84f02a0cf8fa18f47d0b8201af47244472316d60",
       "executable": false
     },
     "agent-surface.json": {
@@ -254,7 +254,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5bd08f4a60b3c7043861f62e76486814fbe276b6b6eb5ccea9ba6ab6dfa885b0",
+      "sha256": "b03d0b29b2869ebeeeb13a47d69b797416c8e2d442954c04e67f7f4b607fbf9b",
       "executable": false
     },
     "deploy-demo.json": {
@@ -282,7 +282,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f7c81824a8308c29849ee62d60177b7fdf06a125d9d253e464d405dd1c9d9ffb",
+      "sha256": "31a53dbdc688405eb879f1144a6f60638a1d3efcfcf1f360afc4ed9839ea7845",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -733,6 +733,10 @@
       "sha256": "879de7ef7f262e8136332691080bf40d82276a486ec132f89812b8278a4faadc",
       "executable": false
     },
+    "public/placemat-booking-sources.js": {
+      "sha256": "b73733ae1198a6322ff01308f9a57972bf9d28679c387f8436d0e0916fc863fd",
+      "executable": false
+    },
     "public/placemat-business-export.js": {
       "sha256": "bfb398ddc967a6815df3536f26cc7f52239c10bd0d8fb337abfdeabf7cc190bd",
       "executable": false
@@ -810,7 +814,7 @@
       "executable": false
     },
     "public/placemat-hoststand-forms.js": {
-      "sha256": "a6eb923b17110e42fe5232a4afc6655a1df9995179e61f9651ca19e469bf8bc4",
+      "sha256": "ff94519565cd1927f4566c06d64721a668544e62552174c5bb7fb10ddb826998",
       "executable": false
     },
     "public/placemat-hoststand-settings.js": {
@@ -878,7 +882,7 @@
       "executable": false
     },
     "public/placemat-phone.js": {
-      "sha256": "1e7584cf653cfbd2cd76f43e71842f239c5b47544d93dbf5ea944ddaa2929889",
+      "sha256": "bddb86ed0a4c78529bcc9726967a752807e4ef88b5e4406db72ed7dea6750ecf",
       "executable": false
     },
     "public/placemat-preshift.css": {
@@ -986,7 +990,7 @@
       "executable": false
     },
     "public/placemat-widget.js": {
-      "sha256": "49f9663868eaf70cb67353c75a7ea7e0c7578728c99ee84246b55804ebf6464f",
+      "sha256": "582abedd2b3f1e73c2bfd7a24d63d3dedc9528be2faf03ae030822ce68f83aa5",
       "executable": false
     },
     "public/placemat.css": {
@@ -994,7 +998,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "b7de5c9d0e8e66b3bff97f83605ea6ee750f867ddf499da9986d4fb07b0371a5",
+      "sha256": "c05d5404a1acd447db8a27743e6749db79c3c1928a5496d6828b1e7ced81d3e9",
       "executable": false
     },
     "public/plan.css": {
@@ -4362,7 +4366,7 @@
       "executable": false
     },
     "src/placemat/archive-policy.mjs": {
-      "sha256": "5301fa59062756af1303188aab2cfe90636631a85046bcf65567cf522d17665d",
+      "sha256": "a6c93a00430f72d73bf389dac26204840b8bd51fd178096e77a0d75ca45bf85d",
       "executable": false
     },
     "src/placemat/assignments.ts": {
@@ -4710,7 +4714,7 @@
       "executable": false
     },
     "src/placemat/model.ts": {
-      "sha256": "afb59c945cb14566d4455c75f88b4de704a56e575287d9dc30fdc0a6ecc1fef1",
+      "sha256": "175cce956f7053b0a5918ce72576ab52d8beb4325c73275d9d6275f5ce6b461f",
       "executable": false
     },
     "src/placemat/money-ledger-archive.d.mts": {
@@ -4818,7 +4822,7 @@
       "executable": false
     },
     "src/placemat/phone-bookings.ts": {
-      "sha256": "0019740bdf3ce166b3a2461b1ad33c17d6db336311dcf43f18fb167aa077b6bf",
+      "sha256": "3869b7e18830b611ec130f0f647673772020f9a51da67b2dd3c4beaada37c17f",
       "executable": false
     },
     "src/placemat/pin-crypto.ts": {
@@ -5366,7 +5370,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "f5bccb76dbb4b7127a05f17579ee4cbca41364fc0136bc6aa8e6b277eaf0387f",
+      "sha256": "8929b8d136602867ed2db97c9b381d301d893a309099d079fe4c06fe9f515574",
       "executable": false
     },
     "tests/api/group-guest-fixture.mjs": {
@@ -5666,7 +5670,7 @@
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {
-      "sha256": "4b23a5404c2ff3764b16cb56fec58f772bc6f995ec14268a3a7104bf767043be",
+      "sha256": "2e3a485647260a88449a1857857b4be865ad7698e831d3d7da96e75e0ad12c10",
       "executable": false
     },
     "tests/preshift-ui.mjs": {
