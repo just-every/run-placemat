@@ -72,7 +72,16 @@ export default {
   if(table==='pm_group_guests')return {...row,preferences:0,visits:0,rebooking:0}
   if(table==='pm_booking_mail')return {...row,historical:1}
   if(table==='pm_reviews')return {...row,historical:1}
-  if(table==='pm_state'){const state=portableFeedbackState(JSON.parse(row.data));if(state.serviceChanges)state.serviceChanges=portableServiceChanges(state.serviceChanges);for(const p of state.proposals??[])if(p.plan?.snapshot?.serviceChanges)p.plan.snapshot.serviceChanges=portableServiceChanges(p.plan.snapshot.serviceChanges);return {...row,data:JSON.stringify(state)}}
+  if(table==='pm_state'){
+   const state=portableFeedbackState(JSON.parse(row.data))
+   if(state.serviceChanges)state.serviceChanges=portableServiceChanges(state.serviceChanges)
+   for(const p of state.proposals??[])if(p.plan?.snapshot?.serviceChanges)p.plan.snapshot.serviceChanges=portableServiceChanges(p.plan.snapshot.serviceChanges)
+   for(const entry of state.waitlist??[])if(entry.offer){
+    if(['offered','accepted'].includes(entry.status))entry.status='queued'
+    delete entry.offer
+   }
+   return {...row,data:JSON.stringify(state)}
+  }
   if(table==='pm_fee_assessments')return {...row,processing_until:0}
   if(table==='pm_refund_webhooks')return {...row,claim:''}
   if(table==='pm_payment_requests')return {...row,provider_url:null}

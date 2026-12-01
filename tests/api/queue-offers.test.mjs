@@ -1,0 +1,86 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {installation,publicGuest} from './harness.mjs'
+
+test('WAIT-004: an expired guest and the next fitting guest race their replies and seating on a fixed clock',async()=>{
+ const startAt='2026-12-04T18:00:00.000Z'
+ let now=Date.parse(startAt)-60*60_000
+ const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
+ try{
+  const table=await h.command('table.save',{label:'Dining 2',seats:2,area:'Dining',accessTags:['step-free'],x:60,y:40})
+  const service=await h.command('service.save',{name:'Dinner',startAt,endAt:'2026-12-04T23:00:00.000Z',turnMinutes:90,coverLimit:40})
+  const otherService=await h.command('service.save',{name:'Brunch',startAt:'2026-12-05T14:00:00.000Z',endAt:'2026-12-05T18:00:00.000Z',turnMinutes:90,coverLimit:40})
+  for(const shift of [service,otherService]){
+   const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:shift.id},reason:'Open for arrivals'})
+   await h.command('proposal.approve',{proposalId:proposal.id})
+  }
+  const host=await h.signIn('offer-host@example.test')
+  const operator=(await h.api('/auth/operators')).find(person=>person.email==='offer-host@example.test')
+  const offerPayload={serviceId:service.id,tableIds:[table.id]}
+  await h.command('waitlist.offer',offerPayload,{as:'',status:401})
+  await h.command('waitlist.offer',offerPayload,{as:host,status:403})
+  await h.command('team.host',{operatorId:operator.id,enabled:true})
+  await h.command('team.pacing',{operatorId:operator.id,enabled:true})
+
+  const {result:booking}=await h.api('/api/public/book',publicGuest(service,0),{as:''})
+  const join=(i,preferences={})=>h.api('/api/public/queue/join',{...publicGuest(service,i),contactConsent:false,...preferences},{as:'',status:201})
+  const tooLarge=await join(1,{partySize:6})
+  const first=await join(2,{requiredAccessTags:['step-free']})
+  const next=await join(3)
+  const elsewhere=await join(4,{serviceId:otherService.id})
+  for(const [entry,priority] of [[tooLarge.entry,20],[elsewhere.entry,10],[first.entry,5]]){
+   await h.command('waitlist.priority',{waitlistId:entry.id,priority,reason:'Retain queue order'})
+  }
+  const status=async party=>(await h.api('/api/public/queue/status',{token:party.token},{as:''})).entry
+  now=Date.parse(startAt)
+  await h.command('waitlist.offer',offerPayload,{as:host,status:409})
+  await h.command('booking.status',{bookingId:booking.id,status:'no-show'})
+  assert.equal((await h.command('waitlist.offer',offerPayload,{as:host})).id,first.entry.id)
+  const current=await status(first)
+  assert.equal(current.status,'offered')
+  assert.equal(current.offer.expiresAt,new Date(now+10*60_000).toISOString())
+  assert.deepEqual(Object.keys(current.offer).sort(),['expiresAt','id'])
+  assert.equal((await status(next)).offer,null)
+  await h.command('waitlist.seat',{waitlistId:first.entry.id,startAt},{as:host,status:409})
+  await h.command('waitlist.status',{waitlistId:first.entry.id,status:'accepted',reason:'Attempt to bypass the guest reply'},{as:host,status:409})
+  await h.command('waitlist.party',{waitlistId:first.entry.id,partySize:1},{as:host,status:409})
+  await h.command('booking.walkin',{...publicGuest(service,5),tableIds:[table.id]},{as:host,status:409})
+  const checkout={requestId:'waitlist-offer-checkout',token:randomBytes(32).toString('hex'),booking:publicGuest(service,6,{startAt:'2026-12-04T18:15:00.000Z'})}
+  await h.api('/api/public/booking-holds',checkout,{as:'',status:409})
+
+  now=Date.parse(current.offer.expiresAt)
+  const [expired,successor]=await Promise.all([status(first),status(next)])
+  assert.equal(expired.status,'expired')
+  assert.equal(successor.status,'offered')
+  assert.notEqual(successor.offer.id,current.offer.id)
+  assert.equal(successor.offer.expiresAt,new Date(now+10*60_000).toISOString())
+  assert.equal((await status(tooLarge)).status,'queued')
+  assert.equal((await status(elsewhere)).status,'queued')
+  const reply=async(party,offer)=>h.request('/api/public/queue/reply',{method:'POST',as:'',body:{token:party.token,offerId:offer.id,reply:'accept'}})
+  assert.equal((await reply(next,current.offer)).status,409,'A private link also requires its own current offer ID')
+  const [late,accepted]=await Promise.all([reply(first,current.offer),reply(next,successor.offer)])
+  assert.equal(late.status,409)
+  assert.match((await late.json()).error,/offer expired/i)
+  assert.equal(accepted.status,200)
+  assert.equal((await accepted.json()).entry.status,'accepted')
+  assert.equal((await reply(next,successor.offer)).status,200,'Replaying acceptance preserves the original hold')
+  await h.api('/api/public/booking-holds',checkout,{as:'',status:409})
+
+  const seat=party=>h.request('/api/commands',{method:'POST',as:host,body:{command:'waitlist.seat',payload:{waitlistId:party.entry.id}}})
+  const [refused,seated]=await Promise.all([seat(first),seat(next)])
+  assert.equal(refused.status,409)
+  assert.match((await refused.json()).error,/offer expired/i)
+  assert.equal(seated.status,200)
+  assert.deepEqual((await seated.json()).result.tableIds,[table.id])
+  assert.equal((await seat(next)).status,409)
+  await h.restart()
+  const {state}=await h.api('/api/state')
+  assert.equal(state.bookings.filter(row=>row.status==='seated').length,1)
+  const previous=state.waitlist.find(row=>row.id===first.entry.id)
+  assert.equal(previous.resolvedAt,current.offer.expiresAt)
+  assert.equal(previous.followUps.at(-1).kind,'missed-offer')
+  assert.deepEqual(state.waitlist.find(row=>row.id===next.entry.id).history.map(event=>event.action),['joined','offer-posted','offer-replied','seated'])
+  assert.equal((await status(next)).status,'seated')
+ }finally{await h.close()}
+})

@@ -23,6 +23,10 @@ async function request(action, body) {
     throw new Error('Could not reach the queue. Check your connection and try again.');
   }
   // Never expose contact existence through a server's error details.
+  if (action === 'reply' && response.status === 409) {
+    const problem = await response.json().catch(() => null);
+    throw new Error(problem?.error || 'The table offer changed. Refresh your queue status.');
+  }
   if (!response.ok) throw new Error(action === 'join'
     ? 'Unable to join this queue. If you already joined, use your private link; otherwise check your details or ask the host. Active duplicate parties cannot join again.'
     : action === 'services' ? 'Could not load services. Please refresh or ask the host.'
@@ -98,6 +102,9 @@ content.addEventListener('submit', event => {
     if (action === 'join') {
       const values = new FormData(form);
       payload = { ...preferences(form), serviceId: values.get('serviceId'), name: values.get('name'), email: values.get('email'), phone: values.get('phone') };
+    } else if (action === 'reply') {
+      if (!event.submitter?.value || !entry?.offer) return;
+      payload = { token, offerId: entry.offer.id, reply: event.submitter.value };
     } else payload = action === 'update' ? { token, ...preferences(form) } : action === 'leave' ? { token, leave: true } : { token };
   } catch (error) { announce(error.message, true); return; }
   busy(async () => {
@@ -108,6 +115,7 @@ content.addEventListener('submit', event => {
     render();
     announce(action === 'join' ? 'Your party joined the queue. Save your private link below.'
       : action === 'rotate' ? 'Private link replaced. The old link no longer works. Save the new link below.'
+      : action === 'reply' ? (payload.reply === 'accept' ? 'Table offer accepted.' : 'Table offer declined.')
       : action === 'leave' ? 'Your party left the queue.' : 'Your party was updated.');
   }, 'Saving…');
 });
@@ -136,3 +144,19 @@ addEventListener('hashchange', () => {
 });
 
 busy(async () => { await refresh(); announce(''); }, 'Loading queue…');
+
+// Only refresh the document automatically when the offer itself changes.
+setInterval(async () => {
+  if (!token || !entry || working || document.hidden || !['queued', 'offered', 'accepted'].includes(entry.status)) return;
+  const requestedToken = token, previous = entry;
+  try {
+    const status = (await request('status', { token: requestedToken })).entry;
+    if (working || token !== requestedToken || entry !== previous) return;
+    if (status.offer?.id === entry.offer?.id && status.status === entry.status) return;
+    entry = status;
+    render();
+    announce(status.status === 'offered' && status.offer ? 'Your table is ready.' : 'Queue status changed.');
+  } catch {
+    // The manual refresh control provides error feedback if the queue is unavailable.
+  }
+}, 10000);

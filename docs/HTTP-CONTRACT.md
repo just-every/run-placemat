@@ -117,7 +117,15 @@ Joining returns `{entry, token}` once. Save `/queue#TOKEN` privately: anyone hol
 - `/api/public/queue/update {token, partySize?, preferredAt?, preferredArea?, requiredAccessTags?, contactConsent?}` updates its party; use empty strings/arrays to clear preferences. `{token, leave:true}` leaves the queue.
 - `/api/public/queue/rotate {token}` returns a replacement token once and invalidates the old link immediately.
 
-Terminal entries remain readable but cannot be changed/rotated. Owner/admin `waitlist.intake-pause {serviceId, paused}` pauses only new public joining. Owner-granted hosts may use `waitlist.add` and `waitlist.party {waitlistId, partySize, ...preferences}` while paused, without plan approval; pause remains manager-only. Staff intake also returns a token once to hand to the guest, never a claimed send. Public intake/follow-up belongs to an active native owner, with guest-supplied actions honestly labeled. No table hold or delivery is claimed. Erasure invalidates the hash and removes linked preference/permission/history values under DATA-002 and its restore fences.
+Terminal entries remain readable but cannot be changed/rotated. Owner/admin `waitlist.intake-pause {serviceId, paused}` pauses only new public joining. Owner-granted hosts may use `waitlist.add` and `waitlist.party {waitlistId, partySize, ...preferences}` while paused, without plan approval; pause remains manager-only. Staff intake also returns a token once to hand to the guest, never a claimed send. Public intake/follow-up belongs to an active native owner, with guest-supplied actions honestly labeled. Joining does not hold a table. Erasure invalidates the hash and removes linked preference/permission/history values under DATA-002 and its restore fences.
+
+### WAIT-004 private table-ready offers
+
+An owner, admin or granted host posts `waitlist.offer {serviceId, tableIds}` through the Waitlist or shared host stand. The service must be underway and the freed table or approved combination must fit the party's current preferences and the service's current seating slot. The first fitting party with a private link is selected by priority, quoted deadline and intake order. Its offer reserves the exact capacity in the shared floor ledger for up to ten minutes.
+
+Queue status includes `offer: {id, expiresAt}` for the party's own outstanding or expired offer. `POST /api/public/queue/reply {token, offerId, reply}` requires the venue Origin and the matching private link and offer ID. `reply` is `accept` or `decline`. Acceptance holds the table through the original deadline, and a decline or leaving the queue releases it. Staff with seating access use `waitlist.seat {waitlistId}` to seat an accepted party using the held assignment. Party preferences are locked while the offer is outstanding.
+
+At or after the deadline, the next floor or queue request resolves the expired offer and attempts to pass the same table to the next fitting party before availability is used. Stale replies and seating attempts receive 409. Queue pages refresh the offer while open. Service close releases live waitlist holds. Backups preserve queue history and restore outstanding parties as queued. Offers appear on the private page.
 
 ### BOOK-003 constrained reservation search
 

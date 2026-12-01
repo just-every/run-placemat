@@ -10,7 +10,7 @@ import {hash,load} from './store'
 /** An allocation commitment, never a booking or guest identity. Exclude from projections. */
 export type HoldAllocation=Partial<ServingAssignment>&{
  experienceCart?:ExperienceCart;experience?:ExperienceCommitment;kind:'hold';id:string;serviceId:string;partySize:number;tableIds:string[];
- startAt:string;endAt:string;cleanupEndAt?:string;setupStartAt?:string;
+ startAt:string;endAt:string;cleanupEndAt?:string;setupStartAt?:string;channel?:'waitlist';
  combination?:CombinationSnapshot;requiredArea?:string;requiredAccessTags:string[];expiresAt:string
 }
 type HoldRow={request_hash:string;id:string;token_hash:string;payload_hash:string;allocation:string;created_at:string;expires_at:string;state:'active'|'abandoned'|'completed';result:string|null;booking_id:string|null}

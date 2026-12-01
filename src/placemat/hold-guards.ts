@@ -17,7 +17,7 @@ export function assertHeldConfiguration(previous:State,next:State){
   const available={...next,holds:holds.filter(h=>h.id!==hold.id)}
   if(hold.experience){const entry=next.experiences?.find(e=>e.id===hold.experience!.id);if(!entry||entry.status!=='published'||entry.version!==hold.experience.version)fail(409,'A live checkout holds this exact experience. Wait for expiry or release before editing or withdrawing it.')}
   const experience=experienceContext(available,service,{},hold.partySize,hold.experience),filtered=searchTables(experience.state,hold.requiredArea,hold.requiredAccessTags)
-  const fit=bookingFit(filtered.state,experience.service,hold.partySize,hold.startAt,'online',hold.tableIds,true)
+  const fit=bookingFit(filtered.state,experience.service,hold.partySize,hold.startAt,hold.channel??'online',hold.tableIds,true)
   for(const key of ['startAt','endAt','cleanupEndAt','setupStartAt'] as const)if((fit[key]??fit.startAt)!==(hold[key]??hold.startAt))fail(409,'A live checkout holds this exact turn and cleanup. Wait for expiry or release before changing those terms.')
   const oldService=previous.services.find(s=>s.id===hold.serviceId)
   const old=oldService?pacingViolations({...previous,holds:holds.filter(h=>h.id!==hold.id)},oldService,hold,now):[]
