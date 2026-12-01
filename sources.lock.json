@@ -4454,7 +4454,7 @@
       "executable": false
     },
     "src/placemat/archive-migrations.mjs": {
-      "sha256": "746fbc95dd260627b53c2785e6282b5a745ef9e8f3dc8df47488e17082fe55f8",
+      "sha256": "d5437a51784cdbafeec108bc039ac88e88414eff328fa065920148b8a6d9f5d5",
       "executable": false
     },
     "src/placemat/archive-policy.d.mts": {
@@ -5726,7 +5726,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "36fef22b93a366180b087622ea785246d73fdcc0cd37c710ef464ee98d9cbaeb",
+      "sha256": "d80ca0ebc6614b9ce52b2a947d25a162aa7156c4fdb47e7562694dde4f156838",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {
