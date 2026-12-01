@@ -46,7 +46,7 @@ function view(row:HoldRow){
 }
 const stateFence=(db:D1Database,version:number)=>db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(version)
 function conflict(error:unknown):never{
- if(/pm_assertions|UNIQUE constraint failed: pm_booking_holds/.test(String(error)))fail(409,'Availability or checkout changed. Recover this same request before trying another checkout.')
+ if(/pm_assertions|CHECK constraint failed: ok\s*=\s*1\b|UNIQUE constraint failed: pm_booking_holds/.test(String(error)))fail(409,'Availability or checkout changed. Recover this same request before trying another checkout.')
  throw error
 }
 /** Store.load attaches these to State.holds; allocators count them, read projections omit them. */

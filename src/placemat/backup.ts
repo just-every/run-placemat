@@ -1,7 +1,10 @@
 import { createPortability,readArchive,PortabilityError,type Manifest,type Part,type Closing } from '../modules/portability/index.mjs'
+import deploymentSpec from '../../management/integration/deployment-spec.json'
 import policy from './archive-policy.mjs'
+import {returnOfferMigration} from './return-offers-archive.mjs'
 import { fail,Problem } from './model'
 export const portability=(db:D1Database)=>createPortability({db,policy})
+
 export async function backup(db:D1Database,actor:string){
  const service=await portability(db),id=await service.exports.create(actor)
  let status=await service.exports.advance(id,{maxParts:16})
@@ -20,6 +23,7 @@ function refusal(error:unknown):unknown{
  if(code==='erasure_epoch'||code.startsWith('erased_row:'))return new Problem(status,erasedGuest)
  if(['part_checksum','content_checksum','archive_checksum','part_missing','parts_missing'].includes(code))return new Problem(status,damaged)
  if(code==='later_journal')return new Problem(status,'Nothing was restored. The later backup chosen for the erasure journal does not come from the same venue as this backup. Choose a newer backup downloaded from the installation that made it.')
+ if(code.startsWith('schema_mismatch'))return new Problem(status,'Nothing was restored. This backup has a different database schema. For an older backup, use the migration-aware rer import command.')
  return error
 }
 export async function restore(db:D1Database,archive:any,actor:string,journal?:any){
@@ -27,10 +31,13 @@ export async function restore(db:D1Database,archive:any,actor:string,journal?:an
  // A staff read may have created an empty state row. Remove only that empty
  // product row; actual product rows and every erasure fence remain untouched.
  await db.prepare("DELETE FROM pm_state WHERE COALESCE(json_array_length(data,'$.experiences'),0)=0 AND COALESCE(json_array_length(data,'$.serviceNotes'),0)=0 AND COALESCE(json_array_length(data,'$.serviceChanges'),0)=0 AND COALESCE(json_array_length(data,'$.socialBookingLinks'),0)=0 AND COALESCE(json_array_length(data,'$.rooms'),0)=0 AND json_array_length(data,'$.tables')=0 AND json_array_length(data,'$.services')=0 AND json_array_length(data,'$.bookings')=0 AND json_array_length(data,'$.proposals')=0 AND json_array_length(data,'$.waitlist')=0 AND json_array_length(data,'$.audit')=0").run()
- const service=await portability(db),manifest=archive[0] as Manifest,closing=archive.at(-1) as Closing
+ const manifest=archive[0] as Manifest,closing=archive.at(-1) as Closing
  const later=journal?.[0]
  if(journal!==undefined&&(!Array.isArray(journal)||later?.product!=='hospitality/placemat'||later?.kind!=='manifest'))fail(400,'Choose a trusted later Placemat backup for the erasure journal.')
- const id=await service.imports.create(manifest,actor)
+ const migrations=Array.isArray(manifest.tables)&&!manifest.tables.some(table=>table?.name==='pm_return_offers')
+  ?()=>returnOfferMigration(db,policy,deploymentSpec.migrations.filter(file=>file.binding==='DB')):undefined
+ const service=await createPortability({db,policy,migrations})
+ const id=await service.imports.create(manifest,actor).catch(error=>{throw refusal(error)})
  try{
   for(const part of archive.slice(1,-1) as Part[])await service.imports.uploadPart(id,part.index,part)
   return await service.imports.finalize(id,{archiveHash:closing.archiveHash,contentHash:closing.contentHash,...(later?{laterJournal:{sourceIdentity:later.sourceIdentity,epoch:later.epoch,journal:later.journal}}:{})})

@@ -282,6 +282,12 @@ Native owner/admin only: `GET /api/guests/merge-preview?guestId=<survivor>&dupli
 `guest-merges.csv` and structured backup cover journals, original snapshots, pending assignments and contact bindings; restore validates relationships. Owner erasure of an active merged identity includes its reviewed aliases, purges all related journal snapshots and blocks reversal. Previously unmerged profiles stay separate when fully restored; an edited profile still carrying the reviewed identity pending assignment remains in its erasure scope. Shared historical journal snapshots are purged. Reverse later merges before earlier merges; a profile with existing aliases must remain the selected survivor. Existing erasure/restore fences apply to all original identities. Member, host and preparation-key readers never receive merge journal snapshots through state or audit.
 
 
+## CRM-006 return offers
+
+A personal owner or manager session receives `returnOfferHistory` on `GET /api/guests?search=...`, keyed by matching guest ID. Each entry contains the guest's offers, any eligible return reservations, and the guest's recovery cases. Offer history includes issuer and issue time, the complimentary perk, expiry date and timezone, and any recorded redemption.
+
+Use the ordinary same-origin `POST /api/commands` door with `return-offer.issue {guestId, perk, expiresOn, recoveryId?}` or `return-offer.redeem {guestId, offerId, bookingId}`. The perk is at most 500 characters. Expiry includes the specified calendar date in the venue timezone saved at issuance. The reservation must be seated or completed for that guest, have seating recorded after issuance, begin after issuance and any linked recovery visit, and fall within the offer dates. A redemption is recorded once with its reservation, scheduled visit time, manager and timestamp. Issuance and redemption appear in the personal manager audit and record an internal perk without creating a message, consent or payment.
+
 ### Counter seats and unassigned cover pools
 
 Managers use `inventory.create {name, kind: "counter"|"pool", capacity, turnMinutes, arrivalCovers, intervalMinutes, adjacent, accessTags?}`. Each inventory has 1–40 immutable one-cover units, a distinct area and fixed turn/arrival pacing. Counter ordinals represent physical seats; pool units are anonymous capacity, never physical seat assignments. `adjacent` enforces consecutive counter ordinals. Settings and unit identities stay fixed for history; individual table editing, retirement and table joins cannot alter units.
