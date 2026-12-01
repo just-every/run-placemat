@@ -1,3 +1,4 @@
+import {pacingTrialJourney} from './pacing-trials-ui.mjs'
 // SERVICE-005 / SERVICE-007: real native manager/host forms, booking page, warnings and report drilldowns.
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
@@ -59,6 +60,7 @@ try{
    console.log(`SERVICE-005 / SERVICE-007 configured pacing, alternatives, full interval, granted host warning, exact override, timeline and report passed at ${width}`)
   }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
  }
+ await pacingTrialJourney(browser)
 }finally{await browser.close()}
 
 

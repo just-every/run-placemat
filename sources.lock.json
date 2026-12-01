@@ -5514,7 +5514,7 @@
       "executable": false
     },
     "tests/api/experience-journeys.mjs": {
-      "sha256": "0747a1c03540d0d5502db69030781d228e5980796f439d219e23b0eee7fa1b0f",
+      "sha256": "5363a6735a92f8fc77a1063298a32c174db4e549ac4ecca82172676fdc0b3db3",
       "executable": false
     },
     "tests/api/fee-expiry-journeys.mjs": {
@@ -5574,11 +5574,11 @@
       "executable": false
     },
     "tests/api/guest-segments.test.mjs": {
-      "sha256": "5084b60a32ee00cac1f06d6cb1cd05a69f3d75bbabd50dc4d25ef33198227832",
+      "sha256": "ea35fee7d72893888f9bef593ebc0673185292172f63e9a35d6ee4312effac58",
       "executable": false
     },
     "tests/api/guest-sms.test.mjs": {
-      "sha256": "675e7b85cb8314833e619d7277c69b6e2b56f6c7d8092f0636436d7b778a9cc4",
+      "sha256": "142a23f0c661cedec90811f3747bb559f38f2b4b4bbc05e9d5ce93ca7271a45d",
       "executable": false
     },
     "tests/api/guests.test.mjs": {
@@ -5630,15 +5630,15 @@
       "executable": false
     },
     "tests/api/opentable-import.test.mjs": {
-      "sha256": "44394b82109540fbd8c10e30b62d00f797f8ff0509e6c96562c0eb5f3334a9fa",
+      "sha256": "63a337430e7e73901101f5027a53a16039d001abefc338205d10888ba04c3761",
       "executable": false
     },
     "tests/api/opentable.test.mjs": {
-      "sha256": "d1dc7f2e77357e8f4b3d75a9e37971b013b5ab118adaef96fdb26b089e63a6c4",
+      "sha256": "e9b824a84aabf5d5b6bdfb1a7431804b865c9d310a44a5034bd1927b09d64322",
       "executable": false
     },
     "tests/api/pacing-trials.test.mjs": {
-      "sha256": "d06479c45b081ca37e99aaefa1c3fff5a330ca0ba84868fd1671880b32c80b1f",
+      "sha256": "46c1d3f88c4198594a1153684eac132de0be7fadf0eb419ddc2bb5c5575350ad",
       "executable": false
     },
     "tests/api/pacing.test.mjs": {
@@ -5674,7 +5674,7 @@
       "executable": false
     },
     "tests/api/queue-offers.test.mjs": {
-      "sha256": "090bdfc9e3c3d2fd951f5cd16cb7b6fe1a139057fb40a8f7e181982999beb92b",
+      "sha256": "9091bd9de27b7b3ea6b0ef07f05601dae1e278657f420f33f567be129b18788c",
       "executable": false
     },
     "tests/api/queue.test.mjs": {
@@ -5702,11 +5702,11 @@
       "executable": false
     },
     "tests/api/resy-import.test.mjs": {
-      "sha256": "9d7ffbdca0fed345af4aacfe97667a06850b75e27a102509f677b60113affd78",
+      "sha256": "d2acbe0bb19ffca3b51014b63794e11dd8192c1fb8d2dfbe52786cd00710e6d9",
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "f266d129b41dfe5e97231752ea9d1760c6a6d364376692abe0ad10c7db9da744",
+      "sha256": "36fef22b93a366180b087622ea785246d73fdcc0cd37c710ef464ee98d9cbaeb",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {
@@ -5762,7 +5762,7 @@
       "executable": false
     },
     "tests/api/social-booking-links.test.mjs": {
-      "sha256": "ccf8cd0c5b51b6eeec207bbf3c18f48fcfe5d5fd38d107246fa4e822e005654d",
+      "sha256": "a0eb2eb60bd645b165fb324e9f98f0a2e7cab648da10259349b74ca6fff920f6",
       "executable": false
     },
     "tests/api/staffing.test.mjs": {
@@ -5793,12 +5793,20 @@
       "sha256": "29bba80d7ad66b4ba8a338203ed2a985adeee1d066a3c4d870f5084285fb43b8",
       "executable": false
     },
+    "tests/booking-channel-journeys.mjs": {
+      "sha256": "31e453b99b9a79ca7757a4d052119f719dc571ade488eb2ebe46139d26d01dd1",
+      "executable": false
+    },
     "tests/booking-profile-ui.mjs": {
-      "sha256": "f8ca573ad9fc23843281609672f801a3a7911b0eb8c4490f708e5e37e79eeb43",
+      "sha256": "4d301765cdae4fce3014593d61dcd847fccbe34f5a613f9c77494a6b0467b721",
       "executable": false
     },
     "tests/boundary-ui.mjs": {
       "sha256": "6b9068caff7eaaf39e0c702b791cc438e0a7c8678e341dfe4185cd4ffa911a2e",
+      "executable": false
+    },
+    "tests/browser-journeys.mjs": {
+      "sha256": "1d3b4ee1b816b37e8d788a8f4595e523250bd60b55d00b6b32deb068be6b5a25",
       "executable": false
     },
     "tests/browser-server.mjs": {
@@ -5861,12 +5869,16 @@
       "sha256": "6851a88cb16a256280b9da92ce196e1dd00d5f4918e515aeb1ad31d9a56d1cb5",
       "executable": false
     },
+    "tests/guest-history-journeys.mjs": {
+      "sha256": "9f702fefcd500d20fb6907cffa262b9095a0e0a6353d893963f981af4cafef05",
+      "executable": false
+    },
     "tests/guest-review-ui.mjs": {
-      "sha256": "f1783c90b54126df9a737b3dc7a4810b62c6d9e86f4ebfdf4990d2cb9bc0fe35",
+      "sha256": "f475ca037783538521ccac6a02d64b25c83764bdcc2af136f3b9241405e2b96c",
       "executable": false
     },
     "tests/guest-segments-ui.mjs": {
-      "sha256": "42c7792d85e4cc932488a8d11ca0f65f44bc66fa072c16c21e887ec511726b4e",
+      "sha256": "dfa1d4e50535fdc88b1ed762ad2331bf5a704ac4b4a3580110d55d911bcded29",
       "executable": false
     },
     "tests/inquiries-ui.mjs": {
@@ -5885,8 +5897,12 @@
       "sha256": "1b2b9fd24c0062f251056eef59fe2d1356f4dd4255c4f9f016ca87c90aa48ac2",
       "executable": false
     },
+    "tests/move-in-journeys.mjs": {
+      "sha256": "5ed9720aa880a3fa0846945fb9a1150792e9dd3c60e2cde7e3544435d3654d27",
+      "executable": false
+    },
     "tests/move-in-ui.mjs": {
-      "sha256": "f4af1483a203b3c1d7f9865786237893ecc6448c45cd7dee3af217edcc16e290",
+      "sha256": "c6dd07450f60b872d8ed3533b7f1c201a03d92566785c9f1f408d75105e2c8d0",
       "executable": false
     },
     "tests/onboarding-ui.mjs": {
@@ -5894,7 +5910,7 @@
       "executable": false
     },
     "tests/opentable-ui.mjs": {
-      "sha256": "a68f4500b4178f8a2e956ee5cb6b1f0cac5608eab113fea46fdc034750b4cd2b",
+      "sha256": "c5e418dfa5da61ca882be7f9db758e3416c001239cc96c06f8e44410b66f3016",
       "executable": false
     },
     "tests/operations-ui-journey.mjs": {
@@ -5902,11 +5918,11 @@
       "executable": false
     },
     "tests/pacing-trials-ui.mjs": {
-      "sha256": "a632eeeb9e7d4c11212344826108137eb2102df7a879c1a56777988f2dbf9b89",
+      "sha256": "4a6f0723e86f31f8c46721350e68fcf392c48805d8f35f3b047ca69e5b8d7b23",
       "executable": false
     },
     "tests/pacing-ui.mjs": {
-      "sha256": "a9341f215b53da349ae4fe7505e91602307ebe4c4f0ef0108af5e01a587e40c5",
+      "sha256": "ad37a23a0e1e9e604c406368beb9d466bd1931b9b934f3d1d6682460b33504ca",
       "executable": false
     },
     "tests/payment-operations-ui.mjs": {
@@ -5918,7 +5934,7 @@
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {
-      "sha256": "9a2daa13a6325deee3a953aa6a310e1e1d2e6362377db1f1d5fb796bb8494da3",
+      "sha256": "072cc51fe120a80db5961318e11300e130d6d079814e101641ef9a88cd173665",
       "executable": false
     },
     "tests/preshift-ui.mjs": {
@@ -5938,11 +5954,11 @@
       "executable": false
     },
     "tests/resy-move-in-ui.mjs": {
-      "sha256": "cc17718f4ec387d0cc68f9019a909f4b86fc6b39b229d6e50e81ebd1ccabd727",
+      "sha256": "1754c0bf6f578773a39c442a64a2dbe8842371f5fa0785fb8dbc1c81150229a8",
       "executable": false
     },
     "tests/return-offers-ui.mjs": {
-      "sha256": "bad5adbac1c5bf1216770ec1b8e4b4afd885e8f87eb30c1ddbf422d763020a1b",
+      "sha256": "c8d9a4bd9d968c730b279a2f77c4a7e4ba796250ef3e8378cc6688c3c70491f6",
       "executable": false
     },
     "tests/reviews-ui.mjs": {
@@ -5986,7 +6002,7 @@
       "executable": false
     },
     "tests/social-booking-links-ui.mjs": {
-      "sha256": "e86e51b1472a7ba0847fbc9f36cfd4e898b14fabe91f54f0755b0545c989aaff",
+      "sha256": "30f346a2bcb9798567cdf3a715bdbff60cd255acfab41eea162ef4284712e075",
       "executable": false
     },
     "tests/staffing-ui.mjs": {
@@ -5998,7 +6014,7 @@
       "executable": false
     },
     "tests/venue-discovery-ui.mjs": {
-      "sha256": "53cf7ee4d1d88cf40895c0ce14ec7ac3e6b41d3555c35b0b3b3e135b22893eb5",
+      "sha256": "9dcb2c0634507a334f5d9b8e4c1fa77fd7e519037a32ee7bf7e2f45f1d784bf0",
       "executable": false
     },
     "tsconfig.json": {
@@ -6006,7 +6022,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "f07a78676c2e01722dfa58862a7eb8981b9e0ab36feda66cf4a7d5b43c581a9c",
+      "sha256": "20ed979307acc93f6e676906db5fac48f61f53ca5f85727f322332d0cd9b420e",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

@@ -103,64 +103,68 @@ test('WAIT-004: an expired guest and the next fitting guest race their replies a
  }finally{await h.close()}
 })
 
-test('WAIT-004: decline and shift close release offers and a backup brings back queue history without a live hold',async()=>{
- const startAt='2026-12-04T18:00:00.000Z',now=Date.parse(startAt)
- const options={entry:'tests/api/clock-worker.mjs',clock:()=>now}
- const h=await installation(options),restored=await installation({...options,origin:'https://restored.example.test'})
- try{
-  const table=await h.command('table.save',{label:'Dining 2',seats:2,x:60,y:40})
-  const service=await h.command('service.save',{name:'Dinner',startAt,endAt:'2026-12-04T23:00:00.000Z',turnMinutes:90,coverLimit:40})
-  const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:service.id},reason:'Open for arrivals'})
-  await h.command('proposal.approve',{proposalId:proposal.id})
-  const first=await h.command('waitlist.add',publicGuest(service,7))
-  const second=await h.command('waitlist.add',publicGuest(service,8))
-  await h.command('waitlist.priority',{waitlistId:first.id,priority:5,reason:'First in line'})
-  const offer=()=>h.command('waitlist.offer',{serviceId:service.id,tableIds:[table.id]})
-  const status=(venue,token,expected=200)=>venue.api('/api/public/queue/status',{token},{as:'',status:expected})
-  assert.equal((await offer()).id,first.id)
-  const held=(await status(h,first.token)).entry.offer
-  await status(restored,first.token,404)
-  const firstReply={token:first.token,offerId:held.id,reply:'decline'}
-  await restored.api('/api/public/queue/reply',firstReply,{as:'',status:404})
-  await h.api('/api/public/queue/reply',firstReply,{as:'',headers:{origin:restored.origin},status:403})
-  const declined=await h.api('/api/public/queue/reply',{token:first.token,offerId:held.id,reply:'decline'},{as:''})
-  assert.equal(declined.entry.status,'declined')
-  assert.equal((await offer()).id,second.id,'Declining releases the exact table')
+test("WAIT-004: decline, service close and deadline protect held capacity and restored queue history", async () => {
+ // WAIT-004: decline and shift close release offers and a backup brings back queue history without a live hold
+ {
+  const startAt='2026-12-04T18:00:00.000Z',now=Date.parse(startAt)
+  const options={entry:'tests/api/clock-worker.mjs',clock:()=>now}
+  const h=await installation(options),restored=await installation({...options,origin:'https://restored.example.test'})
+  try{
+   const table=await h.command('table.save',{label:'Dining 2',seats:2,x:60,y:40})
+   const service=await h.command('service.save',{name:'Dinner',startAt,endAt:'2026-12-04T23:00:00.000Z',turnMinutes:90,coverLimit:40})
+   const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:service.id},reason:'Open for arrivals'})
+   await h.command('proposal.approve',{proposalId:proposal.id})
+   const first=await h.command('waitlist.add',publicGuest(service,7))
+   const second=await h.command('waitlist.add',publicGuest(service,8))
+   await h.command('waitlist.priority',{waitlistId:first.id,priority:5,reason:'First in line'})
+   const offer=()=>h.command('waitlist.offer',{serviceId:service.id,tableIds:[table.id]})
+   const status=(venue,token,expected=200)=>venue.api('/api/public/queue/status',{token},{as:'',status:expected})
+   assert.equal((await offer()).id,first.id)
+   const held=(await status(h,first.token)).entry.offer
+   await status(restored,first.token,404)
+   const firstReply={token:first.token,offerId:held.id,reply:'decline'}
+   await restored.api('/api/public/queue/reply',firstReply,{as:'',status:404})
+   await h.api('/api/public/queue/reply',firstReply,{as:'',headers:{origin:restored.origin},status:403})
+   const declined=await h.api('/api/public/queue/reply',{token:first.token,offerId:held.id,reply:'decline'},{as:''})
+   assert.equal(declined.entry.status,'declined')
+   assert.equal((await offer()).id,second.id,'Declining releases the exact table')
 
-  await restored.api('/api/restore',{archive:await h.api('/api/backup'),confirm:'RESTORE'})
-  const portable=(await status(restored,second.token)).entry
-  assert.equal(portable.status,'queued')
-  assert.equal(portable.offer,null)
-  const restoredEvent=(await restored.api('/api/state')).state.waitlist.find(row=>row.id===second.id).history.at(-1)
-  assert.equal(restoredEvent.action,'offer-posted')
-  assert.deepEqual(restoredEvent.details.tableIds,[table.id])
+   await restored.api('/api/restore',{archive:await h.api('/api/backup'),confirm:'RESTORE'})
+   const portable=(await status(restored,second.token)).entry
+   assert.equal(portable.status,'queued')
+   assert.equal(portable.offer,null)
+   const restoredEvent=(await restored.api('/api/state')).state.waitlist.find(row=>row.id===second.id).history.at(-1)
+   assert.equal(restoredEvent.action,'offer-posted')
+   assert.deepEqual(restoredEvent.details.tableIds,[table.id])
 
-  const next=(await status(h,second.token)).entry.offer
-  await h.api('/api/public/queue/reply',{token:second.token,offerId:next.id,reply:'accept'},{as:''})
-  await h.command('service.close',{serviceId:service.id,reason:'End of shift'})
-  assert.equal((await status(h,second.token)).entry.status,'expired')
-  await h.command('waitlist.seat',{waitlistId:second.id},{status:409})
-  await h.api('/api/public/queue/reply',{token:second.token,offerId:next.id,reply:'accept'},{as:'',status:409})
- }finally{await Promise.all([restored.close(),h.close()])}
-})
+   const next=(await status(h,second.token)).entry.offer
+   await h.api('/api/public/queue/reply',{token:second.token,offerId:next.id,reply:'accept'},{as:''})
+   await h.command('service.close',{serviceId:service.id,reason:'End of shift'})
+   assert.equal((await status(h,second.token)).entry.status,'expired')
+   await h.command('waitlist.seat',{waitlistId:second.id},{status:409})
+   await h.api('/api/public/queue/reply',{token:second.token,offerId:next.id,reply:'accept'},{as:'',status:409})
+  }finally{await Promise.all([restored.close(),h.close()])}
+ }
 
-test('WAIT-004: service close time shortens the deadline to preserve the full turn and reset',async()=>{
- let now=Date.parse('2026-12-04T18:00:00.000Z')
- const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
- try{
-  const table=await h.command('table.save',{label:'Dining 2',seats:2,x:60,y:40})
-  const service=await h.command('service.save',{name:'Short dinner',startAt:new Date(now).toISOString(),endAt:'2026-12-04T19:50:00.000Z',turnMinutes:90,coverLimit:20,
-   turnPolicy:{cleanupMinutes:15,partyTurns:[],tableTurns:{},areaTurns:{}}})
-  const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:service.id},reason:'Open for arrivals'})
-  await h.command('proposal.approve',{proposalId:proposal.id})
-  const party=await h.command('waitlist.add',publicGuest(service,10))
-  await h.command('waitlist.offer',{serviceId:service.id,tableIds:[table.id]})
-  const {entry:{offer}}=await h.api('/api/public/queue/status',{token:party.token},{as:''})
-  assert.equal(offer.expiresAt,'2026-12-04T18:05:00.000Z')
-  now=Date.parse(offer.expiresAt)-1000
-  await h.api('/api/public/queue/reply',{token:party.token,offerId:offer.id,reply:'accept'},{as:''})
-  const booking=await h.command('waitlist.seat',{waitlistId:party.id,offerId:offer.id})
-  assert.equal(booking.endAt,'2026-12-04T19:34:59.000Z')
-  assert.equal(booking.cleanupEndAt,'2026-12-04T19:49:59.000Z')
- }finally{await h.close()}
+ // WAIT-004: service close time shortens the deadline to preserve the full turn and reset
+ {
+  let now=Date.parse('2026-12-04T18:00:00.000Z')
+  const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
+  try{
+   const table=await h.command('table.save',{label:'Dining 2',seats:2,x:60,y:40})
+   const service=await h.command('service.save',{name:'Short dinner',startAt:new Date(now).toISOString(),endAt:'2026-12-04T19:50:00.000Z',turnMinutes:90,coverLimit:20,
+    turnPolicy:{cleanupMinutes:15,partyTurns:[],tableTurns:{},areaTurns:{}}})
+   const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:service.id},reason:'Open for arrivals'})
+   await h.command('proposal.approve',{proposalId:proposal.id})
+   const party=await h.command('waitlist.add',publicGuest(service,10))
+   await h.command('waitlist.offer',{serviceId:service.id,tableIds:[table.id]})
+   const {entry:{offer}}=await h.api('/api/public/queue/status',{token:party.token},{as:''})
+   assert.equal(offer.expiresAt,'2026-12-04T18:05:00.000Z')
+   now=Date.parse(offer.expiresAt)-1000
+   await h.api('/api/public/queue/reply',{token:party.token,offerId:offer.id,reply:'accept'},{as:''})
+   const booking=await h.command('waitlist.seat',{waitlistId:party.id,offerId:offer.id})
+   assert.equal(booking.endAt,'2026-12-04T19:34:59.000Z')
+   assert.equal(booking.cleanupEndAt,'2026-12-04T19:49:59.000Z')
+  }finally{await h.close()}
+ }
 })

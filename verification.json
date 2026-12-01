@@ -45,10 +45,8 @@
         "PLACEMAT_FLOOR_ONLY=existing node tests/floor-ui.mjs",
         "node tests/queue-ui.mjs",
         "node tests/search-ui.mjs",
-        "node tests/booking-profile-ui.mjs",
         "node tests/combinations-ui.mjs",
-        "node tests/floor-plan-ui.mjs",
-        "node tests/venue-discovery-ui.mjs"
+        "node tests/floor-plan-ui.mjs"
       ]
     },
     {
@@ -61,17 +59,15 @@
         "node tests/server-ui.mjs",
         "node tests/audit-ui.mjs",
         "node tests/service-notes-ui.mjs",
-        "node tests/guest-review-ui.mjs",
-        "node tests/resy-move-in-ui.mjs",
+        "node tests/guest-history-journeys.mjs",
+        "node tests/move-in-journeys.mjs",
         "node tests/privacy-ui.mjs",
         "node tests/costs-ui.mjs",
         "node tests/experiences-ui.mjs",
         "node tests/message-templates-ui.mjs",
         "node tests/allocation-ui.mjs",
         "node tests/agent-attribution-ui.mjs",
-        "node tests/agent-approval-outcomes.mjs",
-        "node tests/guest-segments-ui.mjs",
-        "node tests/opentable-ui.mjs"
+        "node tests/agent-approval-outcomes.mjs"
       ]
     },
     {
@@ -81,9 +77,7 @@
       "commands": [
         "node tests/inquiries-ui.mjs",
         "node tests/business-export-ui.mjs",
-        "node tests/move-in-ui.mjs",
         "node tests/embed-ui.mjs",
-        "node tests/social-booking-links-ui.mjs",
         "node tests/preshift-ui.mjs",
         "node tests/timeline-search-ui.mjs",
         "node tests/onboarding-ui.mjs",
@@ -93,9 +87,7 @@
         "node tests/pacing-ui.mjs",
         "node tests/staffing-ui.mjs",
         "node tests/performance-ui.mjs",
-        "node tests/risk-ui.mjs",
-        "node tests/return-offers-ui.mjs",
-        "node tests/pacing-trials-ui.mjs"
+        "node tests/risk-ui.mjs"
       ]
     },
     {
@@ -104,7 +96,7 @@
       "hosted": false,
       "commands": [
         "PLACEMAT_FLOOR_ONLY=hoststand node tests/floor-ui.mjs",
-        "node tests/phone-bookings-ui.mjs",
+        "node tests/booking-channel-journeys.mjs",
         "node tests/group-ui.mjs",
         "node tests/finance-ui.mjs",
         "node tests/diner-ui.mjs"
