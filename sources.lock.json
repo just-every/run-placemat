@@ -810,7 +810,7 @@
       "executable": false
     },
     "public/placemat-hoststand-floor.js": {
-      "sha256": "b0f47570b0f41a2714d437bd6a884bbdc287b9e763b4b0637a21e0c14b3af9a1",
+      "sha256": "2c8b68a615ae9a41359f4917c0c43712fec728d1ab2a9140b900c9f809dd2a04",
       "executable": false
     },
     "public/placemat-hoststand-forms.js": {
@@ -5622,7 +5622,7 @@
       "executable": false
     },
     "tests/floor-ui.mjs": {
-      "sha256": "06470d3e0f70fcbee7f53cfa22264d7bd2042462238a7aaa9e0de5e91250bd3a",
+      "sha256": "12ec199122ad9eed6ae7ef2aaac5eea84545c5926969926513879d096732dad8",
       "executable": false
     },
     "tests/group-ui.mjs": {
@@ -5670,7 +5670,7 @@
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {
-      "sha256": "8a878bbc86db2229ef3d89f42c804461f55316198a00a11f0e064846f8dfaac6",
+      "sha256": "9a2daa13a6325deee3a953aa6a310e1e1d2e6362377db1f1d5fb796bb8494da3",
       "executable": false
     },
     "tests/preshift-ui.mjs": {
