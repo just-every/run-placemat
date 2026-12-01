@@ -3,18 +3,21 @@ import { Problem,type Actor } from '../model'
 import { requestContext } from './context'
 import { guestImportFormats } from './formats'
 import { reviewCsv } from './plan'
-import { editedAfterImport } from './conflict'
+import { undoConflict } from './conflict'
+import { CSV_LIMIT } from './csv'
 import { applyD1ImportBatches,createD1ImportJob,readD1ImportJob,undoD1Import,rollbackD1Import,sha256,type D1ImportContext } from './kit'
 export { eraseImportedGuest } from './erase'
 export { guestIdentityHashes } from './identity'
 
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}
 const response=(result:unknown,status=200)=>new Response(JSON.stringify({result}),{status,headers})
+// Each CSV byte can take up to six bytes when escaped inside the JSON request.
+const BODY_LIMIT=6*CSV_LIMIT+1024
 async function body(request:Request):Promise<Record<string,unknown>>{
  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))throw new Problem(415,'Use application/json.')
  const reader=request.body?.getReader();if(!reader)throw new Problem(400,'JSON body is required.')
  const chunks:Uint8Array[]=[];let size=0
- try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>100*1024){await reader.cancel();throw new Problem(413,'Request exceeds 100 KiB.')}chunks.push(value)}}finally{reader.releaseLock()}
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>BODY_LIMIT){await reader.cancel();throw new Problem(413,'Move-in request is too large. Use a CSV of at most 64 KiB.')}chunks.push(value)}}finally{reader.releaseLock()}
  const all=new Uint8Array(size);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.length}
  let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all))}catch{throw new Problem(400,'Invalid JSON body.')}
  if(!value||Array.isArray(value)||typeof value!=='object')throw new Problem(400,'JSON body must be an object.')
@@ -62,8 +65,8 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
   }
   const input=await body(request)
   if(path==='/api/import/dry-run'||path==='/api/import/apply'){
-   const csv=required(input.csv,'csv',64*1024),review=await reviewCsv(csv,base),{plan,context}=review
-   if(path.endsWith('/dry-run'))return response({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,preview:review.preview,canApply:review.canApply})
+   const csv=required(input.csv,'csv',BODY_LIMIT),review=await reviewCsv(csv,base),{plan,context}=review
+   if(path.endsWith('/dry-run'))return response({fingerprint:plan.fingerprint,counts:plan.counts,sourceRows:review.sourceRows,diagnostics:plan.diagnostics,preview:review.preview,canApply:review.canApply})
    if(input.confirm!==plan.fingerprint)throw new Problem(409,'Plan confirmation differs. Run dry-run again and confirm its exact fingerprint.')
    if(!review.canApply)throw new Problem(422,'Resolve every dry-run error before applying.')
    context.reviewedFingerprint=plan.fingerprint;context.operationKey=sha256('placemat-move-in:'+plan.fingerprint)
@@ -76,8 +79,15 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
    const context=await jobContext(base,jobId)
    context.reviewedFingerprint=fingerprint
    const job=await readD1ImportJob(jobId,context)
+   const conflict=await undoConflict(env.DB,jobId)
+   if(conflict)throw new Problem(409,conflict)
    try{return response({job:await (['queued','applying','failed','rolling_back','rolled_back'].includes(job.state)?rollbackD1Import(jobId,context):undoD1Import(jobId,context))})}
-   catch(error){if(error instanceof Error&&error.message.startsWith('NATIVE_EDIT_CONFLICT'))throw new Problem(409,await editedAfterImport(env.DB,jobId));throw error}
+   catch(error){
+    const conflict=await undoConflict(env.DB,jobId)
+    if(conflict)throw new Problem(409,conflict)
+    if(error instanceof Error&&error.message.startsWith('NATIVE_EDIT_CONFLICT'))throw new Problem(409,'Undo stopped because an imported guest changed. Review the import journal before continuing.')
+    throw error
+   }
   }
   throw new Problem(404,'Move-in endpoint not found.')
  }catch(error){

@@ -75,5 +75,5 @@ export async function reviewCsv(csv: string, base: D1ImportContext) {
   bundle.records.push({namespace,kind:'guest',sourceId:recordId,payload:guest as unknown as Json,payloadHash:sha256(canonicalJson(guest)),artifactHash,location:{artifact,row}})
  }
  const plan=await planD1Import(bundle,{version:mappingVersion,map:record=>({effects:[{targetKind:'guest',targetId:(record.payload as any).id,value:record.payload}]})},context)
- return {context,plan,preview:[...groups.values()].map(g=>g.guest),canApply:!plan.diagnostics.some(d=>d.severity==='error')}
+ return {context,plan,sourceRows:rows.length,preview:[...groups.values()].map(g=>g.guest),canApply:!plan.diagnostics.some(d=>d.severity==='error')}
 }

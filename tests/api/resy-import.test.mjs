@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { installation } from './harness.mjs'
+import { installation, publicGuest, service } from './harness.mjs'
 
 const csv = await readFile(new URL('../../fixtures/resy-guestbook.csv', import.meta.url), 'utf8')
 const preview = async (venue, source = csv) => (await venue.api('/api/import/dry-run', {csv: source})).result
@@ -122,15 +122,16 @@ test('Resy preview reports invalid rows and enforces owner review, then shares j
 test('Resy resumes the same confirmed import across application batches', async t => {
   const venue = await installation()
   t.after(() => venue.close())
-  const rows = Array.from({length: 40}, (_, index) =>
-    `Guest ${index},,,guest-${index % 39}@example.test,1,1,2025-10-20,X`)
+  const rows = Array.from({length: 100}, (_, index) =>
+    `Guest ${index},,,guest-${index % 99}@example.test,1,1,2025-10-20,X`)
   const source = [csv.split('\n')[0], ...rows].join('\n')
   const plan = await preview(venue, source)
-  assert.equal(plan.counts.effects, 40)
+  assert.equal(plan.counts.effects, 100)
+  await venue.api('/api/import/dry-run', {csv: source + '\nAnother,,,another@example.test,1,1,2025-10-20,X'}, {status: 413})
   let job = await apply(venue, plan, source)
   assert.equal(job.state, 'applying')
   const jobId = job.id
-  for (let attempt = 0; job.state === 'applying' && attempt < 8; attempt++) {
+  for (let attempt = 0; job.state === 'applying' && attempt < 12; attempt++) {
     assert.equal((await preview(venue, source)).fingerprint, plan.fingerprint)
     const next = await apply(venue, plan, source)
     assert.equal(next.id, jobId)
@@ -138,7 +139,36 @@ test('Resy resumes the same confirmed import across application batches', async 
     job = next
   }
   assert.equal(job.state, 'completed')
-  assert.equal(job.checkpoint, 40)
-  assert.equal((await guests(venue)).length, 40)
+  assert.equal(job.checkpoint, 100)
+  assert.equal((await guests(venue)).length, 100)
   assert.deepEqual((await journal(venue)).map(entry => entry.id), [jobId])
+
+  const first = (await guests(venue)).find(guest => guest.email === 'guest-1@example.test')
+  assert.ok(first)
+  const {service: dinner} = await service(venue)
+  const booking = (await venue.api('/api/public/book', publicGuest(dinner, 1, {
+    name: first.name, email: first.email,
+  }), {as: '', status: 201})).result
+  assert.equal((await venue.api('/api/state')).state.bookings.find(row => row.id === booking.id).guestId, first.id)
+  const before = await guests(venue)
+  const refused = await venue.api('/api/import/undo', undo(job), {status: 409})
+  assert.match(refused.error, /Guest 1.*linked to a booking/)
+  assert.deepEqual(await guests(venue), before, 'A conflict in a later undo batch preserves the entire import')
+  assert.equal((await journal(venue))[0].state, 'completed')
+})
+
+test('Resy accepts the full CSV byte allowance even when JSON expands quotes', async t => {
+  const venue = await installation()
+  t.after(() => venue.close())
+  const header = 'Resy Guest ID,Guest,Email,Other\n'
+  const prefix = '1,A,a@example.test,"'
+  const suffix = '"\n'
+  const spaceForQuotes = 64 * 1024 - Buffer.byteLength(header + prefix + suffix)
+  const source = header + prefix + '"'.repeat(spaceForQuotes - spaceForQuotes % 2) + ' '.repeat(spaceForQuotes % 2) + suffix
+  assert.equal(Buffer.byteLength(source), 64 * 1024)
+  assert.ok(Buffer.byteLength(JSON.stringify({csv: source})) > 100 * 1024)
+  const plan = await preview(venue, source)
+  assert.equal(plan.canApply, true)
+  assert.equal((await apply(venue, plan, source)).state, 'completed')
+  await venue.api('/api/import/dry-run', {csv: source.replace(',A,', ',ÉÉ,')}, {status: 413})
 })

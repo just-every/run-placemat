@@ -59,6 +59,7 @@
         "node tests/audit-ui.mjs",
         "node tests/service-notes-ui.mjs",
         "node tests/guest-review-ui.mjs",
+        "node tests/resy-move-in-ui.mjs",
         "node tests/privacy-ui.mjs",
         "node tests/costs-ui.mjs",
         "node tests/experiences-ui.mjs",

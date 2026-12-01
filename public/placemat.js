@@ -239,16 +239,33 @@ function renderSettings(polling=false) {
   if(isOwner())api('/api/hoststand/devices').then(result=>{const target=$('#registered-devices');if(target)target.innerHTML=result.devices.map(d=>`<article class="card"><strong>${esc(d.label)}</strong><p>${d.revoked_at?'Revoked':'Active'} · Expires ${esc(time(d.expires_at))}</p>${d.revoked_at?'':(Date.parse(d.expires_at)||Number(d.expires_at))<=Date.now()+7*86400000?'<p role="status">Lease renewal due: expires within seven days.</p>':''}${d.revoked_at?'':form('hoststand.renew',`<input type="hidden" name="deviceId" value="${esc(d.id)}">`+field('Renew lease (days)','days','number',30,'required min="1" max="30"'),'Renew host stand')+button('Revoke device','device-revoke',d.id)}</article>`).join('')}).catch(error=>notice(error.message,'error'));
 }
 function renderMoveIn() {
-  $('#move-in-content').innerHTML = isOwner() ? `<p class="help">Upload the Resy CSV from Guests → Guestbook, or a Tablein-shaped guest CSV. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details><summary>Import journal & undo</summary><p class="help">Undo removes only records written by an import, subject to the server’s integrity checks.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
-  if (importPlan && isOwner()) renderImportPlan();
+  const root = $('#move-in-content');
+  const owner = isOwner();
+  if (root.dataset.owner === String(owner)) return;
+  root.dataset.owner = String(owner);
+  root.innerHTML = owner ? `<p class="help">Upload the Resy CSV from Guests → Guestbook, or a Tablein-shaped guest CSV. Each file can contain up to 100 data rows and 64 KiB. Previewing does not change your venue.</p><form data-command="import.preview"><label>CSV file<input type="file" name="csvFile" accept=".csv,text/csv" required></label><button type="submit">Preview import</button></form><div id="import-plan"></div><details id="import-journal-section"><summary>Import journal & undo</summary><p class="help">Undo removes imported guest profiles that have no later edits or linked records.</p>${button('Load import journal','import-journal')}<div id="import-journal"></div></details>` : empty('The venue owner can preview, apply and undo a move-in import.');
+  clearImportPlan();
+}
+function clearImportPlan() {
+  importPlan = undefined;
+  importCsv = '';
+  $('#import-plan')?.replaceChildren();
 }
 function renderImportPlan() {
   const plan = importPlan;
-  $('#import-plan').innerHTML = `<article class="card"><h3>Import preview</h3><pre class="code-block">${esc(JSON.stringify(plan.counts,null,2))}</pre>${plan.diagnostics.map(d => `<p>${badge(d.severity)} ${d.location?.row ? `Row ${d.location.row}: ` : ''}${esc(d.message)}</p>`).join('')}<details><summary>Guest preview</summary><pre class="code-block">${esc(JSON.stringify(plan.preview,null,2))}</pre></details><p class="help">Plan fingerprint: ${esc(plan.fingerprint)}</p>${plan.canApply ? `<label><input type="checkbox" id="import-confirm"> I reviewed this plan and want to import these records.</label><div class="actions">${button('Apply reviewed import','import-apply','',false)}</div>` : '<p>Resolve the reported errors and preview the file again before applying.</p>'}</article>`;
+  const rowLabel = plan.sourceRows === 1 ? 'data row' : 'data rows';
+  const guestLabel = plan.counts.effects === 1 ? 'guest profile' : 'guest profiles';
+  $('#import-plan').innerHTML = `<article class="card"><h3>Import preview</h3><p>CSV: ${plan.sourceRows} ${rowLabel}. Import plan: ${plan.counts.effects} ${guestLabel}.</p>${plan.diagnostics.map(d => `<p>${badge(d.severity)} ${d.location?.row ? `Row ${d.location.row}: ` : ''}${esc(d.message)}</p>`).join('')}<details><summary>Guest preview</summary><pre class="code-block">${esc(JSON.stringify(plan.preview,null,2))}</pre></details><p class="help">Plan fingerprint: ${esc(plan.fingerprint)}</p>${plan.canApply ? `<label><input type="checkbox" id="import-confirm"> I reviewed this plan and want to import these records.</label><div class="actions">${button('Apply reviewed import','import-apply','',false)}</div>` : '<p>Resolve the reported errors and preview the file again before applying.</p>'}</article>`;
 }
+const reversingImport = state => ['undoing', 'rolling_back'].includes(state);
 async function loadJournal() {
   const result = (await api('/api/import/journal')).result;
-  $('#import-journal').innerHTML = result.jobs.map(job => `<article class="card"><h4>${job.namespace === 'resy-guestbook' ? 'Resy Guestbook' : 'Tablein guest import'}</h4><p>State: ${esc(job.state)} · ${esc(job.checkpoint)} / ${esc(job.total)}</p><p class="help">Fingerprint: ${esc(job.fingerprint)}</p><div class="actions">${button('View journal','import-job',job.id)}${job.state !== 'undone' ? button('Review undo','import-review-undo',job.id) : ''}</div><div data-job-detail="${esc(job.id)}"></div></article>`).join('') || empty('No imports have been applied.');
+  $('#import-journal').innerHTML = result.jobs.map(job => {
+    const undo = ['undone', 'rolled_back'].includes(job.state) ? '' : button(
+      reversingImport(job.state) ? 'Resume undo' : 'Review undo', 'import-review-undo', job.id,
+    );
+    return `<article class="card"><h4>${job.namespace === 'resy-guestbook' ? 'Resy Guestbook' : 'Tablein guest import'}</h4><p>State: ${esc(job.state)} · ${esc(job.checkpoint)} / ${esc(job.total)}</p><p class="help">Fingerprint: ${esc(job.fingerprint)}</p><div class="actions">${button('View journal','import-job',job.id)}${undo}</div><div data-job-detail="${esc(job.id)}"></div></article>`;
+  }).join('') || empty('No imports have been applied.');
 }
 function payloadFrom(formEl) {
   const values = Object.fromEntries(new FormData(formEl));
@@ -324,9 +341,7 @@ async function submitForm(el) {
   if (command === 'analytics.settings') { await execute(command, analyticsPayload(el)); await loadStaff(); notice('Saved successfully.', 'success'); return; }
   if (command === 'analytics.remove-key') { await execute(command, payload); await loadStaff(); notice('Saved key removed.', 'success'); return; }
   if (command === 'import.preview') {
-    importPlan = undefined;
-    importCsv = '';
-    $('#import-plan').replaceChildren();
+    clearImportPlan();
     if (payload.csvFile.size > 64 * 1024) throw new Error('CSV exceeds 64 KiB.');
     let csv;
     try { csv = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(await payload.csvFile.arrayBuffer()); }
@@ -336,8 +351,12 @@ async function submitForm(el) {
     renderImportPlan(); notice(importPlan.canApply ? 'Preview ready. Review the plan before applying.' : 'The preview found issues. Review the diagnostics.', importPlan.canApply ? 'success' : 'error'); return;
   }
   if (command === 'import.undo') {
-    const result = (await api('/api/import/undo',payload)).result;
-    await loadStaff(); await loadJournal(); notice(`Import ${result.job.id}: ${result.job.state}.`, 'success'); return;
+    const {job} = (await api('/api/import/undo',payload)).result;
+    clearImportPlan();
+    await loadStaff();
+    await loadJournal();
+    notice(reversingImport(job.state) ? 'Undo paused between batches. Choose Resume undo to continue.' : `Import ${job.id}: ${job.state}.`, 'success');
+    return;
   }
   if (command === 'backup.restore') {
     let archive;
@@ -391,6 +410,7 @@ document.addEventListener('submit', event => {
 document.addEventListener('change', event => {
   selectReturningGuest(event);
   const el = event.target;
+  if (el.name === 'csvFile' && el.form?.dataset.command === 'import.preview') clearImportPlan();
   if (el.name === 'floor-service') { serviceStatusId='';assignmentId='';floorSection='';floorServer='';serviceId = el.value; floorTime = floorStart(service()); renderFloor(); renderWaitlist(); renderApprovals(); }
   if (el.name === 'floor-section') { floorSection=el.value; renderRoom(); }
   if (el.name === 'floor-server') { floorServer=el.value; renderRoom(); }
@@ -466,15 +486,16 @@ document.addEventListener('click', event => {
       const result = (await api('/api/import/apply',{csv:importCsv,confirm:importPlan.fingerprint})).result;
       const job = result.job;
       if (['queued', 'applying'].includes(job.state)) {
-        await loadStaff();
+        $('#import-confirm').checked = false;
         await loadJournal();
+        $('#import-journal-section').open = true;
         notice(`Imported ${job.checkpoint} of ${job.total} records. Confirm and apply the reviewed import again to resume.`, 'success');
         return;
       }
-      importPlan = undefined;
-      importCsv = '';
+      clearImportPlan();
       await loadStaff();
       await loadJournal();
+      $('#import-journal-section').open = true;
       notice(`Import ${job.id}: ${job.state}.`, 'success');
     }
     if (action === 'import-journal') { await loadJournal(); notice('Import journal loaded.'); }

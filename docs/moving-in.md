@@ -26,7 +26,7 @@ When the preview is right, tick **I reviewed this plan and want to import these 
 
 Expand **Import journal & undo** and press **Load import journal**. Each import is listed with its state. **View journal** shows its details; **Review undo** opens the undo for that import. Type `UNDO` and press **Undo import** to remove the records that import added.
 
-If someone has edited an imported guest since, for example by adding notes, the undo stops rather than lose that edit.
+Undo stops if a guest was edited or is linked to a booking, waitlist entry or privacy request. If undo pauses between batches, choose **Resume undo** in the journal.
 
 ## Move in from Resy
 
