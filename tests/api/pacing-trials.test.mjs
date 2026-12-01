@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,publicGuest} from './harness.mjs'
+import {makePart,ContentVerifier,ArchiveVerifier} from '../../src/modules/portability/format.mjs'
 
 const after=(start,minutes)=>new Date(Date.parse(start)+minutes*60_000).toISOString()
 const pacing=arrivalCovers=>({intervalMinutes:30,arrivalCovers,arrivalParties:6,concurrentCovers:24,areaArrivalCaps:{}})
@@ -18,6 +19,23 @@ async function seatAfterWait(h,party,tableId,startAt,expectedKinds){
  return h.command('waitlist.seat',{...payload,pacingReview:review.review,pacingConfirm:'yes',pacingReason:'Manager reviewed the kitchen exception'})
 }
 const compare=h=>h.api('/api/pacing-trials').then(result=>result.trials)
+const floorRow=archive=>archive.flatMap(part=>part.items??[]).find(item=>item.table==='pm_state').row
+
+async function archiveWithMissingTrialService(archive){
+ const altered=structuredClone(archive),row=floorRow(altered),state=JSON.parse(row.data)
+ const trial=state.pacingTrials[0],proposal=state.proposals.find(p=>p.id===trial.id)
+ for(const plan of [trial.plan,proposal.plan])plan.services[0].id='missing-service'
+ row.data=JSON.stringify(state)
+ const content=new ContentVerifier(altered[0]),integrity=new ArchiveVerifier(altered[0])
+ for(let i=1;i<altered.length-1;i++){
+  const part=altered[i]=await makePart(altered[i].index,altered[i].items)
+  integrity.add(part)
+  for(const item of part.items)content.add(item)
+ }
+ altered.at(-1).contentHash=content.digest()
+ altered.at(-1).archiveHash=integrity.digest()
+ return altered
+}
 
 test('AGENT-008: manager approval applies a multi-service trial and stopping preserves commitments and the two observed periods',async()=>{
  const controlStart='2030-11-06T18:00:00.000Z',trialStart='2030-11-07T18:00:00.000Z'
@@ -133,6 +151,43 @@ test('AGENT-008: manager approval applies a multi-service trial and stopping pre
   assert.equal(audit.length,1)
   assert.equal(audit[0].actor,managerId)
   assert.ok(!JSON.stringify(audit).includes('kitchenCapExceptions'))
+  const archive=await h.api('/api/backup')
+  const destination=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now,origin:'https://restored-venue.example.test'})
+  try{
+   const refused=await destination.api('/api/restore',{archive:await archiveWithMissingTrialService(archive),confirm:'RESTORE'},{status:400})
+   assert.match(refused.error,/pacing trial service selection/i)
+   assert.deepEqual(await compare(destination),[])
+   await destination.api('/api/restore',{archive,confirm:'RESTORE'})
+   assert.deepEqual(await compare(destination),[saved])
+   const restored=await destination.api('/api/backup')
+   assert.deepEqual(JSON.parse(floorRow(restored).data).pacingTrials,JSON.parse(floorRow(archive).data).pacingTrials)
+  }finally{await destination.close()}
+ }finally{await h.close()}
+})
+
+test('AGENT-008: a service without pacing keeps a preapproval checkout and returns to its original limits',async()=>{
+ const startAt='2030-11-06T18:00:00.000Z'
+ let now=Date.parse(after(startAt,-1440))
+ const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
+ try{
+  for(const [index,x] of [15,35,55].entries())await h.command('table.save',{label:`T${index+1}`,seats:4,x,y:20})
+  const control=await publish(h,'Control supper',after(startAt,-360))
+  const trial=await publish(h,'Legacy supper',startAt)
+  const stored=JSON.parse((await h.db.prepare('SELECT data FROM pm_state WHERE id=1').first()).data)
+  delete stored.services.find(s=>s.id===trial.id).pacing
+  await h.db.prepare('UPDATE pm_state SET data=? WHERE id=1').bind(JSON.stringify(stored)).run()
+  now=Date.parse(after(startAt,-120))
+  const book=(booking,options={})=>h.api('/api/public/book',booking,{as:'',status:201,...options})
+  const heldBooking=publicGuest(trial,0),checkout={requestId:randomUUID(),token:randomBytes(32).toString('hex')}
+  await h.api('/api/public/booking-holds',{...checkout,booking:heldBooking},{as:'',status:200})
+  const plan=await h.command('proposal.prepare',{kind:'pacing.trial',plan:{serviceIds:[trial.id],controlServiceIds:[control.id],arrivalCovers:1},reason:'Review an arrival limit for an older service'})
+  assert.equal(plan.plan.services[0].arrivalCovers,null)
+  await h.command('proposal.approve',{proposalId:plan.id})
+  await book({...heldBooking,checkout})
+  assert.match((await book(publicGuest(trial,1),{status:409})).error,/Arrival interval covers: limit 1/)
+  await h.command('pacing.trial.stop',{trialId:plan.id})
+  await book(publicGuest(trial,1))
+  assert.equal((await h.api('/api/state')).state.services.find(s=>s.id===trial.id).pacing,undefined)
  }finally{await h.close()}
 })
 

@@ -3,7 +3,7 @@ import {activeHolds,concurrentCovers,diningActive,diningInterval,type DiningPart
 import type {pacingTrialResults} from './performance'
 
 export type PacingPolicy={intervalMinutes:number;arrivalCovers:number;arrivalParties:number;concurrentCovers:number;areaArrivalCaps:Record<string,number>}
-type TrialService=Pick<Service,'id'|'name'|'startAt'|'endAt'> & Pick<PacingPolicy,'arrivalCovers'|'intervalMinutes'>
+type TrialService=Pick<Service,'id'|'name'|'startAt'|'endAt'> & {arrivalCovers:number|null;intervalMinutes:number}
 export type PacingTrialPlan={arrivalCovers:number;services:TrialService[];controls:TrialService[]}
 export type PacingTrial={id:string;plan:PacingTrialPlan;approvedAt:string;approvedBy:string;stop?:{at:string;by:string;results:ReturnType<typeof pacingTrialResults>}}
 export type LimitViolation={kind:string;label:string;limit:number;current:number;projected:number;excess:number}
@@ -38,7 +38,7 @@ function policyFor(s:State,service:Service,now:string,startAt:string){
  const selected=trial?.plan.services.find(v=>v.id===service.id)
  return trial&&selected&&startAt>=selected.startAt&&startAt<selected.endAt?{...basePolicy(service),arrivalCovers:trial.plan.arrivalCovers}:service.pacing
 }
-export const arrivalCoverLimit=(s:State,service:Service,now:string,startAt:string)=>policyFor(s,service,now,startAt)?.arrivalCovers??500
+export const arrivalCoverLimit=(s:State,service:Service,now:string,startAt:string)=>policyFor(s,service,now,startAt)?.arrivalCovers??null
 
 export function preparePacingTrial(s:State,p:Record<string,unknown>,now:string):PacingTrialPlan{
  const select=(ids:unknown,label:string)=>{
@@ -52,8 +52,8 @@ export function preparePacingTrial(s:State,p:Record<string,unknown>,now:string):
  if(controls.some(v=>v.status!=='published'||v.endAt>now))fail(409,'Choose past published services for the control period.')
  if(services.some(v=>activePacingTrial(s,v,now)))fail(409,'A selected service already has an active pacing trial.')
  if(controls.some(v=>s.pacingTrials?.some(t=>t.plan.services.some(row=>row.id===v.id))))fail(409,'Choose control services that were never assigned to a pacing trial.')
- if(services.every(v=>basePolicy(v).arrivalCovers===arrivalCovers))fail(400,'Choose a cover limit that changes the pacing of at least one trial service.')
- const describe=({id,name,startAt,endAt,pacing}:Service)=>({id,name,startAt,endAt,arrivalCovers:pacing?.arrivalCovers??500,intervalMinutes:pacing?.intervalMinutes??30})
+ if(services.every(v=>v.pacing?.arrivalCovers===arrivalCovers))fail(400,'Choose a cover limit that changes the pacing of at least one trial service.')
+ const describe=({id,name,startAt,endAt,pacing}:Service)=>({id,name,startAt,endAt,arrivalCovers:pacing?.arrivalCovers??null,intervalMinutes:pacing?.intervalMinutes??30})
  return {arrivalCovers,services:services.map(describe),controls:controls.map(describe)}
 }
 function areasFor(s:State,party:{tableIds:string[]}){
@@ -68,7 +68,7 @@ function arrivalWindow(service:Service,policy:PacingPolicy,startAt:string){
 const inWindow=(b:{startAt:string},window:{start:number;end:number})=>Date.parse(b.startAt)>=window.start&&Date.parse(b.startAt)<window.end
 
 /** Compare the proposed final booking against the ledger, excluding its previous version. */
-export function pacingViolations(s:State,service:Service,candidate:Candidate,now:string,reservedArrivalCovers?:number):LimitViolation[]{
+export function pacingViolations(s:State,service:Service,candidate:Candidate,now:string,reservedArrivalCovers?:number|null):LimitViolation[]{
  const party:DiningParty={...candidate,serviceId:service.id,status:candidate.status??(candidate.kind==='hold'?undefined:'booked')}
  if(!counted(party))return []
  const bookings:DiningParty[]=[...s.bookings,...activeHolds(s,now)].filter(b=>b.serviceId===service.id&&(!candidate.id||b.id!==candidate.id)&&counted(b))
@@ -91,10 +91,11 @@ export function pacingViolations(s:State,service:Service,candidate:Candidate,now
   const current=covers(bookings.filter(b=>b.tableIds.some(id=>units.has(id))&&inWindow(b,window)))
   check('inventory-arrival-covers',`${inventory.name} arrival covers`,inventory.arrivalCovers,current,current+party.partySize)
  }
- const policy=policyFor(s,service,now,party.startAt)
+ const effective=policyFor(s,service,now,party.startAt),policy=service.pacing
+ if(!effective)return violations
+ const window=arrivalWindow(service,effective,party.startAt),arrivals=bookings.filter(b=>inWindow(b,window)),arrivalCovers=covers(arrivals)
+ if(reservedArrivalCovers!==null)check('arrival-covers','Arrival interval covers',Math.max(effective.arrivalCovers,reservedArrivalCovers??0),arrivalCovers,arrivalCovers+party.partySize)
  if(!policy)return violations
- const window=arrivalWindow(service,policy,party.startAt),arrivals=bookings.filter(b=>inWindow(b,window)),arrivalCovers=covers(arrivals)
- check('arrival-covers','Arrival interval covers',Math.max(policy.arrivalCovers,reservedArrivalCovers??0),arrivalCovers,arrivalCovers+party.partySize)
  check('arrival-parties','Arrival interval parties',policy.arrivalParties,arrivals.length,arrivals.length+1)
  if(diningActive(party)){
   const dining=diningInterval(party,now),current=concurrentCovers(bookings,now,dining)
@@ -122,7 +123,7 @@ export function pacingReport(s:State,serviceId:string,now:string){
    const areaCovers=covers(arrivals.filter(b=>areasFor(s,b).includes(area))),heldCovers=covers(held.filter(h=>areasFor(s,h).includes(area)))
    return [area,{covers:areaCovers,heldCovers,limit,full:areaCovers+heldCovers>=limit}]
   }))
-  const startAt=new Date(start).toISOString(),limit=arrivalCoverLimit(s,service,now,startAt)
+  const startAt=new Date(start).toISOString(),limit=arrivalCoverLimit(s,service,now,startAt)??500
   intervals.push({startAt,endAt:new Date(window.end).toISOString(),covers:arrivalCovers,parties:arrivals.length,heldCovers,heldParties:held.length,limit,partyLimit:policy.arrivalParties,full:arrivalCovers+heldCovers>=limit||arrivals.length+held.length>=policy.arrivalParties||Object.values(areas).some(area=>area.full),bookingIds:arrivals.map(b=>b.id),areas})
  }
  const overrideBookingIds=serviceBookings.filter(b=>Boolean(b.pacingOverride)).map(b=>b.id)
@@ -130,7 +131,7 @@ export function pacingReport(s:State,serviceId:string,now:string){
 }
 
 /** An existing authorized exception may move without increasing any exceeded limit. */
-export function assertPacing(s:State,service:Service,candidate:Candidate,now:string,priorState:State=s,reservedArrivalCovers?:number){
+export function assertPacing(s:State,service:Service,candidate:Candidate,now:string,priorState:State=s,reservedArrivalCovers?:number|null){
  const violations=pacingViolations(s,service,candidate,now,reservedArrivalCovers)
  const previous=candidate.id?priorState.bookings.find(b=>b.id===candidate.id):undefined
  const prior=previous&&['booked','seated'].includes(previous.status)?pacingViolations(priorState,service,previous,now):[]

@@ -43,8 +43,8 @@ export const proposalTool: ToolDefinition = {
     if (proposed.kind === 'pacing.trial') {
       const trial = proposed.plan as PacingTrialPlan
       return { target: { name: state.venue.name }, items: [proposed.kind, proposed.reason,
-        ...trial.services.map(s => `Trial: ${s.name}, ${s.startAt} to ${s.endAt}, ${s.arrivalCovers} → ${trial.arrivalCovers} covers per ${s.intervalMinutes} minutes`),
-        ...trial.controls.map(s => `Control: ${s.name}, ${s.startAt} to ${s.endAt}, ${s.arrivalCovers} covers per ${s.intervalMinutes} minutes`)] }
+        ...trial.services.map(s => `Trial: ${s.name}, ${s.startAt} to ${s.endAt}, ${s.arrivalCovers ?? 'no arrival cover limit'} → ${trial.arrivalCovers} covers per ${s.intervalMinutes} minutes`),
+        ...trial.controls.map(s => `Control: ${s.name}, ${s.startAt} to ${s.endAt}, ${s.arrivalCovers === null ? 'no arrival cover limit' : `${s.arrivalCovers} covers per ${s.intervalMinutes} minutes`}`)] }
     }
     const service = state.services.find(item => item.id === plan.serviceId)
     const booking = state.bookings.find(item => item.id === plan.bookingId)

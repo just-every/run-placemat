@@ -170,8 +170,12 @@ async function renderServices() {
   renderServiceChanges({root:$('#service-changes-content'),state,refunds:data.refunds,canEdit:editable,command:execute,refresh:loadStaff,esc,who,guest,time,notice});
   if(editable){
     const target=$('#pacing-trials-content'),services=state.services;
-    const report=await api('/api/pacing-trials');
-    if(target.isConnected)target.innerHTML=renderPacingTrials(report,services,{esc,time,field,select,form,badge,button});
+    try {
+      const report=await api('/api/pacing-trials');
+      if(target.isConnected)target.innerHTML=renderPacingTrials(report,services,{esc,time:serviceTime,field,select,form,badge,button});
+    } catch {
+      if(target.isConnected)target.textContent='Pacing trials are unavailable. Refresh to try again.';
+    }
   }
 }
 function inventoryEditor(){
@@ -230,9 +234,17 @@ function proposalDescription(p) {
   const b = p.plan.booking || state.bookings.find(b => b.id === p.plan.bookingId);
   return `Move ${guest(b?.guestId)?.name || 'Erased guest'}${b ? ` · ${b.partySize} guests · ${time(b.startAt)}` : ''} to ${tableNames(p.plan.tableIds || [])}`;
 }
+function proposalCard(p) {
+  return `<article class="card"><div class="split-heading"><h4>${esc(proposalDescription(p))}</h4>${badge(p.status)}</div><p>${esc(p.reason)}</p><p class="help">Prepared by ${esc(p.preparation?.label||who(p.preparedBy))} · ${esc(time(p.preparedAt))}${p.approvedBy ? `<br>${p.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(who(p.approvedBy))} · ${esc(time(p.approvedAt))}` : ''}</p>${p.kind==='reminders'&&p.plan.messages?reminderPreview(p.plan,{esc}):''}${p.kind==='pacing.trial'?pacingTrialTerms(p.plan,{esc,time:serviceTime}):p.kind==='schedule.publish'?schedulePlan(p.plan,{esc,time,field}):p.kind==='floor.change'?floorPlanPreview(p.plan,{esc,state,guest,time,tableNames}):''}<details><summary>Exact plan</summary><pre class="code-block">${esc(JSON.stringify(p.plan,null,2))}</pre></details>${p.status === 'pending' && canEdit() ? `<div class="actions">${p.kind==='floor.change'&&p.plan.approvable===false?'<p class="help">Resolve the conflicts and prepare a new floor plan before approval.</p>':button('Approve plan','approve',p.id,false)}${button('Decline','decline',p.id)}</div>` : ''}</article>`;
+}
 function renderApprovals(polling = false) {
-  if(polling && document.querySelector("#allocation-content")) return;
-  $('#approvals-content').innerHTML = `${canPrepare() && service()?.status === 'published' ? `<div class="toolbar"><p>Prepare reminders for <strong>${esc(service().name)}</strong>.</p>${select('Reminder language','reminderLanguage',[['en','English'],['es','Spanish']],'en','required aria-label="Reminder language"')}${button('Prepare reminder batch','reminders',serviceId,false)}</div>` : ''}${state.proposals.filter(p=>!['allocation.improve','inventory.protect','service.adjust'].includes(p.kind)||!canEdit()).slice().reverse().map(p => `<article class="card"><div class="split-heading"><h4>${esc(proposalDescription(p))}</h4>${badge(p.status)}</div><p>${esc(p.reason)}</p><p class="help">Prepared by ${esc(p.preparation?.label||who(p.preparedBy))} · ${esc(time(p.preparedAt))}${p.approvedBy ? `<br>${p.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(who(p.approvedBy))} · ${esc(time(p.approvedAt))}` : ''}</p>${p.kind==='reminders'&&p.plan.messages?reminderPreview(p.plan,{esc}):''}${p.kind==='pacing.trial'?pacingTrialTerms(p.plan,{esc,time}):p.kind==='schedule.publish'?schedulePlan(p.plan,{esc,time,field}):p.kind==='floor.change'?floorPlanPreview(p.plan,{esc,state,guest,time,tableNames}):''}<details><summary>Exact plan</summary><pre class="code-block">${esc(JSON.stringify(p.plan,null,2))}</pre></details>${p.status === 'pending' && canEdit() ? `<div class="actions">${p.kind==='floor.change'&&p.plan.approvable===false?'<p class="help">Resolve the conflicts and prepare a new floor plan before approval.</p>':button('Approve plan','approve',p.id,false)}${button('Decline','decline',p.id)}</div>` : ''}</article>`).join('') || empty('No proposals yet. Prepare a service publication, table reassignment or reminder batch.')}<h3>Approved reminders</h3><p>${state.reminders.length} reminders ready or previously exported.</p>${canEdit() ? '<a class="button-link" href="/api/reminders.csv" download>Download reminders CSV</a>' : ''}<details><summary>Reminder messages</summary>${state.reminders.map(r => `<div class="card"><p lang="${esc(r.language??'en')}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.message)}</p><p>${esc(r.language??'English')} · template version ${esc(r.templateVersion??'legacy')}${(r.policies??[]).map(p=>' · '+esc(p.source)+' policy version '+esc(p.version)).join('')}</p>${badge(r.status)}<p class="help">Approved by ${esc(who(r.approvedBy))} · ${esc(time(r.approvedAt))}</p></div>`).join('') || '<p>No approved reminders.</p>'}</details>`;
+  const pacing = state.proposals.filter(p => p.kind === 'pacing.trial').slice().reverse().map(proposalCard).join('');
+  if(polling && $('#allocation-content')) {
+    const target = $('#pacing-trial-proposals');
+    if(target.innerHTML !== pacing) target.innerHTML = pacing;
+    return;
+  }
+  $('#approvals-content').innerHTML = `${canPrepare() && service()?.status === 'published' ? `<div class="toolbar"><p>Prepare reminders for <strong>${esc(service().name)}</strong>.</p>${select('Reminder language','reminderLanguage',[['en','English'],['es','Spanish']],'en','required aria-label="Reminder language"')}${button('Prepare reminder batch','reminders',serviceId,false)}</div>` : ''}<div id="pacing-trial-proposals">${pacing}</div>${state.proposals.filter(p=>p.kind!=='pacing.trial'&&(!['allocation.improve','inventory.protect','service.adjust'].includes(p.kind)||!canEdit())).slice().reverse().map(proposalCard).join('') || (pacing?'':empty('No proposals yet. Prepare a service publication, table reassignment or reminder batch.'))}<h3>Approved reminders</h3><p>${state.reminders.length} reminders ready or previously exported.</p>${canEdit() ? '<a class="button-link" href="/api/reminders.csv" download>Download reminders CSV</a>' : ''}<details><summary>Reminder messages</summary>${state.reminders.map(r => `<div class="card"><p lang="${esc(r.language??'en')}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.message)}</p><p>${esc(r.language??'English')} · template version ${esc(r.templateVersion??'legacy')}${(r.policies??[]).map(p=>' · '+esc(p.source)+' policy version '+esc(p.version)).join('')}</p>${badge(r.status)}<p class="help">Approved by ${esc(who(r.approvedBy))} · ${esc(time(r.approvedAt))}</p></div>`).join('') || '<p>No approved reminders.</p>'}</details>`;
   if(canEdit()){const root=document.createElement('section');root.id='allocation-content';$('#approvals-content').prepend(root);renderAllocation({root,state,api,esc,select,field,empty,tableNames,time,who});}
 }
 function renderSettings(polling=false) {

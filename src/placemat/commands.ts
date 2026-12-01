@@ -290,7 +290,8 @@ export async function onlineBook(db:D1Database,input:any):Promise<{partySize:num
   for(const key of ['startAt','endAt','cleanupEndAt','setupStartAt'] as const)if((slot[key]??slot.startAt)!==(held.hold[key]??held.hold.startAt))fail(409,'The held turn changed. Release this checkout and choose availability again; no payment was made.')
   const now=new Date().toISOString()
   // Checkout already reserved its arrival covers. Recheck all other pacing limits.
-  assertPacing(filtered,experience.service,{...slot,partySize,tableIds:tables.map(t=>t.id)},now,filtered,held.hold.pacingArrivalCovers??service.pacing?.arrivalCovers??500)
+  const reserved=held.hold.pacingArrivalCovers
+  assertPacing(filtered,experience.service,{...slot,partySize,tableIds:tables.map(t=>t.id)},now,filtered,reserved===undefined?service.pacing?.arrivalCovers??null:reserved)
  }
  if(Date.parse(slot.startAt)<Date.now())fail(409,'Choose a future booking time.')
  if(!p.email)fail(400,'Email is required for an online booking.')

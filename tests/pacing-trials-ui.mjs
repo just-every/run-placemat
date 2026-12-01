@@ -77,6 +77,11 @@ try{
    await expect(region).toContainText('Differences are observational')
    assert.equal(await region.getByRole('button',{name:'Stop pacing trial',exact:true}).count(),0)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Pacing trial fits the viewport')
+   const next=await publish('Next trial dinner',after(trialStart,1440))
+   await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
+   const reason='Review a pacing proposal prepared in another session'
+   await h.command('proposal.prepare',{kind:'pacing.trial',plan:{serviceIds:[next.id],controlServiceIds:[control.id],arrivalCovers:3},reason})
+   await expect(page.locator('#approvals-content article').filter({hasText:reason}).getByRole('button',{name:'Approve plan',exact:true})).toBeVisible({timeout:12000})
    assert.deepEqual(errors,[])
    console.log(`AGENT-008 manager preparation, approval, comparison and stop passed at ${width}px`)
   }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}

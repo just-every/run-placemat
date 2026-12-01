@@ -20,7 +20,11 @@ export function parsePacing(payload) {
 }
 
 export function pacingTrialTerms(plan,{esc,time}) {
- const list=(services,trial)=>services.map(s=>`<li>${esc(s.name)} · ${esc(time(s.startAt))} to ${esc(time(s.endAt))} · ${esc(s.arrivalCovers)}${trial?` → ${esc(plan.arrivalCovers)}`:''} covers per ${esc(s.intervalMinutes)} minutes</li>`).join('');
+ const list=(services,trial)=>services.map(s=>{
+  const ordinary=s.arrivalCovers===null?'No arrival cover limit':`${s.arrivalCovers}${trial?'':` covers per ${s.intervalMinutes} minutes`}`;
+  const limit=trial?`${ordinary} → ${plan.arrivalCovers} covers per ${s.intervalMinutes} minutes`:ordinary;
+  return `<li>${esc(s.name)} · ${esc(time(s.startAt))} to ${esc(time(s.endAt))} · ${esc(limit)}</li>`;
+ }).join('');
  return `<h5>Trial services</h5><ul>${list(plan.services,true)}</ul><h5>Control services</h5><ul>${list(plan.controls,false)}</ul>`;
 }
 

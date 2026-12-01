@@ -39,6 +39,51 @@ function validatePacing(s){
   if(!p||typeof p.actor!=='string'||!Number.isFinite(Date.parse(p.at))||typeof p.reason!=='string'||!Array.isArray(p.violations)||!p.violations.length||p.violations.some(v=>!v||typeof v.kind!=='string'||typeof v.label!=='string'||['limit','current','projected','excess'].some(k=>!Number.isInteger(v[k])||v[k]<0)||v.projected-v.limit!==v.excess||v.excess<1))throw Error('Invalid pacing override')
  }
 }
+function validatePacingTrials(s,services){
+ const invalid=message=>{throw Object.assign(new Error(message+'. Nothing was restored. Download a fresh backup from the source installation.'),{status:400})}
+ const timestamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value
+ const inRange=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max
+ const count=value=>Number.isSafeInteger(value)&&value>=0
+ const proposals=new Map()
+ for(const proposal of s.proposals.filter(p=>p.kind==='pacing.trial')){
+  const {id,plan,preparedAt}=proposal
+  if(typeof id!=='string'||!id||proposals.has(id)||!timestamp(preparedAt)||!inRange(plan?.arrivalCovers,1,500))invalid('Invalid pacing trial proposal')
+  const selected=new Set()
+  for(const [rows,trial] of [[plan.services,true],[plan.controls,false]]){
+   if(!Array.isArray(rows)||!inRange(rows.length,1,60))invalid('Invalid pacing trial service selection')
+   for(const row of rows){
+    if(!row||!services.has(row.id)||selected.has(row.id)||typeof row.name!=='string'||!row.name.trim()||
+       !timestamp(row.startAt)||!timestamp(row.endAt)||row.startAt>=row.endAt||(trial?row.startAt<=preparedAt:row.endAt>preparedAt)||
+       !(row.arrivalCovers===null||inRange(row.arrivalCovers,1,500))||!inRange(row.intervalMinutes,5,120))invalid('Invalid pacing trial service selection')
+    selected.add(row.id)
+   }
+  }
+  proposals.set(id,proposal)
+ }
+ const trials=s.pacingTrials??[]
+ if(!Array.isArray(trials))invalid('Invalid pacing trial history')
+ const ids=new Set()
+ for(const trial of trials){
+  const proposal=proposals.get(trial?.id)
+  if(!proposal||ids.has(trial.id)||proposal.status!=='approved'||JSON.stringify(trial.plan)!==JSON.stringify(proposal.plan)||
+     !timestamp(trial.approvedAt)||trial.approvedAt<proposal.preparedAt||trial.approvedAt!==proposal.approvedAt||
+     trial.plan.services.some(row=>row.startAt<=trial.approvedAt)||
+     typeof trial.approvedBy!=='string'||!trial.approvedBy||trial.approvedBy!==proposal.approvedBy)invalid('Invalid approved pacing trial')
+  ids.add(trial.id)
+  if(trial.stop===undefined)continue
+  const stop=trial.stop
+  if(!stop||!timestamp(stop.at)||stop.at<trial.approvedAt||typeof stop.by!=='string'||!stop.by)invalid('Invalid pacing trial stop')
+  for(const [side,selected] of [['trial',trial.plan.services],['control',trial.plan.controls]]){
+   const result=stop.results?.[side],waits=result?.waits
+   if(!result||result.services!==selected.length||!Number.isFinite(result.observedMinutes)||result.observedMinutes<0||
+      !['attendedCovers','attendedParties','abandonedParties','kitchenCapExceptions'].every(key=>count(result[key]))||
+      !waits||!count(waits.sampleSize)||!count(waits.missing)||
+      (waits.sampleSize===0? !['min','median','max'].every(key=>waits[key]===null):
+       !['min','median','max'].every(key=>Number.isFinite(waits[key])&&waits[key]>=0)||waits.min>waits.median||waits.median>waits.max))invalid('Invalid pacing trial results')
+  }
+ }
+ if([...proposals.values()].some(p=>p.status==='approved'&&!ids.has(p.id)))invalid('Missing approved pacing trial')
+}
 function validServing(value){return value===null||value&&['serverId','sectionId','serverName','sectionName'].every(key=>typeof value[key]==='string'&&value[key].trim())}
 function validateStaffing(s,tables){
  for(const service of s.services){
@@ -123,6 +168,7 @@ export default {
   if(s.rooms!==undefined&&(!Array.isArray(s.rooms)||s.rooms.some(r=>!r||typeof r.id!=='string'||typeof r.name!=='string'||!r.name.trim()||!['indoor','outdoor','bar'].includes(r.kind))||new Set(s.rooms.map(r=>r.id)).size!==s.rooms.length||new Set(s.rooms.map(r=>r.name.toLowerCase())).size!==s.rooms.length))throw Error('Invalid rooms')
   if(s.tables.some(t=>!t||t.shape!==undefined&&!['round','square','rectangle','bar'].includes(t.shape)||t.retiredAt!==undefined&&(typeof t.retiredAt!=='string'||!Number.isFinite(Date.parse(t.retiredAt)))))throw Error('Invalid table shape or retirement')
   const tables=new Set(s.tables.map(t=>t.id)),services=new Set(s.services.map(t=>t.id))
+  validatePacingTrials(s,services)
   for(const row of reports){
    const report=JSON.parse(row.data)
    if(!services.has(row.service_id)||report.serviceId!==row.service_id||typeof row.id!=='string'||!Number.isFinite(Date.parse(row.published_at))||typeof row.published_by!=='string'||!Number.isInteger(row.floor_version)||!Array.isArray(report.rows)||!Array.isArray(report.queue?.rows)||!report.distributions||!Number.isFinite(Date.parse(report.generatedAt)))throw Error('Invalid published performance report')
