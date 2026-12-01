@@ -639,8 +639,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 41 | 45 | 47 | 133 |
-| All | 56 | 45 | 47 | 148 |
+| Target and push further | 41 | 46 | 46 | 133 |
+| All | 56 | 46 | 46 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -776,7 +776,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `AGENT-003` | Honest waits from actual service pace | push-further | missing |  | No implementation of this journey exists. |
 | `AGENT-004` | Feasible seating and booking improvements | push-further | done | `src/placemat/allocation-advisor.ts`; `src/placemat/inventory-advisor.ts`; `src/placemat/shift-advisor.ts`; `src/placemat/direct-inventory.ts`; `public/placemat-allocation.js`; `public/placemat-allocation-policy.js`; `tests/api/assignments.test.mjs`; `tests/allocation-ui.mjs` |  |
 | `AGENT-005` | No-show risk and reconfirmation assistance | push-further | done | `src/placemat/no-show.ts`; `public/placemat-risk.js`; `tests/api/risk.test.mjs`; `tests/risk-ui.mjs` | All acceptance points asserted through native HTTP and 1440/390 manager journeys. |
-| `AGENT-006` | Evidence-based guest recovery | push-further | missing |  | No implementation of this journey exists. |
+| `AGENT-006` | Evidence-based guest recovery | push-further | partial | `tests/api/feedback.test.mjs`; `tests/feedback-ui.mjs` — a verified completed booking opens private feedback, a manager reviews booking and guest feedback citations and posts a return invitation, the guest links a verified return reservation, and seating records attendance. Withdrawal before approval prevents posting. | Automated drafting from visit notes and POS checks, compensation, and unresolved follow-up automation remain open. |
 | `AGENT-007` | Permissioned guest enrichment and next visit | push-further | missing |  | No implementation of this journey exists. |
 | `AGENT-008` | Measured reversible service experiments | push-further | missing |  | No implementation of this journey exists. |
 | `BASE-AGENT-001` | One MCP door per seed | target | partial | `agent-surface.json`; `tests/agent-fixtures.mjs`; `tests/agent-native-journey.mjs`; released rer 0.2.91 normal production rer verify: 1193/1193 (29 October 2026) | CORE declared; resources, prompts, events and subscriptions undeclared. Normal production transport and declared-subset refusals pass. Wider transport families are partial. |

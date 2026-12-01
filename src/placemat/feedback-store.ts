@@ -1,9 +1,9 @@
 import {person} from './access'
-import {fail,Problem,type Actor,type Booking,type Guest} from './model'
+import {fail,Problem,type Actor,type Booking,type Guest,type State} from './model'
 import {hash,load} from './store'
 
 export type FeedbackSettings={id:number;enabled:number;owner_id:string;public_review_url:string;recovery_assignee_id:string;updated_at:string}
-export type FeedbackVisit={id:string;booking_id:string;guest_id:string;visit_date:string;invite_state:string;created_at:string;rating:number|null;comment:string;submitted_at:string|null;withdrawn_at:string|null;assignee_id:string|null;due_at:string|null;case_state:string|null;outcome:string;closed_at:string|null}
+export type FeedbackVisit={id:string;booking_id:string;guest_id:string;visit_date:string;invite_state:string;created_at:string;rating:number|null;comment:string;submitted_at:string|null;withdrawn_at:string|null;assignee_id:string|null;assigned_at:string|null;due_at:string|null;case_state:string|null;outcome:string;closed_at:string|null;return_booking_id:string|null}
 export type FeedbackCredential={visit_id:string;token_hash:string;owner_id:string;email_hash:string;consent_at:string;expires_at:string;contact_data:string}
 export type FeedbackContext=Awaited<ReturnType<typeof liveVisit>>
 export const unavailable=():never=>fail(404,'Feedback link not found or no longer available.')
@@ -52,4 +52,8 @@ export async function activeAssignee(db:D1Database,id:string){return db.prepare(
 export const assigneeFence=(db:D1Database,id:string)=>db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(id)
 export async function messages(db:D1Database,visitId:string){return (await db.prepare("SELECT id,author,message,at,state,(author='manager' AND state='recorded') AS return_invitation FROM pm_feedback_messages WHERE visit_id=? ORDER BY at,id").bind(visitId).all<{id:string;author:string;message:string;at:string;state:string;return_invitation:number}>()).results}
 export async function caseView(db:D1Database,v:FeedbackVisit){if(!v.case_state)return null;const who=v.assignee_id?await activeAssignee(db,v.assignee_id):null;return {assigneeId:v.assignee_id,assigneeName:who?.name??'Assignment needs attention',dueAt:v.due_at,state:v.case_state,outcome:v.outcome,overdue:v.case_state==='open'&&!!v.due_at&&Date.parse(v.due_at)<Date.now()}}
-export async function publicView(db:D1Database,c:FeedbackContext){return {venueName:c.state.venue.name,bookingId:c.booking.id,visitDate:c.visit.visit_date,rating:c.visit.rating,comment:c.visit.comment,messages:await messages(db,c.visit.id),case:await caseView(db,c.visit),publicReviewUrl:c.settings.public_review_url,withdrawn:false}}
+export function returnVisit(state:State,v:FeedbackVisit){
+ const b=v.return_booking_id&&state.bookings.find(b=>b.id===v.return_booking_id&&b.guestId===v.guest_id)
+ return b?{bookingId:b.id,startAt:b.startAt,status:b.status,attended:['seated','completed'].includes(b.status)}:null
+}
+export async function publicView(db:D1Database,c:FeedbackContext){return {venueName:c.state.venue.name,bookingId:c.booking.id,visitDate:c.visit.visit_date,rating:c.visit.rating,comment:c.visit.comment,messages:await messages(db,c.visit.id),case:await caseView(db,c.visit),returnVisit:returnVisit(c.state,c.visit),publicReviewUrl:c.settings.public_review_url,withdrawn:false}}

@@ -8,6 +8,7 @@ import {fail,id,Problem,type Guest} from './model'
 import {load,save,hash} from './store'
 import {erasureCheckpoint} from './backup'
 import {publicVenue} from './onboarding'
+import {dinerFeedback} from './feedback'
 
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'}
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -86,20 +87,23 @@ async function session(db:D1Database,p:any){
  const a=await db.prepare('SELECT a.* FROM pm_diner_accounts a JOIN pm_diner_sessions s ON s.account_id=a.id WHERE s.digest=? AND s.expires_at>?').bind(digest,Date.now()).first<Account>()
  if(!a||!device)unavailable()
  const links=(await db.prepare('SELECT booking_id,guest_id FROM pm_diner_bookings WHERE account_id=?').bind(a!.id).all<{booking_id:string;guest_id:string}>()).results
- const bookings=[]
+ const bookings=[],verifiedGuestIds=new Map<string,string>()
  for(const link of links){
   const c=await bookingContact(db,link.booking_id)
-  if(c&&c.guest.id===link.guest_id&&email(c.contact.email)===a!.email)bookings.push({id:c.booking.id,startAt:c.booking.startAt,partySize:c.booking.partySize,status:c.booking.status,serviceId:c.booking.serviceId})
+  if(c&&c.guest.id===link.guest_id&&email(c.contact.email)===a!.email){
+   verifiedGuestIds.set(c.booking.id,c.guest.id)
+   bookings.push({id:c.booking.id,startAt:c.booking.startAt,partySize:c.booking.partySize,status:c.booking.status,serviceId:c.booking.serviceId})
+  }
  }
  // Restored links are records only: absent sessions cannot open them.
  if(!bookings.length)unavailable()
- return {account:a!,digest,bookings,expiresAt:device!.expires_at}
+ return {account:a!,digest,bookings,verifiedGuestIds,expiresAt:device!.expires_at}
 }
-/** Current booking proof shared by the review door; an account alone grants nothing. */
+/** Current booking proof for guest-facing routes scoped to a specific verified reservation. */
 export async function dinerBookingProof(db:D1Database,p:any){
  const s=await session(db,p),c=await bookingContact(db,p.bookingId)
- if(!c||!s.bookings.some(b=>b.id===p.bookingId)||email(c.contact.email)!==s.account.email)unavailable()
- return {...c!,accountId:s.account.id,digest:s.digest,fences:[...contactFence(db,c!),
+ if(!c||s.verifiedGuestIds.get(p.bookingId)!==c.guest.id||email(c.contact.email)!==s.account.email)unavailable()
+ return {...c!,accountId:s.account.id,digest:s.digest,verifiedGuestIds:s.verifiedGuestIds,fences:[...contactFence(db,c!),
   db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_diner_sessions WHERE digest=? AND account_id=? AND expires_at>?) AND EXISTS(SELECT 1 FROM pm_diner_bookings WHERE account_id=? AND booking_id=? AND guest_id=?) THEN 1 ELSE 0 END').bind(s.digest,s.account.id,Date.now(),s.account.id,c!.booking.id,c!.guest.id),
   db.prepare('INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END').bind(c!.version)]}
 }
@@ -120,6 +124,13 @@ export async function dinerResponse(request:Request,env:Bindings):Promise<Respon
   const p=await jsonBody(request)
   if(path==='/api/public/diner/request')return json(await requestCode(env,p),202)
   if(path==='/api/public/diner/verify')return json(await verify(env.DB,p))
+  if(path.startsWith('/api/public/diner/feedback/')){
+   const action=path.split('/').at(-1)!
+   if(!['status','submit','reply','withdraw','link-return'].includes(action))return json({error:'Not found'},404)
+   const proof=await dinerBookingProof(env.DB,p)
+   const returnProof=action==='link-return'?await dinerBookingProof(env.DB,{token:p.token,bookingId:p.returnBookingId}):undefined
+   return json(await dinerFeedback(env.DB,action,p,proof,returnProof))
+  }
   if(!['/api/public/diner/group','/api/public/diner/group-consent','/api/public/diner/group-code','/api/public/diner/group-link','/api/public/diner/account','/api/public/diner/preferences','/api/public/diner/logout','/api/public/diner/forget','/api/public/diner/management/status','/api/public/diner/management/preview','/api/public/diner/management/commit'].includes(path))return json({error:'Not found'},404)
   const s=await session(env.DB,p),{state,version}=await load(env.DB)
   if(path.startsWith('/api/public/diner/group')){

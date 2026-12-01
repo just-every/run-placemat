@@ -33,7 +33,7 @@ export async function validateFeedback(read,rows,guests){
  }
  validateConsent(state)
  const bookings=new Map(state.bookings.map(b=>[b.id,b])),people=new Map(guests.map(g=>[g.id,JSON.parse(g.data)]))
- const ids=new Map(),bookingIds=new Set(),messageIds=new Set(),requests=new Set(),acceptedReplies=new Set()
+ const ids=new Map(),bookingIds=new Set(),messageIds=new Set(),requests=new Set(),acceptedReplies=new Set(),returnMessages=new Map(),returnBookings=new Set()
  for(const v of visits){
   const booking=bookings.get(v.booking_id),guest=people.get(v.guest_id)
   if(!string(v.id)||ids.has(v.id)||!booking||bookingIds.has(v.booking_id)||booking.guestId!==v.guest_id||!guest||guest.erased||!/^\d{4}-\d{2}-\d{2}$/.test(v.visit_date)||!instant(v.visit_date)||new Date(v.visit_date).toISOString().slice(0,10)!==v.visit_date||!['claimed','accepted','unconfirmed','suppressed'].includes(v.invite_state)||!instant(v.created_at)||!optionalInstant(v.submitted_at)||!optionalInstant(v.withdrawn_at)||typeof v.comment!=='string'||v.comment.length>4000||typeof v.outcome!=='string'||v.outcome.length>2000)bad()
@@ -56,12 +56,23 @@ export async function validateFeedback(read,rows,guests){
    if(m.actor_id!==null||m.request_id!==null||m.provider_id!==null||m.state!=='recorded')bad()
   }else if(m.author==='manager'){
    if(!string(m.actor_id)||!string(m.request_id)||requests.has(m.request_id))bad()
-   if(m.state==='recorded'){if(m.request_id!=='return:'+m.visit_id||m.provider_id!==null)bad()}
+   if(m.state==='recorded'){
+    if(m.request_id!=='return:'+m.visit_id||m.provider_id!==null||visit.case_state===null)bad()
+    returnMessages.set(m.visit_id,m)
+   }
    else if(!['pending','accepted','unconfirmed'].includes(m.state)||m.request_id.startsWith('return:'))bad()
    requests.add(m.request_id)
    if(m.state==='accepted')acceptedReplies.add(m.visit_id)
   }else bad()
   messageIds.add(m.id)
  }
- for(const v of visits)if(v.case_state==='closed'&&!acceptedReplies.has(v.id))bad()
+ for(const v of visits){
+  const invitation=returnMessages.get(v.id)
+  if(v.case_state==='closed'&&!acceptedReplies.has(v.id)&&!invitation)bad()
+  if(v.return_booking_id!=null){
+   const booking=bookings.get(v.return_booking_id)
+   if(!invitation||!booking||booking.guestId!==v.guest_id||booking.id===v.booking_id||returnBookings.has(booking.id)||!instant(booking.createdAt)||Date.parse(booking.createdAt)<Date.parse(invitation.at))bad()
+   returnBookings.add(booking.id)
+  }
+ }
 }

@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {installation,publicGuest} from './harness.mjs'
+import {installation,publicGuest,service as serviceFixture} from './harness.mjs'
 import {feedbackFixture,feedbackReviewUrl,feedbackTick} from './feedback-fixture.mjs'
 import {assertFeedbackPortability} from './feedback-portability.mjs'
+import {call,verify} from './diner-client.mjs'
 const address=name=>[name,'example.test'].join('@')
 const pub=(h,action,p,status)=>h.api('/api/public/feedback/'+action,p,{as:'',...(status?{status}:{})})
 
@@ -150,5 +151,73 @@ test('AGENT-006 managers review cited evidence before posting a single private r
   assert.deepEqual(guest.messages.map(m=>[m.message,m.return_invitation]),[[draft.message,1]])
   assert.equal((await h.api('/api/feedback')).visits.find(v=>v.id===withdrawnVisit.id).messages.length,0)
   assert.equal(h.messages.length,mailCount)
+ }finally{await h.close()}
+})
+
+test('AGENT-006 verified diners follow a private invitation through rebooking and attendance',async()=>{
+ const h=await installation()
+ try{
+  const {service}=await serviceFixture(h,{covers:12})
+  const book=async(i,extras={})=>(await h.api('/api/public/book',publicGuest(service,i,extras),{as:'',status:201})).result
+  const complete=async b=>{
+   await h.command('booking.status',{bookingId:b.id,status:'seated'})
+   await h.command('booking.status',{bookingId:b.id,status:'completed'})
+  }
+  const first=await book(0),second=await book(1),unfinished=await book(2)
+  await complete(first);await complete(second)
+  for(const b of [first,second])await h.command('booking.stage',{bookingId:b.id,stage:'ready'})
+  const older=await book(0,{startAt:new Date(Date.parse(service.startAt)+90*60000).toISOString()})
+  const {token}=await verify(h,first,publicGuest(service,0).email)
+  const other=await verify(h,second,publicGuest(service,1).email)
+  const future=await verify(h,unfinished,publicGuest(service,2).email)
+  const diner=(action,bookingId,body={},session=token,status)=>call(h,'feedback/'+action,{token:session,bookingId,...body},{status})
+  await diner('status',second.id,{},token,404)
+  await diner('status',unfinished.id,{},future.token,404)
+  await diner('submit',first.id,{rating:1,comment:'A dish was late'},token,400)
+  await diner('submit',first.id,{rating:1,comment:'A dish was late',acknowledged:true})
+  await diner('submit',second.id,{rating:2,comment:'Long wait',acknowledged:true},other.token)
+  const manager=await h.signIn(address('return-visit-manager'),'admin')
+  const member=await h.signIn(address('return-visit-member'))
+  const read=async id=>(await h.api('/api/feedback',undefined,{as:manager})).visits.find(v=>v.bookingId===id)
+  const v=await read(first.id),v2=await read(second.id)
+  const draftDoor='/api/feedback/return/draft',postDoor='/api/feedback/return/post'
+  await h.api(draftDoor,{visitId:v.id},{as:member,status:403})
+  const draft=await h.api(draftDoor,{visitId:v.id},{as:manager})
+  assert.deepEqual(draft.citations.map(c=>c.value),[v.visitDate,'1 out of 5','A dish was late'])
+  const draft2=await h.api(draftDoor,{visitId:v2.id},{as:manager})
+  const mailCount=h.messages.length
+  await diner('withdraw',second.id,{},other.token)
+  await h.api(postDoor,{visitId:v2.id,draftId:draft2.id,approved:true},{as:manager,status:404})
+  assert.deepEqual(await diner('status',second.id,{},other.token),{withdrawn:true})
+  assert.equal((await read(second.id)).messages.length,0)
+  await h.api(postDoor,{visitId:v.id,draftId:draft.id,approved:true},{as:member,status:403})
+  await h.api(postDoor,{visitId:v.id,draftId:draft.id,approved:true},{as:manager})
+  assert.equal((await diner('status',first.id)).messages.find(m=>m.return_invitation).message,draft.message)
+  assert.equal(h.messages.length,mailCount,'Posting and withdrawing private invitations send no mail')
+  await diner('reply',first.id,{message:'Thank you, we will come back.'})
+  const rebooked=await book(0,{startAt:new Date(Date.parse(service.startAt)+120*60000).toISOString()})
+  await diner('link-return',first.id,{returnBookingId:rebooked.id},token,404)
+  await verify(h,older,publicGuest(service,0).email)
+  await diner('link-return',first.id,{returnBookingId:older.id},token,409)
+  const returned=await verify(h,rebooked,publicGuest(service,0).email)
+  const ready=await diner('status',first.id,{},returned.token)
+  assert.deepEqual(ready.returnOptions.map(b=>b.id),[rebooked.id])
+  await diner('link-return',first.id,{returnBookingId:rebooked.id},returned.token)
+  assert.deepEqual((await read(first.id)).returnVisit,{bookingId:rebooked.id,startAt:rebooked.startAt,status:'booked',attended:false})
+  await complete(rebooked)
+  assert.equal((await read(first.id)).returnVisit.attended,true)
+  assert.equal((await diner('status',first.id,{},returned.token)).returnVisit.status,'completed')
+  await h.api('/api/feedback/close',{visitId:v.id,outcome:'Guest accepted the invitation and returned.'},{as:manager})
+  assert.equal((await read(first.id)).case.state,'closed')
+  assert.equal((await diner('status',first.id,{},returned.token)).case.state,'closed')
+  const archive=await h.api('/api/backup')
+  assert.ok(archive.filter(p=>p.kind==='part').every(p=>p.items.every(i=>i.table!=='pm_feedback_diner')),'Private consent is excluded from archive records')
+  const restored=await installation()
+  try{
+   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+   const copied=(await restored.api('/api/feedback')).visits.find(row=>row.id===v.id)
+   assert.deepEqual(copied.returnVisit,(await read(first.id)).returnVisit)
+   assert.equal(copied.canDraftReturn,false)
+  }finally{await restored.close()}
  }finally{await h.close()}
 })
