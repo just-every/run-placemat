@@ -246,7 +246,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "901360e10f53b9eb2613b1fa113bd0832b168f4152581d78910d6974b20e55dc",
+      "sha256": "3eb7472c9edb0e2d6e436d0f2f40ba0ae82ecc7cde17341ffff93ceecce0b2b8",
       "executable": false
     },
     "composition.lock.json": {
@@ -602,7 +602,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c14eb154c030a0ab45c551e214029b4f1210a994cddc508b03603853f76c0c00",
+      "sha256": "ec60a98dee336388dd8148482a9a033dc844d1b604a5b1217b45c6e73a4bc3f7",
       "executable": false
     },
     "packaging.json": {
@@ -990,7 +990,7 @@
       "executable": false
     },
     "public/placemat.css": {
-      "sha256": "5ebff0d6b13f62702717b1cf84032758656dcc1675edd32589f15a822e2f9282",
+      "sha256": "713eefc9d330d98682671ea3637f2060b9c1d3d32c5abab16e123cc52471701a",
       "executable": false
     },
     "public/placemat.js": {
@@ -1094,7 +1094,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "39fa07e54a9ea107aa2f52801622bd0ea841f4524b548ef1e8d8b204c5bbf1f3",
+      "sha256": "8265f14f2d001f4c25cd74c8c02c549b167a049e5347700b1b93dac38c941fdc",
       "executable": false
     },
     "rer-project.json": {
@@ -1910,7 +1910,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "81b3d3aa7dbeafee1720d4d37aadb7ab51db629c663264be5edc3fb8e9868614",
+      "sha256": "3689ecc48b26afda8fe5e8234ca01353f5d3687318c2bc83de0218699a0fd21d",
       "executable": false
     },
     "src/agent-door/docs.ts": {
