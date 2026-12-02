@@ -1,6 +1,7 @@
 import { createAgentDoor, operatorAuthPeople, type Trust } from '../modules/agent-door/index.ts'
 import { createBusinessSettings } from '../modules/business-settings/index.ts'
 import { operatorAuth, authConfig, type Bindings } from '../auth.server'
+import branding from '../branding.json'
 import { hasDeviceCookie } from '../placemat/shared-device-cookie'
 import { hash } from '../placemat/store'
 import { coordinatorPrompts, coordinatorTools } from './prompts'
@@ -21,7 +22,7 @@ export function companyDoor(env: Bindings) {
     trust = { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: JSON.parse(publicKeys) }
   }
   const tools = coordinatorTools
-  const door = createAgentDoor({ seed: 'placemat', name: 'Placemat', specialist: 'restaurant service coordinator', capabilities: [...capabilities], db: env.DB, origin: env.AUTH_ORIGIN, trust,
+  const door = createAgentDoor({ seed: 'placemat', name: branding.name, specialist: 'restaurant service coordinator', capabilities: [...capabilities], db: env.DB, origin: env.AUTH_ORIGIN, trust,
     people: operatorAuthPeople({ db: env.DB, allowList: authConfig(env).allowList, session: request => hasDeviceCookie(request) ? Promise.resolve(null) : operatorAuth(env).getSession(request) }),
     tools, prompts: coordinatorPrompts, resources: [], notTools,
     async localCredentials(request) {

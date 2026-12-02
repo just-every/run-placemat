@@ -16,6 +16,7 @@ import type {TurnPolicy} from './turn-policy'
 import type { BookingRules } from './booking-rules'
 import type {AnalyticsSettings,AnalyticsAudit} from './analytics'
 import {problemCode} from './problem-codes'
+import branding from '../branding.json'
 export type TableShape = 'round'|'square'|'rectangle'|'bar'
 export type Room = {id:string;name:string;kind:'indoor'|'outdoor'|'bar'}
 export type Inventory = {id:string;name:string;kind:'counter'|'pool';capacity:number;turnMinutes:number;arrivalCovers:number;intervalMinutes:number;adjacent:boolean}
@@ -42,7 +43,7 @@ export type AssignmentSnapshot = {serverId?:string;sectionId?:string;serverName?
 export type AuditEntry = { preparation?:import('../modules/agent-door/types').PreparedBy;deviceId?:string;source?:'guest-supplied'|'provider'|'person'|'preparation-key'|'company-agent'|'system';changes?:import('./audit').AuditChange[];pacing?:PacingOverride;id:string;at:string;actor:string;action:string;subject:string;before?:AssignmentSnapshot[]|{expectedEndAt:string}|{endAt:string;version:number}|{origins:string[]}|AnalyticsAudit;after?:AssignmentSnapshot[]|{expectedEndAt:string}|{endAt:string;version:number}|{origins:string[]}|AnalyticsAudit;reason?:string}
 export type State = { discovery?:import('./venue-discovery').VenueDiscovery; pacingTrials?:PacingTrial[]; guestSegments?:GuestSegment[]; messageTemplates?:import('./message-templates').MessageTemplate[]; experiences?:Experience[]; holds?:HoldAllocation[]; financeIds?:string[];serverIds?:string[];leadIds?:string[];reportScopes?:Record<string,string[]>;managerRefundLimits?:Record<string,number>; inventories?:Inventory[]; serviceNotes?:ServiceNote[]; embed?:{origins:string[]}; socialBookingLinks?:import('./social-booking-links').SocialBookingLink[]; analytics?:AnalyticsSettings; serviceChanges?:ServiceChange[]; inquiries?:Inquiry[]; riskDecisions?:RiskDecision[]; venue:{name:string;timezone:string;setup?:import('./onboarding').RestaurantSetup}; hostIds?:string[]; pacingHostIds?:string[]; rooms?:Room[]; allocationTables?:Table[]; tables:Table[]; combinations?:Combination[]; services:Service[]; schedules?:ScheduleTemplate[]; serviceEvents?:ServiceEvent[]; bookings:Booking[]; waitlist:Waiting[]; proposals:Proposal[]; reminders:Reminder[]; audit:AuditEntry[] }
 export type Actor = { companyAgent?:boolean; preparation?:import('../modules/agent-door/types').PreparedBy;deviceId?:string;deviceGeneration?:number;id:string;name:string;role:string;agent?:boolean}
-export const emptyState = ():State => ({venue:{name:'Placemat',timezone:'America/New_York'},rooms:[],tables:[],combinations:[],services:[],bookings:[],waitlist:[],proposals:[],reminders:[],audit:[]})
+export const emptyState = ():State => ({venue:{name:branding.name,timezone:'America/New_York'},rooms:[],tables:[],combinations:[],services:[],bookings:[],waitlist:[],proposals:[],reminders:[],audit:[]})
 export class Problem extends Error { readonly code; constructor(public status:number, message:string){super(message);this.code=problemCode(status)} }
 export const fail = (status:number,message:string):never=>{throw new Problem(status,message)}
 /** A batch's pm_assertions fence failed. D1 names only the check ("CHECK constraint failed: ok=1"), not the table. */

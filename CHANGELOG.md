@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-02
+
+Signed-in surfaces carry the company name saved by setup.
+
+- Staff page titles (finance, kitchen, costs, feedback, reviews, privacy, payment operations, pre-shift, shared device), the default venue name, the agent door and its docs page read the name and accent colour in `src/branding.json` instead of Placemat.
+
 ## 0.1.2 — 2026-12-02
 
 Guest SMS permissions, return offers, saved guest segments, OpenTable and Resy move-in, POS check matching and pacing trials arrive, and a checkout that loses the race for the last table now gets a clear conflict instead of an error.

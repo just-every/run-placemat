@@ -1,7 +1,7 @@
 {
-  "version": "0.1.2",
-  "previousVersion": "0.1.1",
-  "publicReleaseNotes": "Guest SMS permissions, return offers, saved guest segments, OpenTable and Resy move-in, POS check matching and pacing trials arrive, and a checkout that loses the race for the last table now gets a clear conflict instead of an error.",
+  "version": "0.1.3",
+  "previousVersion": "0.1.2",
+  "publicReleaseNotes": "Signed-in staff pages, the default venue name and the agent door carry the company name saved by setup instead of Placemat.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
@@ -62,5 +62,5 @@
     "migrations/core/0062_pos_check_matches.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Install with the pinned toolchain and apply all declared migrations on a fresh database. Preserve existing resource identities and migration bytes. For deployments with MAIL_PROVIDER=none, use rer signin."
+  "agentUpdateInstructions": "Preserve src/branding.json and existing customizations when upgrading, then rebuild. No database migrations are added in this release."
 }
