@@ -4846,7 +4846,7 @@
       "executable": false
     },
     "src/placemat/import/sevenrooms-csv.ts": {
-      "sha256": "de6a1a7e3e186441dd1975424d129b7f2f13c5cc0d5c51c54166f4fef710e8ae",
+      "sha256": "42e2700d8749a6dc293971a4d8bc93db461e2aa3bea34ab543dc15f9736929db",
       "executable": false
     },
     "src/placemat/import/sevenrooms-migration.ts": {
@@ -5818,7 +5818,7 @@
       "executable": false
     },
     "tests/api/sevenrooms-reconciliation.mjs": {
-      "sha256": "51091e2d710f2288ae7c9a6dfa0c78cf0e0fcba55c28db2a6d2e28a2c9549b78",
+      "sha256": "9e374e1989f5cd96608dc2e967a3a02944e01b2570809046c51bf668505bb096",
       "executable": false
     },
     "tests/api/shared-device-fixture.mjs": {

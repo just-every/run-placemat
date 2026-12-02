@@ -19,7 +19,10 @@ async function scopeAndIdentity(east,west){
   clients:[clientHead,'1,East One,east@example.test,East,Active','1,West One,west@example.test,West,Active',
    '2,East Two,two@example.test,East,Active','3,No Venue,none@example.test,,Active',
    '4,Archived,two@example.test,East,Archived','5,East Two,,East,Active',
-   '1,,,,' // An invalid, unscoped row cannot invalidate the valid East or West ID.
+   '1,,,,', // An invalid, unscoped row cannot invalidate the valid East or West ID.
+   '6,East Six,six@example.test,East,Active',
+   '7,Other Household Member,east@example.test,East,Active,extra cell',
+   'x'.repeat(161)+',Other Client,six@example.test,East,Active'
   ].join('\n'),
   reservations:[reservationHead,
    'same,1,East One,east@example.test,2026-11-01,2,Complete,East,East only',
@@ -28,19 +31,25 @@ async function scopeAndIdentity(east,west){
    'wrong-id,2,East One,east@example.test,2026-11-01,2,Complete,East,Other guest',
    'ambiguous,,,two@example.test,2026-11-01,1,Complete,East,Shared contact',
    'identified,,East Two,two@example.test,2026-11-01,1,Complete,East,Identified contact',
-   'elsewhere,5,East Two,two@example.test,2026-11-01,1,Complete,East,Other profile contact'].join('\n')}
+   'elsewhere,5,East Two,two@example.test,2026-11-01,1,Complete,East,Other profile contact',
+   'bad-width,,,east@example.test,2026-11-01,2,Complete,East,Shared with malformed row',
+   'long-id,,,six@example.test,2026-11-01,2,Complete,East,Shared with oversized ID'].join('\n')}
  for(const [venue,h] of [['East',east],['West',west]]){
   const files={...input,sourceVenue:venue}
   const plan=await preview(h,files)
+  if(venue==='East'){
+   assert.deepEqual(plan.uncarried.filter(r=>['bad-width','long-id'].includes(r.id)).map(r=>[r.id,r.code]),
+    [['bad-width','UNRESOLVED_CLIENT'],['long-id','UNRESOLVED_CLIENT']])
+  }
   assert.deepEqual({clients:plan.rows.clients.map(r=>r.row),reservations:plan.rows.reservations.map(r=>r.row)},
-   venue==='East'?{clients:[2,4,7],reservations:[2,7]}:{clients:[3],reservations:[3]})
+   venue==='East'?{clients:[2,4,7,9],reservations:[2,7]}:{clients:[3],reservations:[3]})
   assert.equal(plan.uncarried.length,plan.counts.clients.notCarried+plan.counts.reservations.notCarried)
   await apply(h,files,plan.fingerprint)
  }
  for(const [venue,h] of [['East',east],['West',west]]){
   const {guests}=await h.api('/api/state')
   const histories=Object.fromEntries(guests.map(g=>[g.sevenRooms.sourceId,g.history.map(v=>v.sevenRooms.notes)]))
-  assert.deepEqual(histories,venue==='East'?{'1':['East only'],'2':['Identified contact'],'5':[]}:{'1':['West only']})
+  assert.deepEqual(histories,venue==='East'?{'1':['East only'],'2':['Identified contact'],'5':[],'6':[]}:{'1':['West only']})
  }
 }
 

@@ -109,9 +109,10 @@ function readRows<F extends string,T extends SevenRoomsRow>(
    if(rowVenue&&sourceName(rowVenue)!==sourceName(venue))skip('OTHER_VENUE','This row belongs to a different source venue.')
    // Preserve the invalid-record diagnostic for a wholly empty CSV record.
    if(columns.has('venue' as F)&&!rowVenue&&cells.some(cell=>cell.trim()))skip('MISSING_VENUE','The venue column is blank. Confirm the source venue for this row.')
+   // A rejected client from this venue can still share a reservation contact.
+   inspect?.(get,row)
    if(cells.length!==headings.length)skip('COLUMN_COUNT','The row has a different number of fields from the header.')
    if(row.id.length>160)skip('SOURCE_ID_LIMIT','The source ID exceeds 160 characters.')
-   inspect?.(get,row)
    accepted.push(convert(field=>field==='notes'?value(field):get(field),row,issue))
    cells.forEach((cell,index)=>{
     if(cell.trim()&&!mapped.has(index))report(detail(row,'UNMAPPED_FIELD','The populated source field has no mapping and was omitted.',header.cells[index]||`Column ${index+1}`))
@@ -145,7 +146,6 @@ export function readSevenRoomsClients(csv:string,mapping:unknown,venue:string,re
   if(marketing)issue('EMAIL_STATUS_ONLY','The source marketing status is preserved on the profile. This export does not activate email sending permission.','marketing')
   return {...row,name,email,phone,notes,tags,...marketing&&{marketing},...visits!==undefined&&{visits},vip}
  },(get,row)=>{
-  // Omitted profiles still count when deciding whether a reservation contact identifies one person.
   identities.push({id:row.id,name:get('name')||[get('first'),get('last')].filter(Boolean).join(' '),email:get('email'),phone:get('phone')})
  })
  return {...rows,identities}
