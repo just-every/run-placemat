@@ -5750,7 +5750,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "d80ca0ebc6614b9ce52b2a947d25a162aa7156c4fdb47e7562694dde4f156838",
+      "sha256": "0ed381972b2f5cbde1693f2f87da8a31debc5e40f06da049ebdd0f38aafedf65",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

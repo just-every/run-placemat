@@ -198,7 +198,7 @@ test("CRM-006 restore redemption history after guest splits and across the addit
    assert.ok(returnOffersMigration>0)
    const earlier=names.slice(0,returnOffersMigration)
    // Drop each empty additive table to reproduce the schema before the wave.
-   for(const table of ['pm_return_offers','pm_guest_sms_links','pm_guest_sms_permissions','pm_group_benchmark','pm_pos_match_events','pm_pos_check_splits','pm_pos_checks'])
+   for(const table of ['pm_return_offers','pm_guest_sms_links','pm_guest_sms_permissions','pm_group_benchmark','pm_pos_match_events','pm_pos_check_splits','pm_pos_checks','bs_retired'])
     await source.db.prepare('DROP TABLE '+table).run()
    for(const [installation,applied] of [[source,earlier],[destination,names]]){
     await installation.db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)').run()
@@ -208,9 +208,9 @@ test("CRM-006 restore redemption history after guest splits and across the addit
    const booking=(await source.api('/api/public/book',publicGuest(f.service,0),{as:'',status:201})).result
    const archive=await source.api('/api/backup')
    assert.deepEqual(archive[0].migrations,earlier)
-   assert.ok(!archive[0].tables.some(table=>table.name==='pm_return_offers'))
+   assert.ok(!archive[0].tables.some(table=>['pm_return_offers','bs_retired'].includes(table.name)))
    const {result}=await destination.api('/api/restore',{archive,confirm:'RESTORE'})
-   assert.deepEqual(result.bridged.tables.toSorted(),['pm_guest_sms_permissions','pm_pos_check_splits','pm_pos_checks','pm_pos_match_events','pm_return_offers'])
+   assert.deepEqual(result.bridged.tables.toSorted(),['bs_retired','pm_guest_sms_permissions','pm_pos_check_splits','pm_pos_checks','pm_pos_match_events','pm_return_offers'])
    assert.deepEqual((await destination.api('/api/state')).state.bookings,(await source.api('/api/state')).state.bookings)
    const {guestId}=(await destination.api('/api/state')).state.bookings.find(b=>b.id===booking.id)
    assert.deepEqual((await history(destination,guestId)).offers,[])
