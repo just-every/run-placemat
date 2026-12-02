@@ -45,6 +45,8 @@ export type Actor = { companyAgent?:boolean; preparation?:import('../modules/age
 export const emptyState = ():State => ({venue:{name:'Placemat',timezone:'America/New_York'},rooms:[],tables:[],combinations:[],services:[],bookings:[],waitlist:[],proposals:[],reminders:[],audit:[]})
 export class Problem extends Error { readonly code; constructor(public status:number, message:string){super(message);this.code=problemCode(status)} }
 export const fail = (status:number,message:string):never=>{throw new Problem(status,message)}
+/** A batch's pm_assertions fence failed. D1 names only the check ("CHECK constraint failed: ok=1"), not the table. */
+export const fenceFailed = (error:unknown)=>/pm_assertions|CHECK constraint failed: ok\s*=\s*1\b/.test(String(error))
 export const id = ()=>crypto.randomUUID()
 export const text = (value:unknown,label:string,max=200):string => typeof value==='string' && value.trim().length>0 && value.trim().length<=max ? value.trim() : fail(400,`${label} is required (up to ${max} characters).`)
 export const number = (value:unknown,label:string,min:number,max:number):number => Number.isInteger(Number(value)) && Number(value)>=min && Number(value)<=max ? Number(value) : fail(400,`${label} must be ${min}–${max}.`)

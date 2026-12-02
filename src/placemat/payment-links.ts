@@ -1,5 +1,5 @@
 import {assertStripeCollectionAllowed} from './stripe-merchant'
-import {fail,id,text,type Actor,type State} from './model'
+import {fail,fenceFailed,id,text,type Actor,type State} from './model'
 import {load,save} from './store'
 
 export type PaymentBindings={DB:D1Database;AUTH_ORIGIN:string;STRIPE_SECRET_KEY?:string}
@@ -43,7 +43,7 @@ async function authority(db:D1Database,actor:Actor){
 }
 async function live(db:D1Database,actor:Actor){
  try{await db.batch([await authority(db,actor),db.prepare('DELETE FROM pm_assertions')])}
- catch(error){if(error instanceof Error&&error.message.includes('pm_assertions'))fail(403,'Payment-link authority changed. Unlock or sign in again.');throw error}
+ catch(error){if(fenceFailed(error))fail(403,'Payment-link authority changed. Unlock or sign in again.');throw error}
 }
 async function commit(db:D1Database,actor:Actor,s:State,version:number,action:string,subject:string,statements:D1PreparedStatement[],change?:{id:string;before:unknown;after:unknown}){
  s.audit.push({id:id(),actor:actor.id,at:new Date().toISOString(),action,subject,source:'person',...change?{changes:[{kind:'paymentRequests',...change,before:change.before&&typeof change.before==='object'?Object.fromEntries(Object.entries(change.before).filter(([key])=>key!=='providerUrl')):change.before}]}:{},...actor.deviceId?{deviceId:actor.deviceId}:{}})

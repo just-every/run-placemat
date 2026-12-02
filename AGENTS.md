@@ -103,7 +103,11 @@ flags, private state, deployment inputs and remote limitations.
 Choose and verify the edition UX before changing product functionality.
 Placemat's booking domain lives in `src/placemat`. Browser modules are in
 `public/placemat*.js`, D1 migrations in `migrations/core` and Worker tests in
-`tests/api`. See [Adapt Placemat](ADAPTING.md) for Kettle & Crumb, [Brightpath Physio](examples/brightpath-physio/README.md) for multi-clinic booking, and
+`tests/api`. Each `tests/api/*.test.mjs` file covers one area (bookings,
+checkout, experiences, fees, refunds, staff-access, data-custody, integrations
+and others). After a change, run only that area's file, for example
+`node --test tests/api/checkout.test.mjs`, not the whole suite. CI runs every
+file. See [Adapt Placemat](ADAPTING.md) for Kettle & Crumb, [Brightpath Physio](examples/brightpath-physio/README.md) for multi-clinic booking, and
 [Development checks](README.md#development-checks) for quick source verification.
 
 When adding private HTTP routes or Start functions, reuse native sessions and

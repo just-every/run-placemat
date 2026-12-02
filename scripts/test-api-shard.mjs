@@ -6,12 +6,9 @@ if (!['1', '2', '3', '4'].includes(shard) || (mode && mode !== '--list') || proc
  throw Error('Usage: test-api-shard.mjs 1|2|3|4 [--list]');
 }
 const files = (await readdir('./tests/api')).filter(name => name.endsWith('.test.mjs')).sort();
-// Run the consolidated flow journeys on their own. Distribute the remaining
-// files across the other jobs, keeping each file's cases serial.
-const flows = 'flows.test.mjs';
-const partition = shard === '1'
- ? files.filter(name => name === flows)
- : files.filter(name => name !== flows).filter((_, index) => index % 3 === Number(shard) - 2);
+// Each file is one product area; spread them across the four jobs, keeping
+// each file's cases serial.
+const partition = files.filter((_, index) => index % 4 === Number(shard) - 1);
 const selected = partition.map(name => `./tests/api/${name}`);
 if (!selected.length) throw Error('Empty API shard');
 if (mode === '--list') console.log(JSON.stringify(selected));
