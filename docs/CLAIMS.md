@@ -2,7 +2,7 @@
 
 Generated from CONTRACT.md. The acceptance journeys are in ACCEPTANCE.md.
 
-Inventory: 58 done, 56 partial, 34 missing; 148 total.
+Inventory: 58 done, 57 partial, 33 missing; 148 total.
 
 | Clause | Status | Evidence |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ Inventory: 58 done, 56 partial, 34 missing; 148 total.
 | COST-001 | partial | `tests/api/costs.test.mjs`; `tests/costs-ui.mjs` |
 | MIG-002 | partial | `src/placemat/import/opentable.ts`; `tests/api/opentable-import.test.mjs`; `tests/move-in-ui.mjs`; `tests/api/opentable.test.mjs`; `tests/opentable-ui.mjs` |
 | MIG-003 | partial | `src/placemat/import/resy.ts`; `tests/api/resy-import.test.mjs`; `docs/moving-in.md` |
-| MIG-004 | missing |  |
+| MIG-004 | partial | `src/placemat/import/sevenrooms-migration.ts`; `tests/api/sevenrooms-journey.mjs`; `docs/MOVE-IN.md` |
 | MIG-005 | missing |  |
 | MIG-006 | missing |  |
 | MIG-007 | missing |  |

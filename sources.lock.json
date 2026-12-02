@@ -230,7 +230,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0672702046f47d2d1a5b87839d40c3e13a461fec1f125347d19b6d494e6ce9fe",
+      "sha256": "aabf5c60c29a91e1c5d957af777b4ae508799682424554379488a606bfcd036c",
       "executable": false
     },
     "ADAPTING.md": {
@@ -242,7 +242,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "b12a777edf604d835d540fd8d0d644ee4649fa4067b297c7520801da7ccbbb8b",
+      "sha256": "9f66ee33d1656b192e23332a2e291ceefd051913d2577755ebe700ddae4fa455",
       "executable": false
     },
     "base-copies.json": {
@@ -258,7 +258,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "bdf6baf653a74f76d5e5ec4fcfa2d9ba225d87a8a72d02524194f841bd9aa462",
+      "sha256": "99363d371f7828cb388b51fb2147ae2cf9140faafe495347839d01c62bb8bd46",
       "executable": false
     },
     "deploy-demo.json": {
@@ -290,7 +290,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "75c991e904bafa83b39d411d391c376d4b1ed951f598f264714184a83805f05e",
+      "sha256": "57d0c3f00fb7f6143279a6c4ab3ff2f2e8595ecaa27e42c08e93cd8726303b6c",
       "executable": false
     },
     "docs/data-portability.md": {
@@ -330,11 +330,11 @@
       "executable": false
     },
     "docs/MOVE-IN.md": {
-      "sha256": "385f5301e8fd35abbd4cf187c2e011d927a1d0e0de85b597646e7bd980fc9423",
+      "sha256": "c4edbb4ad73684d1c4832f4a7056428ef0382063fcad00a894e1f7c7293871b2",
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "9a3567c6be1f3c4576cb1501f1d118239716cdac577ae033e25c2a2059111fcf",
+      "sha256": "a4ccb37d055fd2b14736ebaa29bd6f193347ffa60e00592d87eeb79f00772d42",
       "executable": false
     },
     "docs/payment-operations.md": {
@@ -399,6 +399,14 @@
     },
     "fixtures/resy-guestbook.csv": {
       "sha256": "5503803d5144d5546d9e38523e1ed7f81293d0b76697e27a6c1f2713c18b08dd",
+      "executable": false
+    },
+    "fixtures/sevenrooms/clients.csv": {
+      "sha256": "148e8e19f7c2c4e6c4ad3f04dbe0e474935b4e05c888260420588396bbbff9e4",
+      "executable": false
+    },
+    "fixtures/sevenrooms/reservations.csv": {
+      "sha256": "84277e80b4e4d9029c4cb7d52faf5ad5cde3ea5d52abbd0d40b5e7934c57c499",
       "executable": false
     },
     "fixtures/tablein-guests.csv": {
@@ -790,7 +798,7 @@
       "executable": false
     },
     "public/placemat-booking-sources.js": {
-      "sha256": "75d11d684acc8c17df21510d69a244bb82d4e5545c1d1c803ced760be3c02f24",
+      "sha256": "4ca8a3dd06bb57d644bbd9b5b142c38076661e552ac73f77f785c4c42d527190",
       "executable": false
     },
     "public/placemat-business-export.js": {
@@ -1058,7 +1066,7 @@
       "executable": false
     },
     "public/placemat-timeline.js": {
-      "sha256": "d8f8409ddea3b693e8972043555affded3a3a883c1f360d6254cbcfebf44962d",
+      "sha256": "78692473f120dd66ffcd4c6917fce47493d52f40561586eca5ddbeb008f4cee2",
       "executable": false
     },
     "public/placemat-turns.js": {
@@ -1078,7 +1086,7 @@
       "executable": false
     },
     "public/placemat.js": {
-      "sha256": "3f6913d30bcc4b55b8dc4a4a0811da6f5848902def1a7a563838601a5421bf13",
+      "sha256": "bd2928e87b20df7b3a38e4bb0256d0cdf1cd095932095edcfa577d8ca3998f66",
       "executable": false
     },
     "public/plan.css": {
@@ -1939,6 +1947,10 @@
     },
     "scripts/merchant-sandbox.mjs": {
       "sha256": "fc18ee8aa91a18bfe028ba31a804c76779a8af56cd6b8a92cce8fb1079d5b1a2",
+      "executable": false
+    },
+    "scripts/move-in-sevenrooms.mjs": {
+      "sha256": "ec6f9a05846c259054313418a29bc5127f7ea8d7e0e97534af91c8a5263ef712",
       "executable": false
     },
     "scripts/operations-config.mjs": {
@@ -4434,7 +4446,7 @@
       "executable": false
     },
     "src/placemat/api/event-schema.ts": {
-      "sha256": "73dffe2a07195e023e7b5ffa41b52fea8423d19ea5c6dbd0ce18b3187f9d9b31",
+      "sha256": "cca6d5e8795a8f9341eb5bb5c2ef05cb2616d816702926e820f4e95d67351674",
       "executable": false
     },
     "src/placemat/api/events.ts": {
@@ -4530,7 +4542,7 @@
       "executable": false
     },
     "src/placemat/business-export.ts": {
-      "sha256": "32818d7768cd10f744b90d312a38b44fb162625733b68a56d16f89d3059ab8df",
+      "sha256": "f35e7d770c63d2e372f02a75eafc86beabd3710df01ecbef106bb490f8bae6e5",
       "executable": false
     },
     "src/placemat/capacity.ts": {
@@ -4750,7 +4762,7 @@
       "executable": false
     },
     "src/placemat/guest-state-erasure.ts": {
-      "sha256": "4009249e1cc9701aebf39835dd6a18d22a3f6f5deef08942849ccc281d0bcdb5",
+      "sha256": "5f29b4632699938c69809dc17178404ec6a82ff7660b56bad8ba12e58f0264a0",
       "executable": false
     },
     "src/placemat/guests.ts": {
@@ -4786,11 +4798,11 @@
       "executable": false
     },
     "src/placemat/import/csv.ts": {
-      "sha256": "0fff394654c386c7a6d0f22aea0900f92ca8b713a9d238c28f83a9188c1c405f",
+      "sha256": "172ad613db282b2bb2c9820557e415fc85668e788887d5cdcb2ef2a16811945d",
       "executable": false
     },
     "src/placemat/import/erase.ts": {
-      "sha256": "cda9e125835018a310a385dc88c62951aea1707b13af8cfd03ec7882179b89e7",
+      "sha256": "5062d6fa7e717c7f6a1bb344ddb12d989be1ba3d7a2d6cacda54782690252ed8",
       "executable": false
     },
     "src/placemat/import/formats.ts": {
@@ -4798,11 +4810,11 @@
       "executable": false
     },
     "src/placemat/import/identity.ts": {
-      "sha256": "82fbd516e7fddde75133127236f90d5a45d73efcc1dc31ede2f296b039e026a4",
+      "sha256": "554d07ba4e3cea246d1bda42f46c187d7cbf16a5fa7ed8eb073d4c0d3aa234f6",
       "executable": false
     },
     "src/placemat/import/index.ts": {
-      "sha256": "afe1f4810a316b36559d83635bdce7d2a24ca1b7c7d318c4fa7aefe09538601a",
+      "sha256": "4b3de68d83b597cad7ed7e97b0311f8a65cff5b6bb81b66147676b49767ba03a",
       "executable": false
     },
     "src/placemat/import/kit.ts": {
@@ -4814,11 +4826,11 @@
       "executable": false
     },
     "src/placemat/import/opentable-guests.ts": {
-      "sha256": "9b454dcb7b31f5f7014e6c26d233b738cd5c5826940b0d525b94aeb2fe98903e",
+      "sha256": "5b0e681142afc8b223be40b7d4a2ea25b21645d08d0356ed52372517cc8a4b81",
       "executable": false
     },
     "src/placemat/import/opentable-migration.ts": {
-      "sha256": "f1d6cd42828936681fc4a9280c46848d97b9abc1b2a85ecf8090e98c4856a454",
+      "sha256": "7e49abc3557e92f3726d796680ec04cc130c32f567df75e940fb8ccc86e5ce36",
       "executable": false
     },
     "src/placemat/import/opentable.ts": {
@@ -4831,6 +4843,18 @@
     },
     "src/placemat/import/resy.ts": {
       "sha256": "5ffe33c7eedaba85b4d96888208b8e9210f4d67ea880d2ec6069c7ae6cc3b2df",
+      "executable": false
+    },
+    "src/placemat/import/sevenrooms-csv.ts": {
+      "sha256": "56f82c241e98c1552a37afd3bc15b52dad45a7ddae6b8ea0b611b787a857d200",
+      "executable": false
+    },
+    "src/placemat/import/sevenrooms-migration.ts": {
+      "sha256": "1761a5e337d2b7c9284f61aaf9da937f7e8ad5acb6ab7de77df37ee3d8471cd3",
+      "executable": false
+    },
+    "src/placemat/import/write-guests.ts": {
+      "sha256": "533ef4bb82c9d27700b948774e391b6b7bc78b38fbd30753e9d74c84f006beba",
       "executable": false
     },
     "src/placemat/inquiries.ts": {
@@ -4866,7 +4890,7 @@
       "executable": false
     },
     "src/placemat/model.ts": {
-      "sha256": "b15c852de91dc8f84b0cf573e9156fdfe1fd044c480816974c3a86bbe9c0f96f",
+      "sha256": "f02234cb7e27c3bf6f4f37464906bf09a80c1352ccf8a79eade00a9636951b43",
       "executable": false
     },
     "src/placemat/money-ledger-archive.d.mts": {
@@ -5074,7 +5098,7 @@
       "executable": false
     },
     "src/placemat/reports.ts": {
-      "sha256": "ce630299df52b0355dfbda973681397b997ece86f1f27a739f0a57b4083fe12b",
+      "sha256": "4b6218a7a3e233b9f90b1aa4670468eaee33d98806804079c3e182c29f9880d9",
       "executable": false
     },
     "src/placemat/reservation-search.ts": {
@@ -5130,7 +5154,7 @@
       "executable": false
     },
     "src/placemat/service-close-report.ts": {
-      "sha256": "6b8397a5686bdab6070ed836ead3ea506f51187949d102ff33b1d8e7b8e6237f",
+      "sha256": "e0ef24bdf8389c2d6e1b0172824b200ba3d202501a428ed243ed9a9c8a6172dd",
       "executable": false
     },
     "src/placemat/service-input.ts": {
@@ -5206,7 +5230,7 @@
       "executable": false
     },
     "src/placemat/timeline.ts": {
-      "sha256": "17aea9e37a8365c6871a2d6d5355961fa45b7f1fe72c190110aaa34ffd3c8d68",
+      "sha256": "9784ea37777838c5718c40f1faf4b6441b9d84b0446ece721ab17ad121488374",
       "executable": false
     },
     "src/placemat/turn-fit.ts": {
@@ -5662,7 +5686,7 @@
       "executable": false
     },
     "tests/api/opentable.test.mjs": {
-      "sha256": "e9b824a84aabf5d5b6bdfb1a7431804b865c9d310a44a5034bd1927b09d64322",
+      "sha256": "292326e7859f8c9d69dc7ab389327a6cdbf6c0b4cfc69e284a737409331446e7",
       "executable": false
     },
     "tests/api/pacing-trials.test.mjs": {
@@ -5787,6 +5811,10 @@
     },
     "tests/api/service-status.test.mjs": {
       "sha256": "1683de1e92c2af63a38f358aa2ae655aa2d1e8a54321b218ebf1e9922f145172",
+      "executable": false
+    },
+    "tests/api/sevenrooms-journey.mjs": {
+      "sha256": "0afc57e3315bfad9fe4b988ba4e9801cebc0ac48139a3259a1b847b88509f969",
       "executable": false
     },
     "tests/api/shared-device-fixture.mjs": {
@@ -6062,7 +6090,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "b072c952e9d67d41847fb9080f6af3c281d061055741ce49d42c92d1916b2416",
+      "sha256": "d0634dc635a8001f16c86b32ea50efb217158767a384894a2462d436ebb2f097",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
@@ -6070,7 +6098,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "42a22ae74ef743f33f591f9fd38b0a735570aa0dbc265332414da2595dcd506e",
+      "sha256": "b621662fa3d5cb715f7bd34ddf6fed661e404db5ff4e3a28ea66656f9a223f25",
       "executable": false
     },
     "wrangler.jsonc": {

@@ -8,7 +8,8 @@ import { fitAt } from '../turn-fit'
 import { checkStaffing,recordServing } from '../staffing-capacity'
 import { canonicalJson,sha256,type D1ImportContext } from './kit'
 import { readOpenTableCsv,type ImportRow,type Report } from './opentable-csv'
-import { reconcileGuests,guestChanges } from './opentable-guests'
+import { reconcileGuests } from './opentable-guests'
+import { guestChanges } from './write-guests'
 
 type Maps={services:Record<string,string>;tables:Record<string,string>}
 type Choice={id:string;label:string}

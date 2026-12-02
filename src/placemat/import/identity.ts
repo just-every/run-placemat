@@ -13,3 +13,6 @@ export function guestIdentityHashes(guest:{email?:string;phone?:string}):string[
 export const importedGuestId=(sourceId:string)=>'tablein_'+sha256(sourceId).slice(0,32)
 
 export const openTableGuestKey=(sourceId:string)=>sha256('opentable-guest:'+sourceId)
+
+export const sevenRoomsClientKey=(scope:string,sourceId:string)=>sha256(JSON.stringify(['sevenrooms-client',scope,sourceId]))
+export const sevenRoomsReservationKey=(scope:string,sourceId:string)=>sha256(JSON.stringify(['sevenrooms-reservation',scope,sourceId]))

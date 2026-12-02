@@ -636,8 +636,8 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 15 | 0 | 0 | 15 |
-| Target and push further | 43 | 56 | 34 | 133 |
-| All | 58 | 56 | 34 | 148 |
+| Target and push further | 43 | 57 | 33 | 133 |
+| All | 58 | 57 | 33 | 148 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -746,7 +746,7 @@ REPORT-005 was reopened in sx-placemat-c-r005 for changed-address renewal and st
 | `COST-001` | Predictable operating costs | target | partial | `tests/api/costs.test.mjs` — “COST-001: owner plans known and unknown costs, sees real usage, budgets and records an honest invoice reconciliation” proves 1,000-reminder and promoted-cover forecasts, dated prices and unknown quotes, budgets and alerts, real reminder and deposit usage, entered invoices and processor fees, duplicate refusal, corrupt money archive rejection and valid restore. `tests/costs-ui.mjs` — settings entry, forecast, budget alert and reconciliation at 1440 and 390. | Published Twilio SMS, Stripe domestic-card and Cloudflare prices plus dated owner quotes are planning data. Invoices and processor fees are owner-entered, not authenticated bills. Complete provider usage and bill reconciliation needs authorized provider accounts or authentic billing exports. Channel enablement and campaign journeys, voice, distribution and optional provider prices remain unproved. This planner enables no channel and sends no message. |
 | `MIG-002` | OpenTable migration | target | partial | `src/placemat/import/opentable.ts`; `tests/api/opentable-import.test.mjs`; `tests/move-in-ui.mjs`; `tests/api/opentable.test.mjs`; `tests/opentable-ui.mjs` | Owners can review guest-only CSV imports with resumable journaled writes and undo, or reconcile one venue’s Guestbook and future reservations to mapped services and tables. The preview reports unsupported fields, and approval protects live floor capacity. Customer-export validation, experience and payment references, detailed historical visits and cutover reconciliation remain open. |
 | `MIG-003` | Resy migration | target | partial | `src/placemat/import/resy.ts`; `tests/api/resy-import.test.mjs`; `docs/moving-in.md` | Guestbook preview, apply, resume, undo and erasure are tested against synthetic CSV modeled on Resy's public example. Unsupported columns are reported in preview and marketing permission remains unrecorded. Real customer exports, support-supplied reservations, booking and table mapping, POS reconciliation, and prepaid obligations remain unverified. |
-| `MIG-004` | SevenRooms migration | target | missing |  | No implementation of this journey exists. |
+| `MIG-004` | SevenRooms migration | target | partial | `src/placemat/import/sevenrooms-migration.ts`; `tests/api/sevenrooms-journey.mjs`; `docs/MOVE-IN.md` | An owner can preview and atomically apply client and reservation CSVs for one venue with explicit column and floor mappings, stable identities, row and field exceptions, guest history and live bookings. Synthetic CSVs exercise opt-out status, DST, replay and no sends. Validation with customer downloads and multiple venues, live waitlist and staff migration, and portable customer access remain open. |
 | `MIG-005` | Tock migration | target | missing |  | No implementation of this journey exists. |
 | `MIG-006` | Eat App migration | target | missing |  | No implementation of this journey exists. |
 | `MIG-007` | Loman AI handover | target | missing |  | No implementation of this journey exists. |

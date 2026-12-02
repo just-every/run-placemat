@@ -4,6 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import {installation,service,publicGuest} from './harness.mjs'
 import {openTableFiles} from './opentable-fixture.mjs'
 import {csvRecords} from './business-fixture.mjs'
+import {sevenRoomsJourney} from './sevenrooms-journey.mjs'
 
 const root='/api/import/opentable'
 const preview=async(h,input)=>(await h.api(root+'/dry-run',input)).result
@@ -12,7 +13,7 @@ const database=async h=>Object.fromEntries(await Promise.all(['pm_state','pm_gue
  table,(await h.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results,
 ])))
 
-test("MIG-002: approve an atomic OpenTable migration with exact source rows, capacity and replay checks", async () => {
+test("MIG-002 and MIG-004: reconcile and apply venue migrations with capacity and replay checks", async () => {
  // MIG-002 previews, reconciles and atomically publishes exactly one OpenTable booking per source reservation
  {
   const h=await installation();try{
@@ -148,6 +149,7 @@ test("MIG-002: approve an atomic OpenTable migration with exact source rows, cap
    assert.equal(stale.days[0].day,date)
   }finally{await h.close()}
  }
+ await sevenRoomsJourney()
 })
 
 test("MIG-002: preview an untouched venue and report unsupported fields before importing a Guestbook", async () => {

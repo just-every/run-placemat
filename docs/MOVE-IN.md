@@ -245,3 +245,97 @@ rewriting any applied migration or modifying the pinned module. The migration
 must run once through the normal numbered migration runner; preserved-undo ALTER
 statements are deliberately not reapplied on every HTTP request.
 
+
+## SevenRooms client and reservation reports
+
+Export the full venue list from **Clients → Export**, including clients who
+have opted out. In **Reporting → Search Reservations**, export the reservation
+date ranges you need with all statuses and tags. Include the report's
+confirmation number, guest contact or client ID, date, covers and status.
+Include local arrival times and table assignments for live reservations. Select
+CSV when available. For a spreadsheet download, save its report sheet as
+UTF-8 CSV with the original headings and text values. [SevenRooms export guide](https://go.sevenrooms.com/rs/519-YNM-008/images/SevenRooms%20Help%20Guide%20-%20March%202020.pdf#page=10)
+
+SevenRooms shows the download workflow and example report fields publicly.
+The complete download schema and API reference require source account access.
+Placemat's [synthetic export pair](../fixtures/sevenrooms) uses the report
+headings visible in that guide plus modeled optional columns. The fixture
+covers one venue and has no customer data. Header overrides let the agent use
+original CSVs when report variants label their columns differently.
+[SevenRooms API documentation](https://api-docs.sevenrooms.com/)
+
+### Review and apply
+
+Configure the destination venue's IANA timezone and publish the destination
+services and tables before importing live reservations. Download a private
+Placemat backup before applying to an installation with existing data. Use
+the destination's active native owner session and send the exact installation
+origin. Placemat preparation keys have no move-in authority.
+
+Post JSON to `/api/import/sevenrooms/dry-run` with `sourceVenue`, `clients` and
+`reservations`. Pass the CSV file contents as strings. Use a stable source
+venue name across runs. A populated Venue column is checked against that name.
+Review the counts, the row-level exceptions and any planned live allocations.
+Then post the same payload to `/api/import/sevenrooms/apply` with `confirm` set
+to the review's fingerprint. Apply commits the reviewed subset in one
+transaction. A changed plan needs a fresh review. Applying the same completed
+plan again leaves the database unchanged.
+
+The command below reads a file containing the authorized owner session's
+Cookie header value. Keep the file private. It prints a receipt with counts,
+source row numbers, source IDs, destination IDs, allocation times and reasons.
+Run it again with `--confirm FINGERPRINT` after reviewing the same files and
+mapping. Use `--mapping MAP.json` for the optional mappings.
+
+```sh
+node scripts/move-in-sevenrooms.mjs \
+  --origin http://127.0.0.1:8787 --session-file /private/owner-session \
+  --venue 'Orchard & Tide' --clients clients.csv --reservations reservations.csv
+```
+
+Each UTF-8 CSV can contain up to 2,500 rows and 256 KiB. For live reservations,
+Placemat matches a shift to a published service covering the source arrival and
+matches each assigned table by label. Provide an explicit destination ID when
+labels differ or more than one candidate matches. Services use `YYYY-MM-DD ·
+source shift` keys. The destination service supplies turn duration and cleanup
+time. Ambiguous clock times need their original UTC offset. A date-only
+terminal reservation can be carried with a date-only history entry.
+
+```json
+{
+  "columns": {
+    "clients": { "notes": "Private profile notes" },
+    "reservations": { "status": "Status (4-tier)", "time": "Local Time" }
+  },
+  "services": { "2026-12-04 · Dinner": "destination-service-id" },
+  "tables": { "Table 3": "destination-table-id" }
+}
+```
+
+Available client mappings are `id`, `name` or `first` and `last`, `email`,
+`phone`, `notes`, `tags`, `marketing`, `visits`, `vip`, `status` and `venue`.
+Reservation mappings are `id`, `client`, `name` or `first` and `last`, `email`,
+`phone`, `date`, `time`, `offset`, `timezone`, `service`, `bookedBy`, `tables`, `covers`,
+`status`, `notes`, `tags` and `venue`. Placemat recognizes common report
+heading variants. An explicit mapping selects the heading when several match.
+
+### How records arrive
+
+| Source | Placemat |
+| --- | --- |
+| Client ID and contacts | Stable import identity scoped to the source venue. Where ID is absent, the name and available contacts identify the client. A collision with a pre-existing profile is reported for owner review. |
+| Client notes, tags, and VIP | Guest profile, with imported provenance. |
+| Marketing opt-in or subscription text | Original export status on the guest profile, including opt-outs. No sending permission, email, text or confirmation is created. |
+| Booked, confirmed or seated reservations | Live floor bookings using the mapped service and table, subject to the destination capacity and staffing rules. |
+| Completed, cancelled and no-show reservations | Guest history with source reference, status, covers, local date, time and offset when supplied, table labels, tags and notes. These entries do not occupy current tables. |
+| Duplicate rows or an archived, deleted or erased profile | The receipt identifies the row and why it did not create another record. Conflicting rows for one stable source ID require reconciliation. |
+| Unsupported populated columns, including attachments and source confirmation URLs | Column and row in the field exception report. The importer does not retrieve those resources. |
+| Standalone floor plans, waitlist and staff access | Outside the documented client and reservation reports. Source account credentials and booking-management links remain with SevenRooms. |
+
+A guest already in Placemat keeps current profile edits. A changed source row
+under the same ID is reported for reconciliation. An identical re-upload
+recognizes the existing rows. New valid rows can come in after a fresh review.
+Placemat erasures fence both imported guest and reservation identities.
+
+For an applied move-in that needs reversal, use the pre-import restore point
+in a fresh installation per [Backup and restore](backup-and-restore.md).

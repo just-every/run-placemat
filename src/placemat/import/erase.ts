@@ -1,7 +1,7 @@
 import {guestStateErasure} from '../guest-state-erasure'
 import { canonicalJson,eraseD1ImportTarget,upgradeD1ImportErasureIndex, type D1Database,type D1Sql } from './kit'
 import { contextWithAuthority,requireOwner } from './context'
-import { guestIdentityHashes, importedGuestId, openTableGuestKey } from './identity'
+import { guestIdentityHashes, importedGuestId, openTableGuestKey, sevenRoomsClientKey, sevenRoomsReservationKey } from './identity'
 import { OPENTABLE, TABLEIN } from './formats'
 import { openTableColumns, openTableContacts, openTableIdentity } from './opentable'
 import { RESY, resyColumns, resyIdentity } from './resy'
@@ -44,14 +44,25 @@ async function eraseGuestGroup(db:D1Database,guestIds:string[],actor:Actor,extra
  const smsContacts=(await db.prepare('SELECT DISTINCT phone FROM pm_guest_sms_permissions WHERE guest_id IN (SELECT value FROM json_each(?))')
   .bind(JSON.stringify(guestIds)).all<{phone:string}>()).results
  const people=native.map(row=>JSON.parse(row.data) as Guest)
- const sourceIds=people.flatMap(guest=>guest.openTable?[openTableGuestKey(guest.openTable.sourceId)]:[])
+ const bookings=await db.prepare(`SELECT b.value->>'$.sevenRooms.scope' AS scope,b.value->>'$.sevenRooms.sourceId' AS sourceId
+  FROM pm_state, json_each(pm_state.data,'$.bookings') b
+  WHERE b.value->'$.sevenRooms' IS NOT NULL AND b.value->>'$.guestId' IN (SELECT value FROM json_each(?))`)
+  .bind(JSON.stringify(guestIds)).all<{scope:string;sourceId:string}>()
+ const sourceIds=[
+  ...people.flatMap(guest=>[
+   ...guest.openTable?[openTableGuestKey(guest.openTable.sourceId)]:[],
+   ...guest.sevenRooms?[sevenRoomsClientKey(guest.sevenRooms.scope,guest.sevenRooms.sourceId)]:[],
+   ...(guest.history??[]).flatMap(visit=>visit.sevenRooms?[sevenRoomsReservationKey(visit.sevenRooms.scope,visit.sevenRooms.sourceId)]:[]),
+  ]),
+  ...bookings.results.map(row=>sevenRoomsReservationKey(row.scope,row.sourceId)),
+ ]
  const hashes=[...new Set([...people,...smsContacts].flatMap(guestIdentityHashes).concat(sourceIds))],at=new Date().toISOString()
  const context=contextWithAuthority(db,actor.id,()=>({sql:"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active' AND version=?)",params:[actor.id,owner.version]}))
  context.originalErasurePolicy='withdraw-affected-artifacts'
  const guards:D1Sql[]=native.map(row=>({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM pm_guests WHERE id=? AND version=? AND data=?) THEN 1 ELSE 0 END',params:[row.id,row.version,row.data]}))
  const erased=(id:string):Guest=>({id,name:'Erased guest',email:'',phone:'',notes:'',history:[],erased:true})
  const statements:D1Sql[]=[...extraStatements,...guards,...await guestStateErasure(db,guestIds),
-  ...hashes.map(hash=>({sql:'INSERT OR IGNORE INTO pm_erased(identity_hash,erased_at) VALUES(?,?)',params:[hash,at]})),
+  {sql:'INSERT OR IGNORE INTO pm_erased(identity_hash,erased_at) SELECT value,? FROM json_each(?)',params:[at,JSON.stringify(hashes)]},
   ...native.map(row=>({sql:'UPDATE pm_guests SET version=version+1,data=? WHERE id=?',params:[canonicalJson(erased(row.id)),row.id]})),
   {sql:'DELETE FROM pm_import_guest_revisions WHERE guest_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(guestIds)]}]
  const selected=new Set(people.flatMap(guest=>[guest.id,guest.email,guest.phone].filter(Boolean)))

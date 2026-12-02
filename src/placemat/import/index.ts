@@ -4,6 +4,8 @@ import { requestContext } from './context'
 import { guestImportFormats } from './formats'
 import { reviewCsv } from './plan'
 import { openTableMoveIn } from './opentable-migration'
+import { sevenRoomsMoveIn } from './sevenrooms-migration'
+import { sevenRoomsBodyLimit } from './sevenrooms-csv'
 import { undoConflict } from './conflict'
 import { CSV_LIMIT } from './csv'
 import { applyD1ImportBatches,createD1ImportJob,readD1ImportJob,undoD1Import,rollbackD1Import,sha256,type D1ImportContext } from './kit'
@@ -14,11 +16,11 @@ const headers={'content-type':'application/json; charset=utf-8','cache-control':
 const response=(result:unknown,status=200)=>new Response(JSON.stringify({result}),{status,headers})
 // Each CSV byte can take up to six bytes when escaped inside the JSON request.
 const BODY_LIMIT=6*CSV_LIMIT+1024
-async function body(request:Request):Promise<Record<string,unknown>>{
+async function body(request:Request,limit=BODY_LIMIT):Promise<Record<string,unknown>>{
  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))throw new Problem(415,'Use application/json.')
  const reader=request.body?.getReader();if(!reader)throw new Problem(400,'JSON body is required.')
  const chunks:Uint8Array[]=[];let size=0
- try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>BODY_LIMIT){await reader.cancel();throw new Problem(413,'Move-in request is too large. Use a CSV of at most 64 KiB.')}chunks.push(value)}}finally{reader.releaseLock()}
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new Problem(413,'Move-in request is too large. Check the source CSV limits.')}chunks.push(value)}}finally{reader.releaseLock()}
  const all=new Uint8Array(size);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.length}
  let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all))}catch{throw new Problem(400,'Invalid JSON body.')}
  if(!value||Array.isArray(value)||typeof value!=='object')throw new Problem(400,'JSON body must be an object.')
@@ -63,6 +65,9 @@ export async function importResponse(request:Request,env:Bindings,actor:Actor):P
    const match=/^\/api\/import\/journal\/([a-zA-Z0-9-]+)$/.exec(path)
    if(match)return response({job:await readD1ImportJob(match[1],await jobContext(base,match[1]))})
    throw new Problem(404,'Move-in endpoint not found.')
+  }
+  if(path==='/api/import/sevenrooms/dry-run'||path==='/api/import/sevenrooms/apply'){
+   return response(await sevenRoomsMoveIn(env.DB,await body(request,sevenRoomsBodyLimit),actor,base,path.endsWith('/apply')))
   }
   const input=await body(request)
   if(path==='/api/import/opentable/dry-run'||path==='/api/import/opentable/apply')return response(await openTableMoveIn(env.DB,input,actor,base,path.endsWith('/apply')))

@@ -55,3 +55,12 @@ In Placemat, sign in as the owner and upload the CSV in **Move in**. Use **Previ
 Placemat brings in names, contact details, VIP status, visit totals, last-visit dates and first-time guest flags. It includes guest notes and tags when supplied. Visit summaries appear in guest notes. Preview identifies columns kept only in the retained source file, such as POS spend, and reports unrecognized visit or VIP values by row. Marketing permission in Placemat remains unrecorded. Individual reservations, waitlist entries and payments require separate handling.
 
 Each UTF-8 CSV upload can contain up to 100 data rows and 64 KiB. For larger exports, split the CSV into files with the same header and keep each guest in one file. Date-range filters can select the same guest more than once. Keep the exact reviewed file until apply finishes so you can resume after a reload. The invented fixture at `fixtures/resy-guestbook.csv` follows the CSV example in Resy’s documentation. [Resy’s Guestbook-to-Mailchimp example](https://helpdesk.resy.com/en_us/how-to-send-an-email-blast-BJGSDmUd)
+
+## Move in from SevenRooms
+
+Export the venue's client list and date-filtered reservation reports. An agent
+using the active Placemat owner session can preview the CSVs, review the
+exceptions and apply the exact plan. Carried clients and terminal reservations
+appear under **Guests**. Booked and seated reservations occupy their mapped
+tables under **Floor & bookings**. The receipt lists each row that could not
+be carried. [SevenRooms move-in commands and mapping](MOVE-IN.md#sevenrooms-client-and-reservation-reports)
