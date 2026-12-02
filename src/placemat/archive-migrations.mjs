@@ -8,6 +8,7 @@ const additiveTables = new Map([
  ['0059_return_offers.sql', ['pm_return_offers']],
  ['0060_guest_sms_permissions.sql', ['pm_guest_sms_permissions']],
  ['0061_group_benchmark.sql', []],
+ ['0062_pos_check_matches.sql', ['pm_pos_checks', 'pm_pos_check_splits', 'pm_pos_match_events']],
 ])
 
 export async function additiveArchiveMigration(db,policy,migrations){

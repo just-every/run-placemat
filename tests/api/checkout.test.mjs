@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {installation,publicGuest,service} from './harness.mjs'
 import {paymentEdge} from './payment-fixture.mjs'
+import {bookingHoldsJourney} from './booking-holds-journeys.mjs'
 
 function checkoutEdge(){
  const base=paymentEdge(),expiryKeys=[]
@@ -111,5 +112,23 @@ test('Per-person deposits retain the original guest scope, reject conflicting to
    const row=(await restored.api('/api/state')).paymentRequests[0]
    assert.equal(row.amountCents,10000);assert.equal(row.originalPartySize,4);assert.equal(row.perGuestCents,2500)
   }finally{await restored.close()}
+ }finally{await h.close()}
+})
+
+test('Checkout holds protect the final table across channels, expire and abandon safely, and recover one booking and one charge after interruption',async()=>{
+ const edge=paymentEdge();let lose=true
+ const h=await installation({bindings:{STRIPE_SECRET_KEY:'synthetic-placemat-1'},stripeEdge:async request=>{const response=await edge.edge(request);if(lose&&request.method==='POST'&&new URL(request.url).pathname==='/v1/checkout/sessions'){lose=false;return new Response(null,{status:503})}return response}})
+ try{
+  const f=await bookingHoldsJourney(h),owner=(await h.api('/api/state')).actor
+  const request=await h.command('payment.request',{bookingId:f.booking.id,amountCents:10000,dueAt:new Date(Date.now()+7200000).toISOString(),followupOwnerId:owner.id,reason:'Guest agreed to this reservation deposit'})
+  await h.command('payment.link',{requestId:request.requestId},{status:502})
+  await h.command('payment.link',{requestId:request.requestId});await h.command('payment.link',{requestId:request.requestId})
+  assert.equal(edge.sessions.size,1)
+  const session=[...edge.sessions.values()][0],charge=edge.completeCheckout(session.id);assert.equal(edge.completeCheckout(session.id),charge)
+  await h.command('payment.sync',{requestId:request.requestId});await h.command('payment.sync',{requestId:request.requestId})
+  const replay=(await h.api('/api/public/book',{...f.checkout.booking,checkout:{requestId:f.checkout.requestId,token:f.checkout.token}},{as:'',status:201})).result
+  assert.equal(replay.id,f.booking.id);assert.equal(edge.charges.size,1);assert.equal((await h.api('/api/state')).paymentRequests.find(r=>r.requestId===request.requestId).state,'paid')
+  await h.command('payment.charge-sync',{bookingId:f.booking.id,chargeId:charge})
+  const archive=await h.api('/api/backup');assert.ok(!JSON.stringify(archive).includes(f.checkout.token));assert.ok(!archive.filter(p=>p.kind==='part').flatMap(p=>p.items).some(item=>item.table==='pm_booking_holds'),'Checkout capabilities and recovery rows never travel in a business archive')
  }finally{await h.close()}
 })

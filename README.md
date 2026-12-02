@@ -104,6 +104,8 @@ pnpm test:api
 rer verify
 ```
 
+Each `tests/api/*.test.mjs` file covers one area, such as `bookings`, `checkout`, `experiences`, `fees`, `refunds`, `staff-access`, `data-custody` or `integrations`. After a change, run only the file for the area you changed, for example `node --test tests/api/checkout.test.mjs`. One file takes minutes. `pnpm test:api` runs every area, and CI runs all of them on each push.
+
 The API tests use real workerd/D1 and fake outbound provider and network calls. They cover bookings and floor service, sign-in and access boundaries, imports and restores, and payment and mail behavior. GitHub **Verify** runs source, API, run-site and built-runtime shards in parallel on branch pushes. Installer journeys also run nightly and on release tags. The source shard enforces the 200-test cap across both tiers. No tests run during build or deploy.
 
 To run the bakery journey, use `node --test tests/api/adaptation.test.mjs`.

@@ -1,6 +1,7 @@
 {
-  "version": "0.1.0",
-  "publicReleaseNotes": "First release of Placemat, with a hosted demo and setup for a Business with or without a mail provider.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "Guest SMS permissions, return offers, saved guest segments, OpenTable and Resy move-in, POS check matching and pacing trials arrive, and a checkout that loses the race for the last table now gets a clear conflict instead of an error.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
@@ -57,7 +58,8 @@
     "migrations/core/0058_agent_door_relay.sql",
     "migrations/core/0059_return_offers.sql",
     "migrations/core/0060_guest_sms_permissions.sql",
-    "migrations/core/0061_group_benchmark.sql"
+    "migrations/core/0061_group_benchmark.sql",
+    "migrations/core/0062_pos_check_matches.sql"
   ],
   "breaking": false,
   "agentUpdateInstructions": "Install with the pinned toolchain and apply all declared migrations on a fresh database. Preserve existing resource identities and migration bytes. For deployments with MAIL_PROVIDER=none, use rer signin."

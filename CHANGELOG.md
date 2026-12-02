@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2 — 2026-12-02
+
+Guest SMS permissions, return offers, saved guest segments, OpenTable and Resy move-in, POS check matching and pacing trials arrive, and a checkout that loses the race for the last table now gets a clear conflict instead of an error.
+
+- Ask guests for SMS permission and let them withdraw it privately; issue single-use return offers; save guest segments with live membership.
+- Move in from an OpenTable guest export or a Resy Guestbook CSV through the reviewed import door, with undo.
+- Match recorded POS check splits to guest profiles, run reversible pacing trials, share trackable social booking links and forecast queue waits from recorded pace.
+- When two guests race for the final table, the one who loses now gets a 409 conflict, not a server error, in checkout and experience ticket holds. Payment-link and fee commits answer the same way when their authority changes mid-request.
+- Backups taken before this release restore across the new POS check tables.
+
+## 0.1.1 — 2026-12-02
+
+The staff console header fits a 390-pixel phone for a business name of any length.
+
+- A longer business name now wraps in the header instead of pushing the page wider than the screen, so the phone booking form and every other staff page stay inside a 390 or 360 pixel screen.
+
 ## 0.1.0 — 2026-11-27
 
 First release of Placemat, with a hosted demo and setup for a Business with or without a mail provider.

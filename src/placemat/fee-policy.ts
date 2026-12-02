@@ -1,4 +1,4 @@
-import {fail,id,text,type Actor,type Booking,type State} from './model'
+import {fail,fenceFailed,id,text,type Actor,type Booking,type State} from './model'
 import {resolveLocalTime} from './local-time'
 import {load} from './store'
 
@@ -26,7 +26,7 @@ export async function feeCommit(db:D1Database,actor:Actor,version:number,stateme
  try{await db.batch([
   db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner') AND EXISTS(SELECT 1 FROM pm_state WHERE id=1 AND version=?) THEN 1 ELSE 0 END").bind(actor.id,version),
   ...statements,db.prepare('DELETE FROM pm_assertions'),
- ])}catch(error){if(error instanceof Error&&error.message.includes('pm_assertions'))fail(409,'Owner authority or reservation facts changed. Review a fresh fee preview.');if(error instanceof Error&&error.message.includes('UNIQUE constraint failed'))fail(409,'These fee facts already have a saved decision. Review it before proceeding.');throw error}
+ ])}catch(error){if(fenceFailed(error))fail(409,'Owner authority or reservation facts changed. Review a fresh fee preview.');if(error instanceof Error&&error.message.includes('UNIQUE constraint failed'))fail(409,'These fee facts already have a saved decision. Review it before proceeding.');throw error}
 }
 export async function feePolicy(db:D1Database,policyId?:string){
  const row=await (policyId?db.prepare('SELECT * FROM pm_fee_policies WHERE id=?').bind(policyId):db.prepare('SELECT * FROM pm_fee_policies ORDER BY version DESC LIMIT 1')).first<FeePolicyRow>()
