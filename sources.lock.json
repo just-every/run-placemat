@@ -5914,7 +5914,7 @@
       "executable": false
     },
     "tests/guest-review-ui.mjs": {
-      "sha256": "f475ca037783538521ccac6a02d64b25c83764bdcc2af136f3b9241405e2b96c",
+      "sha256": "62cd459f97285812e38c71eb7f7500c92f229d59e136f8fed5636cdc09ca0555",
       "executable": false
     },
     "tests/guest-segments-ui.mjs": {
