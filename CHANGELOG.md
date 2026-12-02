@@ -5,6 +5,7 @@
 Signed-in surfaces carry the company name saved by setup.
 
 - Staff page titles (finance, kitchen, costs, feedback, reviews, privacy, payment operations, pre-shift, shared device), the default venue name, the agent door and its docs page read the name and accent colour in `src/branding.json` instead of Placemat.
+- First-run hook (`src/first-run.json` and `src/placemat/first-run.ts` via `@runeditrun/rer/modules/first-run` on rer 0.2.179): `rer setup --answers` with a `company` object creates the restaurant's rooms, tables and published services from its opening hours so `/book` opens immediately without overwriting owner edits, excluding `rer_first_run` from archives.
 
 ## 0.1.2 — 2026-12-02
 

@@ -7,9 +7,12 @@ import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-export async function installation({entry='tests/api/worker.ts',bindings={},stripeEdge,accountingEdge,mailEdge,origin='https://venue.example.test',peers={},clock,brandName}={}){
+export async function installation({entry='tests/api/worker.ts',bindings={},stripeEdge,accountingEdge,mailEdge,origin='https://venue.example.test',peers={},clock,brandName,firstRun}={}){
  const directory=await mkdtemp(join(tmpdir(),'placemat-api-'))
- const plugins=brandName?[{name:'brand-override',setup(b){b.onLoad({filter:/src\/branding\.json$/},()=>({contents:JSON.stringify({name:brandName,primaryColor:'#36746B'}),loader:'json'}))}}]:[]
+ const plugins=[
+  ...(brandName?[{name:'brand-override',setup(b){b.onLoad({filter:/src\/branding\.json$/},()=>({contents:JSON.stringify({name:brandName,primaryColor:'#36746B'}),loader:'json'}))}}]:[]),
+  ...(firstRun?[{name:'first-run-override',setup(b){b.onLoad({filter:/src\/first-run\.json$/},()=>({contents:JSON.stringify({content:firstRun}),loader:'json'}))}}]:[]),
+ ]
  const bundled=await build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'neutral',target:'es2022',external:['node:*','cloudflare:*'],plugins})
  const setup=randomBytes(32).toString('hex'),secret=randomBytes(32).toString('hex'),pepper=randomBytes(32).toString('hex'),messages=[]
  const mail=async request=>{if(mailEdge)return mailEdge(request);assert.equal(new URL(request.url).hostname,'api.resend.com');messages.push(await request.json());return Response.json({id:randomUUID()})}

@@ -1,7 +1,7 @@
 {
   "version": "0.1.3",
   "previousVersion": "0.1.2",
-  "publicReleaseNotes": "Signed-in staff pages, the default venue name and the agent door carry the company name saved by setup instead of Placemat.",
+  "publicReleaseNotes": "First-run hook on rer 0.2.179: rer setup --answers with a company object sets venue name, time zone, rooms, tables and published services from opening hours so /book takes reservations immediately without overwriting owner edits (rer_first_run excluded from archives). Signed-in staff pages, the default venue name and the agent door carry the company name saved by setup instead of Placemat.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",

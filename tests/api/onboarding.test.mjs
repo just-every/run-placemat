@@ -51,6 +51,25 @@ test('SETUP-001: owner onboards a 72-seat US restaurant, acknowledges editable v
   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
   assert.deepEqual((await restored.api('/api/state')).state.venue,(await h.api('/api/state')).state.venue)
  }finally{await h.close();await restored.close()}
+ // First-run hook: tables and opening hours open /book once, and backups after first run restore cleanly.
+ const seeded=await installation({firstRun:{
+  name:'Harbor Bistro',timeZone:'America/Chicago',
+  hours:{mon:'17:00-22:00',tue:'17:00-22:00',wed:'17:00-22:00',thu:'17:00-22:00',fri:'17:00-22:30',sat:'17:00-22:30',sun:'17:00-21:00'},
+  tables:[{label:'T1',seats:2,area:'Main room'},{label:'T2',seats:4,area:'Main room'},{label:'P1',seats:4,area:'Patio'}],
+ }}),restoredFirstRun=await installation()
+ try{
+  const pub=await seeded.api('/api/public/services?partySize=2',undefined,{as:''})
+  assert.equal(pub.venue.name,'Harbor Bistro');assert.equal(pub.venue.timezone,'America/Chicago')
+  const openService=pub.services.find(s=>s.slots.length>0)
+  assert.ok(openService,'first-run opening hours publish bookable services')
+  const booked=(await seeded.api('/api/public/book',{serviceId:openService.id,startAt:openService.slots[0].startAt,name:'Riley Chen',email:'riley@example.test',partySize:2},{as:'',status:201})).result
+  assert.ok(booked.id)
+  const marker=await seeded.db.prepare('SELECT COUNT(*) AS n FROM rer_first_run').first();assert.equal(marker.n,1)
+  const frArchive=await seeded.api('/api/backup')
+  assert.ok(!frArchive[0].tables.some(t=>t.name==='rer_first_run'),'rer_first_run is excluded from archives')
+  await restoredFirstRun.api('/api/restore',{archive:frArchive,confirm:'RESTORE'})
+  assert.equal((await restoredFirstRun.api('/api/state')).state.venue.name,'Harbor Bistro')
+ }finally{await seeded.close();await restoredFirstRun.close()}
 })
 
 test('SETUP-001: channel policies apply together, inquiries cover large parties, reasoned manager overrides cannot bypass cutoff or physical capacity, staff intake remains open',async()=>{

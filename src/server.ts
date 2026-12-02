@@ -15,6 +15,9 @@ import { identity } from './identity'
 import { placematResponse } from './placemat/http'
 import { unframeable } from './placemat/embed'
 import { seedDemo } from './demo'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun } from './placemat/first-run'
+import firstRun from './first-run.json'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -28,14 +31,15 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+// The venue an installing agent gave rer setup (src/first-run.json) is applied once before serving.
+export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindings, ExportedHandler<Bindings>>({
   async scheduled(_event, env, execution) {
     execution.waitUntil(Promise.all([runReportSchedules(runtimeBindings(env),new Date(_event.scheduledTime)),runFeedbackSurveys(runtimeBindings(env),new Date(_event.scheduledTime))]))
   },
   async fetch(request, env, execution) {
     return unframeable(request, await respond(request, env, execution))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>, { content: Reflect.get(firstRun, 'content'), apply: applyFirstRun }), { seed: seedDemo })
 
 // BOOK-002: only the allowlisted /book?embed=1 widget may be framed; unframeable() guards every other response.
 async function respond(request: Request, env: Bindings, execution: ExecutionContext): Promise<Response> {

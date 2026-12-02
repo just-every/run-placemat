@@ -28,6 +28,9 @@ If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME
 
 For a real owner’s first installation in this checkout, run `rer install` and `rer setup`, answer the owner-email prompt, then run `rer dev`. Setup preserves existing data on reruns. To check local roles, open `/signin` in the browser started by the private owner link and choose a manager, a read-only team member or the owner. Open `/book` in a private window for the customer view.
 
+To open Placemat already filled for a restaurant, pass a `company` object (`name`, `timeZone`, `hours`, `tables`) in `rer setup --answers FILE --non-interactive` (see `src/first-run.json`).
+On its first start Placemat creates those rooms, tables and published services so `/book` takes reservations immediately, without overwriting anything the owner sets.
+
 ## Adapt it for a business
 
 Start with the [booking profile and inventory guide](docs/ADAPTING.md) for the customer page, categories, rules and CSVs. [Saltmarsh Outdoor Co.](examples/saltmarsh-outdoor/RUNBOOK.md) takes an online retailer from its old pickup ledger to a booked warehouse pickup in Maine. [Brightpath Physio](examples/brightpath-physio/README.md) uses the same settings for four clinics. For guest tags, recurring rules and release upgrades, see [Adapt Placemat](ADAPTING.md).
