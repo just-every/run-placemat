@@ -264,8 +264,8 @@ covers one venue and has no customer data. Header overrides let the agent use
 original CSVs when report variants label their columns differently.
 [SevenRooms API documentation](https://api-docs.sevenrooms.com/)
 
-The SevenRooms cutover is blocked pending a rehearsal with redacted files from
-real venue downloads. Preserve the original headings, cell formats, status and
+**Do not land the SevenRooms import until redacted client and reservation
+downloads from two real venues reconcile in rehearsal.** Preserve the original headings, cell formats, status and
 consent values when redacting. The 977-row rehearsal establishes the counts
 for the synthetic fixture only.
 
