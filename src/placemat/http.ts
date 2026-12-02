@@ -174,7 +174,11 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    if(path==='/api/public/booking-management/commit')return json(await commitManagement(env.DB,p))
    return json({error:'Not found'},404)
   }
-  if(path==='/inquiry'){if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);return inquiryPage(request)}
+  if(path==='/inquiry'){
+   if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
+   const reservation=url.searchParams.get('reservation')==='1'&&!!(await load(env.DB)).state.venue.guestProfile
+   return inquiryPage(request,reservation)
+  }
   if(path.startsWith('/api/public/inquiries/')){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)
    originCheck(request,env);const p=await jsonBody(request)
@@ -222,7 +226,8 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
    const {state}=await load(env.DB)
    const linkId=isWidgetRequest(url)?null:url.searchParams.get('social')
    const socialLink=linkId===null?undefined:socialBookingLink(state,linkId)??null
-   return productPage(request,env,undefined,embedOrigins(state),socialLink)
+   const hasService=state.services.some(s=>s.status==='published'&&!s.closedAt&&Date.parse(s.endAt)>Date.now())
+   return productPage(request,env,undefined,embedOrigins(state),socialLink,{venue:state.venue,hasService})
   }
   if(path==='/api/public/search'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)

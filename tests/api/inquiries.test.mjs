@@ -6,6 +6,21 @@ import {inquiryService,inquiryPayload,requests} from './inquiries-fixture.mjs'
 
 test('BOOK-007: required access and requested patio stay distinct; owned scoped inquiry offers need guest acceptance and fresh capacity before conversion',async()=>{
  const h=await installation();try{
+  await h.command('venue.update', { name: 'Quay Kitchen', timezone: 'America/Los_Angeles' })
+  const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+  const requestedLocalStart = day + 'T18:30'
+  const payload = { name: 'Taylor Lake', email: 'taylor@example.test', partySize: 2, requestedLocalStart }
+  const path = '/api/public/inquiries/create'
+  await h.api(path, { ...payload, requestedStartAt: day + 'T18:30:00Z' }, { as: '', status: 400 })
+  const { inquiry: earlyInquiry } = await h.api(path, payload, { as: '', status: 201 })
+  const { state: initialState } = await h.api('/api/state')
+  assert.equal(earlyInquiry.status, 'open')
+  assert.equal(earlyInquiry.serviceId, null)
+  const localTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  assert.equal(localTime.format(new Date(earlyInquiry.requestedStartAt)), '18:30')
+  assert.equal(initialState.inquiries[0].requestedStartAt, earlyInquiry.requestedStartAt)
+  assert.deepEqual(initialState.bookings, [])
+
   const {service,small,large}=await inquiryService(h)
   const publicCall=(name,p,status=200)=>h.api('/api/public/inquiries/'+name,p,{as:'',status})
   const direct={serviceId:service.id,startAt:service.startAt,name:'Nora Lane',email:'nora@example.test',partySize:4,area:'Dining room',requiredAccessTags:['step-free'],requests,requestsAcknowledged:true}

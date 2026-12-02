@@ -14,6 +14,7 @@ import {deviceFence} from './shared-device'
 import {executeHandover} from './handover'
 import {createInventory} from './seat-inventory'
 import {saveOnboarding} from './onboarding'
+import {validateGuestProfile} from './guest-profile.mjs'
 import {saveVenueDiscovery} from './venue-discovery'
 import {serviceInput} from './service-input'
 import {executeServiceNotes,normalizePreorders} from './service-notes'
@@ -142,6 +143,13 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
   const name=text(p.name,'Venue name',120),timezone=text(p.timezone,'Timezone',80)
   try{new Intl.DateTimeFormat('en',{timeZone:timezone}).format()}catch{fail(400,'Use an IANA timezone such as America/New_York.')}
   if(s.services.length&&timezone!==s.venue.timezone)fail(409,'Keep the venue timezone after creating a service; existing services retain their instants.')
+  if(p.guestProfile!==undefined){
+   if(!s.venue.guestProfile||!p.guestProfile||typeof p.guestProfile!=='object'||Array.isArray(p.guestProfile))fail(400,'Open the public reservation details before editing them.')
+   const {about,hours,offers}=p.guestProfile
+   const guestProfile={...s.venue.guestProfile,about,hours,offers}
+   try{validateGuestProfile(guestProfile)}catch(error){fail(400,(error as Error).message)}
+   s.venue.guestProfile=guestProfile
+  }
   result=s.venue={...s.venue,name,timezone};break
  }
  case 'server.save':case 'server.break':case 'section.save':case 'kitchen.save':{result=executeStaffing(s,actor,command,p,now);break}

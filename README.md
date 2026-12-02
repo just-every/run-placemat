@@ -25,13 +25,17 @@ To start it again later, run `cd run-placemat && rer dev`.
 
 If you already cloned Placemat to edit it, run `rer dev` from the checkout root to start the branch you are working on. See [Recover a local launch](RUN-LOCALLY.md#recover-a-local-launch) if a runtime download fails.
 
-The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. The runner can print the same private sign-in link twice. Keep both copies private. Local development sends no email. A fresh installation is empty.
+The first run installs dependencies, applies every D1 migration and creates a local review owner. Give it up to ten minutes. Open the printed `RER_OPEN` link on this computer, check the owner on **Finish setup**, tick its confirmation and click **Finish setup**. You arrive at `/app`. The runner can print the same private sign-in link twice. Keep both copies private. Local development sends no email. A standard installation starts empty.
 
 If `rer` is not on your shell's PATH after installation, run `export PATH="$HOME/.local/bin:$PATH"`. Start again with `rer dev` in the `run-placemat` folder; it resumes a partial launch. The saved port is printed as `RER_READY`; use that address throughout, not a guessed port. Stop with `rer dev --stop` or Ctrl-C.
 
 For an installation belonging to a real person, run `npx -y @runeditrun/rer setup just-every/run-placemat` in place of the one line and answer its owner-email prompt, then `cd run-placemat && rer dev`. Setup preserves existing data on reruns. `rer dev --as admin` and `rer dev --as member` provide local manager and read-only personas; `rer dev --as signed-out` opens the guest view. Return to the owner with `rer dev --as owner`.
 
 ## Adapt it for a business
+
+Give `rer setup --answers FILE --non-interactive` a private JSON file inside the checkout with `OWNER_EMAIL` and a `company` object. Placemat uses the trading name, timezone, public contact details, description, weekly hours and dining option names. For example, `hours.fri` can be `["12:00-14:30", "17:00-22:00"]`. Only include details you want guests to see.
+
+The claimed installation opens the guest booking page. Guests can send a reservation request and save its private conversation link. Staff see the requests in **Group inquiries** and the regular hours in **Services & tables**. Add the actual tables and approve a dated service to open instant reservations. Managers can edit the public description, hours and dining options in **Settings**. Setup leaves saved venue operations intact.
 
 Use the [adaptation guide](docs/ADAPTING.md) to find the booking profile, inventory categories and booking rules, and trace changes through checkout, staff search and export. [Brightpath Physio](examples/brightpath-physio/README.md) is a runnable example for a fictional four-clinic group in Leeds.
 

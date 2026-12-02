@@ -1,0 +1,8 @@
+{
+  "opens": "the guest booking page at /book with reservation requests and restaurant operations at /app",
+  "takes": {
+    "about": { "label": "restaurant description" },
+    "hours": { "label": "weekly opening hours" },
+    "offers": { "label": "dining options (names only)" }
+  }
+}

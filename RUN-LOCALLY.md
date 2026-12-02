@@ -53,7 +53,7 @@ If automatic Node or pnpm downloads fail but the npm registry is reachable,
 run this from the checkout root. The versions match `package.json`.
 
 ```sh
-npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.144 -- rer dev
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.174 -- rer dev
 ```
 
 Use the same prefix for later RER verbs, such as `rer dev --stop`. If another
@@ -66,7 +66,7 @@ Retry in the same checkout with the Python 3 process reaper and run dev in
 the foreground. This preserves the owner and data already created.
 
 ```sh
-python3 scripts/reap-local-processes.py npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.144 -- rer dev --foreground
+python3 scripts/reap-local-processes.py npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.174 -- rer dev --foreground
 ```
 
 RER can print the same private sign-in URL in prose and on the `RER_OPEN`

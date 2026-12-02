@@ -25,8 +25,12 @@ The owner email is required. The local CLI may prompt for it or accept the
 documented owner-email flag. The manifest also declares application branding,
 managed secrets and optional provider settings. The branding hook writes
 `APP_NAME` and `PRIMARY_COLOR` to `src/branding.json` before building. The
-owner-claim step uses the declared owner and setup-token fields. Keep setup
-defaults factual and managed secrets private.
+owner-claim step uses the declared owner and setup-token fields. When given a
+`company` object, rer adds locale, currency and contact to branding and writes
+the declared first content to `src/first-run.json`. The first-run hook saves
+the initial guest profile and timezone with an installer audit on an untouched
+venue. The owner still reviews and acknowledges restaurant booking policies in
+Settings. Keep setup defaults factual and managed secrets private.
 
 To adapt the customer booking journey with a separate profile, follow the
 [adaptation guide](docs/ADAPTING.md). Setup branding and the booking profile

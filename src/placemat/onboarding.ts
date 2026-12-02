@@ -23,7 +23,7 @@ export function saveOnboarding(s:State,actor:Actor,p:any,now:string){
  if(bookingDefaults.online.inquiryAbove!==bookingDefaults.online.maxParty)fail(400,'Set the online inquiry threshold equal to the maximum party size so every size has a route.')
  const version=(s.venue.setup?.version??0)+1
  const setup:RestaurantSetup={legalName:text(p.legalName,'Legal name',200),address:text(p.address,'US address',500),phone:'+1'+phone,email,website,logo,currency:'USD',bookingDefaults,version,acknowledgment:{actor:actor.id,at:now,version,rules:structuredClone(bookingDefaults)}}
- s.venue={name,timezone,setup};return s.venue
+ s.venue={...s.venue,name,timezone,setup};return s.venue
 }
 /** Only intentionally public restaurant contact/branding fields cross guest doors. */
 export function publicVenue(venue:State['venue']){

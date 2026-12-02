@@ -1,5 +1,6 @@
 import {fail,id,number,text,type Actor,type Booking,type State} from './model'
 import {instant,bookingFit,serviceBy} from './availability'
+import {localResolver} from './local-time'
 import {checkBookingRules,defaultRule,ruleFor} from './booking-rules'
 import {accessTags} from './assignments'
 import {searchTables} from './reservation-search'
@@ -48,7 +49,11 @@ export async function publicCreateInquiry(db:D1Database,p:any){
  const {requiredArea,requiredAccessTags}=searchTables(s,p.requiredArea,p.requiredAccessTags)
  const serviceId=p.serviceId===undefined||p.serviceId===''?undefined:text(p.serviceId,'Service',100)
  if(serviceId){const service=serviceBy(s,serviceId);if(service.status!=='published'||service.closedAt||service.endAt<=now)fail(409,'Choose an open published service.')}
- const requestedStartAt=p.requestedStartAt===undefined||p.requestedStartAt===''?undefined:instant(p.requestedStartAt,'Requested start')
+ const local=p.requestedLocalStart
+ if(local!==undefined&&(typeof local!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)||p.requestedStartAt!==undefined))fail(400,'Choose one requested date and time.')
+ const requestedStartAt=typeof local==='string'
+  ?localResolver(s.venue.timezone)(local.slice(0,10),local.slice(11)).at
+  :p.requestedStartAt===undefined||p.requestedStartAt===''?undefined:instant(p.requestedStartAt,'Requested start')
  if(requestedStartAt&&requestedStartAt<=now)fail(400,'Choose a future requested time.')
  if(requestedStartAt&&serviceId){const service=serviceBy(s,serviceId);if(requestedStartAt<service.startAt||requestedStartAt>=service.endAt)fail(400,'Choose a requested time within the service.')}
  if(typeof p.email!=='string'||!p.email.trim())fail(400,'Email is required for an online inquiry.')

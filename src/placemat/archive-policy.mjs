@@ -16,6 +16,7 @@ import {validateGuestMerges} from './guest-merge-archive.mjs'
 import {validSegmentCriteria} from './guest-segment-criteria.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
+import {validateGuestProfile} from './guest-profile.mjs'
 import {validateVenueDiscovery} from './venue-discovery-fields.mjs'
 import {validatePayments} from './payment-archive.mjs'
 function validateSocialBookingLinks(state){
@@ -129,7 +130,7 @@ async function validateCheckMatches(read,state,guests,merges){
 export default {
  product:'hospitality/placemat',
  // BOOK-002/DATA-003: analytics keys are write-only secrets and never leave the installation; a restore needs them entered again.
- excludeTables:['agent_door_relay','pm_group_guest_codes','pm_feedback_settings','pm_feedback_credentials','pm_diner_mail_limits','pm_diner_sessions','pm_diner_challenges','pm_payment_operation_custody','pm_report_schedules','pm_report_deliveries','pm_stripe_merchant','pm_stripe_collection_custody','pm_reservation_requests','pm_integration_keys','pm_integration_limits','pm_integration_audit','pm_integration_events','pm_integration_subscriptions','pm_integration_deliveries','pm_booking_holds','pm_guest_sms_links','pm_fee_credentials','pm_booking_management','pm_group_invites','pm_group_links','pm_group_admins','pm_group_tokens','pm_group_home','pm_group_benchmark','pm_host_pins','pm_host_devices','pm_host_security_events','pm_agent_keys','pm_public_limits','pm_assertions','pm_analytics_keys','pm_analytics_results'],
+ excludeTables:['rer_first_run','agent_door_relay','pm_group_guest_codes','pm_feedback_settings','pm_feedback_credentials','pm_diner_mail_limits','pm_diner_sessions','pm_diner_challenges','pm_payment_operation_custody','pm_report_schedules','pm_report_deliveries','pm_stripe_merchant','pm_stripe_collection_custody','pm_reservation_requests','pm_integration_keys','pm_integration_limits','pm_integration_audit','pm_integration_events','pm_integration_subscriptions','pm_integration_deliveries','pm_booking_holds','pm_guest_sms_links','pm_fee_credentials','pm_booking_management','pm_group_invites','pm_group_links','pm_group_admins','pm_group_tokens','pm_group_home','pm_group_benchmark','pm_host_pins','pm_host_devices','pm_host_security_events','pm_agent_keys','pm_public_limits','pm_assertions','pm_analytics_keys','pm_analytics_results'],
  exportRow(table,row){
   if(table==='pm_group_guests')return {...row,preferences:0,visits:0,rebooking:0}
   if(table==='pm_guest_sms_permissions')return {...row,historical:1}
@@ -189,6 +190,7 @@ export default {
   validateSocialBookingLinks(s)
   await validateReturnOffers(read,s,guests)
   validateOnboarding(s)
+  if(s.venue.guestProfile!==undefined)validateGuestProfile(s.venue.guestProfile)
   validateGuestSegments(s.guestSegments)
   validateVenueDiscovery(s.discovery)
   if(s.schedules!==undefined){

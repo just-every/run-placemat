@@ -1,7 +1,8 @@
 import { fontHead } from '../base/font-head'
 import { themeFrame } from '../base/theme-frame'
 import branding from '../branding.json'
-import type { Actor } from './model'
+import type { Actor, State } from './model'
+import { weekdays } from './guest-profile.mjs'
 import type { BookingProfile } from './booking-profile'
 import { bookFrameHeaders, embedOrigin, isWidgetRequest } from './embed'
 import type { SocialBookingLink } from './social-booking-links'
@@ -78,8 +79,29 @@ const nav: [string, string, string][] = [
   ['settings', 'Settings', '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>'],
 ]
 
+function reservationDetails(venue: State['venue'], hasService: boolean) {
+  const profile = venue.guestProfile
+  if (!profile) return ''
+  const { address, phone, email, website } = venue.setup ?? profile
+  const contacts = [address, phone, email].filter((value): value is string => !!value)
+  const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const hours = weekdays.flatMap((day, index) => {
+    const ranges = profile.hours?.[day]
+    return ranges ? [`<li>${dayNames[index]}: ${ranges.length ? escape(ranges.join(', ')) : 'Closed'}</li>`] : []
+  })
+  return `<section class="card" aria-label="About the restaurant">
+    ${profile.about ? `<p>${escape(profile.about)}</p>` : ''}
+    ${contacts.length ? `<p>${contacts.map(escape).join(' · ')}</p>` : ''}
+    ${website ? `<p><a href="${escape(website)}">Restaurant website</a></p>` : ''}
+    ${hours.length ? `<h2>Opening hours</h2><ul>${hours.join('')}</ul>` : ''}
+    ${profile.offers?.length ? `<h2>Dining options</h2><ul>${profile.offers.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : ''}
+    ${hasService ? '' : '<p>Instant reservations are unavailable. Send a request for the restaurant to review.</p>'}
+    <p><a class="button-link" href="/inquiry?reservation=1">Request a table</a></p>
+  </section>`
+}
+
 /** Authentication and first-run setup are enforced by the caller. */
-export async function productPage(request: Request, env: { PLACEMAT_BOOKING_PROFILE?: BookingProfile }, actor?: Actor, embedOrigins: string[] = [], socialLink?: SocialBookingLink|null): Promise<Response> {
+export async function productPage(request: Request, env: { PLACEMAT_BOOKING_PROFILE?: BookingProfile }, actor?: Actor, embedOrigins: string[] = [], socialLink?: SocialBookingLink|null, booking?: { venue: State['venue']; hasService: boolean }): Promise<Response> {
   const url = new URL(request.url), publicPage = url.pathname === '/book'
   // BOOK-002: the widget variant renders only for a website on the owner's allowlist; it carries no staff link or data.
   const widget = publicPage && isWidgetRequest(url)
@@ -93,6 +115,9 @@ export async function productPage(request: Request, env: { PLACEMAT_BOOKING_PROF
   const staffPreloads = `<link rel="preload" href="/api/state" as="fetch" crossorigin>${editor ? '<link rel="preload" href="/auth/operators" as="fetch" crossorigin>' : ''}<link rel="preload" href="/brand/empty-room.svg" as="image">`
   const profile = env.PLACEMAT_BOOKING_PROFILE
   const brand = profile ?? branding
+  const configured = !profile && !widget && !unavailable && booking?.venue.guestProfile ? booking : undefined
+  const details = configured ? reservationDetails(configured.venue, configured.hasService) : ''
+  const requestsOnly = configured && !configured.hasService && !socialLink
   const heading = escape(profile?.heading ?? 'Book a table')
   const intro = escape(profile?.intro ?? 'Choose a service and a time for your visit.')
   const dining = profile?.showDiningOptions ?? true
@@ -106,13 +131,13 @@ export async function productPage(request: Request, env: { PLACEMAT_BOOKING_PROF
     : unavailable
     ? `<main class="booking-shell">${frame.brand}<h1>Booking link unavailable</h1><p>This social booking link is no longer available. You can still book directly with the venue.</p><p><a href="/book">Open the direct booking page</a></p>${socialLink ? '<div id="notice" role="status" aria-live="polite"></div><div id="public-content"></div>' : ''}</main>`
     : publicPage
-    ? `<main class="booking-shell">${frame.brand}<h1>${heading}</h1><p id="venue-line">${intro}</p><div id="notice" role="status" aria-live="polite">Loading available services…</div>${dining ? '<p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a> · <a href="/venues">Find a venue</a></p>' : ''}<div id="public-content"></div>${dining ? '<section class="panel" id="public-reviews" aria-label="Guest reviews"></section>' : ''}<noscript><p>Enable JavaScript to check live availability and book your ${escape(profile?.bookingNoun ?? 'table')}.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
+    ? `<main class="booking-shell">${frame.brand}<h1>${heading}</h1><p id="venue-line">${configured ? `${escape(configured.venue.name)} · All times in ${escape(configured.venue.timezone)}` : intro}</p>${details}<div id="notice" role="status" aria-live="polite">${requestsOnly ? '' : 'Loading available services…'}</div>${dining ? '<p><a href="/inquiry">Group and private dining inquiry</a> · <a href="/diner">Your diner account</a> · <a href="/venues">Find a venue</a></p>' : ''}<div id="public-content"></div>${dining ? '<section class="panel" id="public-reviews" aria-label="Guest reviews"></section>' : ''}<noscript><p>Enable JavaScript to check live availability and book your ${escape(profile?.bookingNoun ?? 'table')}.</p></noscript><a class="staff-link" href="/app">Staff sign in</a></main>`
     : `<header class="app-header">${frame.brand}<div class="who"><span>${escape(actor?.name ?? 'Staff')}</span><span class="badge">${escape(actor?.role ?? '')}</span></div><a class="guest-link" href="/book">Guest booking page ↗</a></header>`
       + `<div class="app-layout"><nav class="app-nav" aria-label="Operations">${nav.map(([id, label, paths]) => `<a href="#${id}">${icon(paths)}<span>${escape(label)}</span></a>`).join('')}${actor && ['owner','admin','host'].includes(actor.role) ? `<a href="/preshift">${icon('<path d="M4 3h12v15H4zM7 7h6M7 11h6M7 15h4"/>')}<span>Pre-shift sheet</span></a>` : ''}</nav>`
       + `<main class="app-main"><div class="page-heading"><div><p class="eyebrow">Restaurant operations</p><h1 id="venue-name">${escape(brand.name)}</h1><p id="venue-zone">Loading venue…</p></div><button type="button" class="secondary" data-action="refresh">Refresh</button></div><div id="notice" role="status" aria-live="polite">Loading your venue…</div>`
       + `${section('floor', 'Floor & bookings', 'See the room at a selected time. Seated and booked parties reserve their tables through the listed turn and reset.')}<section id="bookings" class="panel" aria-label="Bookings" hidden><div id="bookings-list"></div></section>${section('services', 'Services & tables', 'Set the room, service hours and capacity. Prepare a publication for a person to approve.')}${section('waitlist', 'Waitlist', 'Keep the queue together and seat a party when capacity becomes available.')}${section('inquiries', 'Group inquiries', 'Review guest requests and exact offers; conversion requires explicit guest acceptance.')}${section('guests', 'Guest history', 'Keep useful notes beside a guest’s previous visits.', '<div id="guest-segments"></div>')}${section('approvals', 'Approvals & reminders', 'Review the exact plan before applying it. Approved reminders are exported for your own sender.')}${section('move-in', 'Move in', 'Preview a CSV import, review its plan, then apply it explicitly.')}${section('reports', 'Reservation reports', 'Filter covers and open the reservations behind each total.')}${section('settings', 'Venue & access', 'Manage the venue, delegated preparation and portable data.')}<noscript><p>Enable JavaScript to use live restaurant operations.</p></noscript></main></div>`
   const frameHeaders = widget ? bookFrameHeaders(embedOrigins) : { 'frame-ancestors': "'none'", 'x-frame-options': 'DENY' }
-  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${publicPage ? heading : 'Operations'} · ${escape(brand.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css">${(widget && !allowed) || socialLink === null ? '' : '<script type="module" src="/placemat.js"></script>'}${publicPage ? '' : staffPreloads}</head><body data-page="${publicPage ? 'public' : 'staff'}"${profile ? ` data-booking-profile="${escape(JSON.stringify(profile))}"` : ''}${allowed ? ` data-embed-origin="${escape(host)}"` : ''}${socialLink ? ` data-social-link-id="${escape(socialLink.id)}"` : ''}${socialLink?.revokedAt ? ' data-checkout-recovery-only' : ''}${editor ? ' data-editor' : ''}>${body}</body></html>`, { status: unavailable ? 410 : 200, headers: {
+  return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${publicPage ? heading : 'Operations'} · ${escape(brand.name)}</title>${fontHead}${frame.head}<link rel="stylesheet" href="/plan.css"><link rel="stylesheet" href="/placemat.css">${(widget && !allowed) || socialLink === null ? '' : '<script type="module" src="/placemat.js"></script>'}${publicPage ? '' : staffPreloads}</head><body data-page="${publicPage ? 'public' : 'staff'}"${profile ? ` data-booking-profile="${escape(JSON.stringify(profile))}"` : ''}${allowed ? ` data-embed-origin="${escape(host)}"` : ''}${socialLink ? ` data-social-link-id="${escape(socialLink.id)}"` : ''}${socialLink?.revokedAt ? ' data-checkout-recovery-only' : ''}${requestsOnly ? ' data-requests-only' : ''}${editor ? ' data-editor' : ''}>${body}</body></html>`, { status: unavailable ? 410 : 200, headers: {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
     'content-security-policy': `default-src 'self'; img-src 'self' data:; script-src 'self'; ${frame.policy}; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors ${widget ? frameHeaders['frame-ancestors'] : "'none'"}; form-action 'self'`,
     ...(frameHeaders['x-frame-options'] ? { 'x-frame-options': frameHeaders['x-frame-options'] } : {}),

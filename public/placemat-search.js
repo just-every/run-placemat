@@ -251,6 +251,11 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const initial={date:validDay?date:today(),partySize:Number.isInteger(partySize)&&partySize>=1&&partySize<=500?partySize:defaultParty,area:'',requiredAccessTags:[],experienceId:experience?.id??'',ticketClassId:experience?.ticketClasses[0]?.id??''};
     query??=initial;
     if(await checkout.recover())return true;
+    if(document.body.hasAttribute('data-requests-only')&&!bootstrap.services.some(service=>Date.parse(service.endAt)>Date.now())){
+      root.innerHTML='';
+      notice('');
+      return true;
+    }
     if(experienceId&&!experience){
       query=initial;
       selected=undefined;

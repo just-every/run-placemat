@@ -9,12 +9,15 @@ import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
-import { setupStateResponse } from './base/setup-state'
+import { admitted, setupStateResponse } from './base/setup-state'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { placematResponse } from './placemat/http'
 import { unframeable } from './placemat/embed'
 import { seedDemo } from './demo'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyFirstRun } from './placemat/first-run'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -28,14 +31,19 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+const worker = {
   async scheduled(_event, env, execution) {
     execution.waitUntil(Promise.all([runReportSchedules(runtimeBindings(env),new Date(_event.scheduledTime)),runFeedbackSurveys(runtimeBindings(env),new Date(_event.scheduledTime))]))
   },
   async fetch(request, env, execution) {
     return unframeable(request, await respond(request, env, execution))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, typeof worker>(withFirstRun<Bindings, typeof worker>(worker, {
+  content: (firstRun as { content?: FirstRunContent }).content,
+  apply: applyFirstRun,
+}), { seed: seedDemo })
 
 // BOOK-002: only the allowlisted /book?embed=1 widget may be framed; unframeable() guards every other response.
 async function respond(request: Request, env: Bindings, execution: ExecutionContext): Promise<Response> {
@@ -54,7 +62,14 @@ async function respond(request: Request, env: Bindings, execution: ExecutionCont
   // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
   const state = await setupStateResponse(request, runtimeBindings(env))
   if (state) return state
-  const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+  const { pathname } = new URL(request.url)
+  if (pathname === '/' && bindings.RER_DEMO !== '1' && ['GET', 'HEAD'].includes(request.method) && admitted(request, bindings.AUTH_ORIGIN)) {
+    const configured = await bindings.DB.prepare(`SELECT 1 FROM pm_state
+      WHERE json_type(data, '$.venue.guestProfile') = 'object'
+      AND EXISTS (SELECT 1 FROM oa_bootstrap WHERE singleton = 1)`).first()
+    if (configured) return new Response(null, { status: 303, headers: { location: '/book', 'cache-control': 'no-store' } })
+  }
+  const lobby = await lobbyResponse(request, bindings, identity)
   if (lobby) return lobby
   return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
 }

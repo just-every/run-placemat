@@ -9,13 +9,13 @@ export function renderInquiries({root,state,people,actor,guest,api,esc,field,sel
   const services=state.services.filter(s=>s.status==='published'&&!s.closedAt).map(s=>[s.id,s.name]);
   const arrival=i.offer?.startAt||i.requestedStartAt||state.services.find(s=>s.id===i.serviceId)?.startAt||state.services[0]?.startAt||new Date().toISOString();
   return `<form data-inquiry-command="inquiry.assign"><div class="form-grid">${select('Inquiry owner','ownerId',assignees,i.ownerId)}${field('Reply due (venue time)','replyDueAt','datetime-local',localTime(i.replyDueAt),'required')}<button>Assign inquiry</button></div></form>
-    <form data-inquiry-command="inquiry.reply"><div class="form-grid">${field('Offer message','message','text','','required maxlength="2000"')}${select('Offer service','serviceId',services,i.serviceId||'')}${field('Offered arrival (venue time)','startAt','datetime-local',localTime(arrival),'required')}<p class="help">The exact offer preserves required area/access and previews a fitting turn.</p><button>Post exact offer</button></div></form>
+    ${services.length?`<form data-inquiry-command="inquiry.reply"><div class="form-grid">${field('Offer message','message','text','','required maxlength="2000"')}${select('Offer service','serviceId',services,i.serviceId||'')}${field('Offered arrival (venue time)','startAt','datetime-local',localTime(arrival),'required')}<p class="help">The exact offer preserves required area/access and previews a fitting turn.</p><button>Post exact offer</button></div></form>`:'<p class="help">Publish a service before making an exact offer.</p>'}
     ${i.offer&&i.acceptedOfferVersion===i.offer.version?'<form data-inquiry-command="inquiry.convert"><button>Convert accepted offer</button></form>':''}
     <form data-inquiry-command="inquiry.close"><button class="secondary">Close inquiry</button></form>`;
  }
  root.innerHTML=(state.inquiries||[]).slice().reverse().map(i=>`<article class="card" data-inquiry-id="${esc(i.id)}">
    <h3>${esc(guest(i.guestId)?.name||'Erased guest')} · ${i.partySize} guests</h3>
-   <p>${esc(i.status)} · Owner: ${esc(owner(i.ownerId))}<br>Reply due: ${esc(time(i.replyDueAt))}</p>
+   <p>${esc(i.status)} · Owner: ${esc(owner(i.ownerId))}<br>Reply due: ${esc(time(i.replyDueAt))}${i.requestedStartAt?`<br>Requested arrival: ${esc(time(i.requestedStartAt))}`:''}</p>
    <p>Required area: ${esc(i.requiredArea||'Any available')}<br>Required access: ${esc(i.requiredAccessTags.join(', ')||'None recorded')}</p>
    ${requestSummary(i.requests,esc)}
    ${i.messages.map(m=>`<p><strong>${m.author==='venue'?'Venue':'Guest'}</strong> · ${esc(time(m.at))}<br>${esc(m.message)}</p>`).join('')}
