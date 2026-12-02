@@ -50,6 +50,7 @@ export type SevenRoomsRow={entity:SevenRoomsEntity;row:number;id:string}
 export type SevenRoomsClient=SevenRoomsRow&{
  name:string;email:string;phone:string;notes:string;tags:string[];marketing?:string;visits?:number;vip:boolean
 }
+export type ClientIdentity=Pick<SevenRoomsClient,'id'|'name'|'email'|'phone'>
 export type SevenRoomsReservation=SevenRoomsRow&{
  client:string;name:string;email:string;phone:string;date:string;at?:string;offset?:string;service:string;
  tables:string[];covers:number;status:SevenRoomsStatus;sourceStatus:string;notes:string;tags:string[];bookedBy:string
@@ -76,6 +77,7 @@ function validContact(email:string,phone:string){
 function readRows<F extends string,T extends SevenRoomsRow>(
  csv:string, entity:SevenRoomsEntity, fields:Record<F,string[]>, required:F[][], mapping:unknown, venue:string,
  report:Report, convert:(get:(field:F)=>string,row:SevenRoomsRow,issue:(code:string,reason:string,field?:F)=>void)=>T,
+ inspect?:(get:(field:F)=>string,row:SevenRoomsRow)=>void,
 ){
  const [header,...rows]=parseCsv(csv,128,sevenRoomsLimits)
  if(!header)throw new Problem(400,`Choose a SevenRooms ${entity} CSV with a header.`)
@@ -103,10 +105,13 @@ function readRows<F extends string,T extends SevenRoomsRow>(
   const row={entity,row:line,id:get('id' as F)}
   const issue=(code:string,reason:string,field?:F)=>report(detail(row,code,reason,field===undefined?undefined:header.cells[columns.get(field)??-1]))
   try{
-   if(cells.length!==headings.length)skip('COLUMN_COUNT','The row has a different number of fields from the header.')
-   if(row.id.length>160)skip('SOURCE_ID_LIMIT','The source ID exceeds 160 characters.')
    const rowVenue=get('venue' as F)
    if(rowVenue&&sourceName(rowVenue)!==sourceName(venue))skip('OTHER_VENUE','This row belongs to a different source venue.')
+   // Preserve the invalid-record diagnostic for a wholly empty CSV record.
+   if(columns.has('venue' as F)&&!rowVenue&&cells.some(cell=>cell.trim()))skip('MISSING_VENUE','The venue column is blank. Confirm the source venue for this row.')
+   if(cells.length!==headings.length)skip('COLUMN_COUNT','The row has a different number of fields from the header.')
+   if(row.id.length>160)skip('SOURCE_ID_LIMIT','The source ID exceeds 160 characters.')
+   inspect?.(get,row)
    accepted.push(convert(field=>field==='notes'?value(field):get(field),row,issue))
    cells.forEach((cell,index)=>{
     if(cell.trim()&&!mapped.has(index))report(detail(row,'UNMAPPED_FIELD','The populated source field has no mapping and was omitted.',header.cells[index]||`Column ${index+1}`))
@@ -120,7 +125,8 @@ function readRows<F extends string,T extends SevenRoomsRow>(
 }
 
 export function readSevenRoomsClients(csv:string,mapping:unknown,venue:string,report:Report){
- return readRows<keyof typeof clientFields,SevenRoomsClient>(csv,'clients',clientFields,[['name','first','last']],mapping,venue,report,(get,row,issue):SevenRoomsClient=>{
+ const identities:ClientIdentity[]=[]
+ const rows=readRows<keyof typeof clientFields,SevenRoomsClient>(csv,'clients',clientFields,[['name','first','last']],mapping,venue,report,(get,row,issue):SevenRoomsClient=>{
   const status=get('status').toLowerCase()
   if(['deleted','archived','erased','inactive'].includes(status))skip('INACTIVE_CLIENT','A deleted, archived, erased or inactive guest profile stays inactive.')
   if(status&&!['active','current'].includes(status))skip('UNKNOWN_CLIENT_STATUS','This client status has no confirmed mapping.')
@@ -138,7 +144,11 @@ export function readSevenRoomsClients(csv:string,mapping:unknown,venue:string,re
   const marketing=get('marketing')
   if(marketing)issue('EMAIL_STATUS_ONLY','The source marketing status is preserved on the profile. This export does not activate email sending permission.','marketing')
   return {...row,name,email,phone,notes,tags,...marketing&&{marketing},...visits!==undefined&&{visits},vip}
+ },(get,row)=>{
+  // Omitted profiles still count when deciding whether a reservation contact identifies one person.
+  identities.push({id:row.id,name:get('name')||[get('first'),get('last')].filter(Boolean).join(' '),email:get('email'),phone:get('phone')})
  })
+ return {...rows,identities}
 }
 
 const statuses:Record<string,SevenRoomsStatus>={

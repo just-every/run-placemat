@@ -12,19 +12,27 @@ if(!origin||!sessionFile||!venue||!clients||!reservations){
  process.exit(2)
 }
 
+async function readCsv(path){
+ const bytes=await readFile(path)
+ try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
+ catch{throw Error('The CSV is not valid UTF-8. Export or convert the source file to UTF-8 before previewing it.')}
+}
+
 try{
  const target=new URL(origin)
  if(target.origin!==origin||!(target.protocol==='https:'||target.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(target.hostname))){
   throw Error('Use the installation origin with HTTPS, or loopback HTTP for local rehearsal.')
  }
  const [clientCsv,reservationCsv,cookie,configuration]=await Promise.all([
-  readFile(clients,'utf8'),readFile(reservations,'utf8'),readFile(sessionFile,'utf8'),mapping?readFile(mapping,'utf8'):undefined,
+  readCsv(clients),readCsv(reservations),readFile(sessionFile,'utf8'),mapping?readFile(mapping,'utf8'):undefined,
  ])
+ const cookieHeader=cookie.trim()
+ if(/[^\x20-\x7e]/.test(cookieHeader))throw Error('Use one Cookie header value in the private session file.')
  const {columns,services,tables}=configuration?JSON.parse(configuration):{}
  const started=performance.now()
  const response=await fetch(new URL('/api/import/sevenrooms/'+(confirm?'apply':'dry-run'),target),{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(120_000),
-  headers:{'Content-Type':'application/json',Origin:target.origin,Cookie:cookie.trim()},
+  headers:{'Content-Type':'application/json',Origin:target.origin,Cookie:cookieHeader},
   body:JSON.stringify({sourceVenue:venue,clients:clientCsv,reservations:reservationCsv,columns,services,tables,confirm}),
  })
  const body=await response.json()

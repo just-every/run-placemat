@@ -78,7 +78,7 @@ export function assertTablesReady(s:State,tableIds:string[],except?:string){
  if(s.bookings.some(b=>b.id!==except&&b.needsBussing&&b.tableIds.some(id=>tableIds.includes(id))))fail(409,'A selected table still needs bussing. Staff must record clearing and ready before seating another party.')
 }
 
-function fit(s:State,b:Booking,now:string,seating:boolean) {
+export function checkServiceStatusFit(s:State,b:Booking,now:string,seating:boolean) {
  const service=s.services.find(v=>v.id===b.serviceId)??fail(404,'Service not found.')
  if(service.status!=='published'||service.closedAt)fail(409,'Choose an open, published service before seating this party.')
  assertInventory(s,b.tableIds,b.setupStartAt??b.startAt,occupiedEndAt(b,now),b.source)
@@ -162,7 +162,7 @@ export function executeServiceStatus(s:State,actor:Actor,p:any,now:string) {
   checkStaffing(s,[{...b,status:after.bookingStatus}],now,new Set(),true)
  }
  const reacquiring=['booked','seated'].includes(after.bookingStatus)&&!['booked','seated'].includes(before.bookingStatus)
- if(reacquiring||after.needsBussing&&(!before.needsBussing||before.floorStatus==='ready'))fit(s,{...b,status:after.bookingStatus},now,after.needsBussing||after.bookingStatus==='seated')
+ if(reacquiring||after.needsBussing&&(!before.needsBussing||before.floorStatus==='ready'))checkServiceStatusFit(s,{...b,status:after.bookingStatus},now,after.needsBussing||after.bookingStatus==='seated')
  // All validation completes before changing the booking or its append-only log.
  if(newlySeating||b.status==='seated'&&!history.length)recordServing(b,servingFor(s,b.serviceId,b.tableIds),actor.id,now,'seated',reason,true)
  b.status=after.bookingStatus;b.needsBussing=after.needsBussing

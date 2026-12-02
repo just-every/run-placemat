@@ -264,6 +264,11 @@ covers one venue and has no customer data. Header overrides let the agent use
 original CSVs when report variants label their columns differently.
 [SevenRooms API documentation](https://api-docs.sevenrooms.com/)
 
+The SevenRooms cutover is blocked pending a rehearsal with redacted files from
+real venue downloads. Preserve the original headings, cell formats, status and
+consent values when redacting. The 977-row rehearsal establishes the counts
+for the synthetic fixture only.
+
 ### Review and apply
 
 Configure the destination venue's IANA timezone and publish the destination
@@ -274,7 +279,7 @@ origin. Placemat preparation keys have no move-in authority.
 
 Post JSON to `/api/import/sevenrooms/dry-run` with `sourceVenue`, `clients` and
 `reservations`. Pass the CSV file contents as strings. Use a stable source
-venue name across runs. A populated Venue column is checked against that name.
+venue name across runs. When a Venue column is present, each carried row must name the selected venue. When the column is absent, confirm the file came from that venue before previewing it.
 Review the counts, the row-level exceptions and any planned live allocations.
 Then post the same payload to `/api/import/sevenrooms/apply` with `confirm` set
 to the review's fingerprint. Apply commits the reviewed subset in one
@@ -331,6 +336,13 @@ heading variants. An explicit mapping selects the heading when several match.
 | Duplicate rows or an archived, deleted or erased profile | The receipt identifies the row and why it did not create another record. Conflicting rows for one stable source ID require reconciliation. |
 | Unsupported populated columns, including attachments and source confirmation URLs | Column and row in the field exception report. The importer does not retrieve those resources. |
 | Standalone floor plans, waitlist and staff access | Outside the documented client and reservation reports. Source account credentials and booking-management links remain with SevenRooms. |
+
+Reservation contacts and names must agree with their referenced source client
+where both reports supply them. Without a client ID, a contact shared with an
+omitted profile can leave the reservation unresolved. The receipt lists the row
+for review. On replay the receipt shows the current table IDs and cover count,
+and flags changes to the source assignment. Erasure or a changed outcome
+requires a fresh preview.
 
 A guest already in Placemat keeps current profile edits. A changed source row
 under the same ID is reported for reconciliation. An identical re-upload

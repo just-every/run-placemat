@@ -58,7 +58,7 @@ function evaluate(state:State,guests:Guest[],criteria:SegmentCriteria,now:Date) 
  for (const guest of guests) {
   const visits = visitsByGuest.get(guest.id)!
   for (const visit of guest.history ?? []) {
-   if (visit.status === 'completed') record(visits,Date.parse(visit.date))
+   if (visit.status === 'completed') record(visits,Date.parse(visit.sevenRooms?.localDate??visit.date))
   }
   const days = visits.latestDay === null ? null : (today - visits.latestDay) / dayMs
   const reasons:string[] = [],misses:string[] = []

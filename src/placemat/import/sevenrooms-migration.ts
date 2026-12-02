@@ -1,4 +1,5 @@
 import { Problem, type Actor, type Booking, type Guest, type GuestFieldProvenance, type SevenRoomsReservationDetails, type State } from '../model'
+import { checkServiceStatusFit } from '../service-status'
 import { checkBookingSlot } from '../availability'
 import { ruleFor } from '../booking-rules'
 import { checkStaffing, recordServing } from '../staffing-capacity'
@@ -8,17 +9,17 @@ import { guestIdentityHashes, sevenRoomsClientKey, sevenRoomsReservationKey } fr
 import { canonicalJson, sha256, type D1ImportContext } from './kit'
 import {
  readSevenRoomsClients, readSevenRoomsReservations, rowIssue, skip, sourceContact, sourceName, UncarriedRow,
- type SevenRoomsClient, type SevenRoomsIssue, type SevenRoomsReservation, type SevenRoomsRow,
+ type ClientIdentity, type SevenRoomsClient, type SevenRoomsIssue, type SevenRoomsReservation, type SevenRoomsRow,
 } from './sevenrooms-csv'
 import { guestChanges } from './write-guests'
 
 type StoredGuest={id:string;version:number;data:string}
-type Client={guest:Guest;prior?:StoredGuest;hashes:string[]}
-type ReservationAssignment=Pick<Booking,'serviceId'|'tableIds'|'startAt'|'endAt'|'status'>
+type Client={source:ClientIdentity;guest:Guest;prior?:StoredGuest;hashes:string[]}
+type ReservationAssignment=Pick<Booking,'serviceId'|'tableIds'|'startAt'|'endAt'|'status'|'partySize'>
 type ReceiptRow={
  row:number;id:string;destinationId:string;placement:'guest'|'booking'|'history';existing:boolean;assignment?:ReservationAssignment
 }
-const assignmentOf=({serviceId,tableIds,startAt,endAt,status}:Booking):ReservationAssignment=>({serviceId,tableIds,startAt,endAt,status})
+const assignmentOf=({serviceId,tableIds,startAt,endAt,status,partySize}:Booking):ReservationAssignment=>({serviceId,tableIds,startAt,endAt,status,partySize})
 const action='import.sevenrooms'
 const terminal=new Set<Booking['status']>(['completed','cancelled','no-show'])
 const hash=(value:unknown)=>sha256(canonicalJson(value))
@@ -36,7 +37,7 @@ function readMap(value:unknown,name:string):Record<string,string>{
 }
 
 function distinctRows<T extends SevenRoomsRow>(rows:T[],rejected:SevenRoomsIssue[],identity:(row:T)=>string){
- const groups=new Map<string,T[]>(),invalidIds=new Set(rejected.flatMap(row=>row.id?[row.id]:[]))
+ const groups=new Map<string,T[]>(),invalidIds=new Set(rejected.filter(row=>!['OTHER_VENUE','MISSING_VENUE'].includes(row.code)).flatMap(row=>row.id?[row.id]:[]))
  for(const row of rows){
   const key=identity(row),group=groups.get(key)??[]
   group.push(row);groups.set(key,group)
@@ -54,7 +55,7 @@ function distinctRows<T extends SevenRoomsRow>(rows:T[],rejected:SevenRoomsIssue
  return distinct
 }
 
-function clientIdentity(client:SevenRoomsClient){
+function clientIdentity(client:ClientIdentity){
  return client.id||'contact-'+hash([sourceName(client.name),...guestIdentityHashes(client)])
 }
 
@@ -68,14 +69,35 @@ function newGuest(row:SevenRoomsClient,scope:string,sourceId:string,id:string):G
  }
 }
 
-function matchedClient(row:SevenRoomsReservation,clients:Map<string,Client>,byContact:Map<string,Set<string>>){
- if(row.client)return clients.get(row.client)??skip('UNRESOLVED_CLIENT','The referenced client ID was not carried from this client export.')
- const identities=guestIdentityHashes(row)
- if(!identities.length)skip('UNRESOLVED_CLIENT','The reservation has neither a client ID nor a usable contact.')
- const candidates=[...byContact.get(identities[0])??[]].filter(id=>identities.every(key=>byContact.get(key)?.has(id)))
- const matching=candidates.filter(id=>!row.name||sourceName(clients.get(id)!.guest.name)===sourceName(row.name))
- if(matching.length!==1)skip('UNRESOLVED_CLIENT','The reservation name and available contacts did not match exactly one carried client.')
- return clients.get(matching[0])!
+function matchedClient(row:SevenRoomsReservation,clients:Map<string,Client>,byContact:Map<string,Set<ClientIdentity>>){
+ if(row.client){
+  const match=clients.get(row.client)??skip('UNRESOLVED_CLIENT','The referenced client ID was not carried from this client export.')
+  const source=match.source
+  const sourceKeys=guestIdentityHashes(source),supplied=guestIdentityHashes(row)
+  const otherContact=supplied.some(key=>!sourceKeys.includes(key)&&byContact.has(key))
+  if(otherContact||(row.name&&source.name&&sourceName(row.name)!==sourceName(source.name))||
+     (row.email&&source.email&&sourceContact(row.email)!==sourceContact(source.email))||
+     (row.phone&&source.phone&&!guestIdentityHashes({phone:row.phone}).some(key=>sourceKeys.includes(key)))){
+   skip('CONFLICTING_CLIENT','The reservation name or contact conflicts with its referenced source client. Review which client owns it.')
+  }
+  return match
+ }
+ const keys=guestIdentityHashes(row)
+ if(!keys.length)skip('UNRESOLVED_CLIENT','The reservation has neither a client ID nor a usable contact.')
+ const candidates=[...byContact.get(keys[0])??[]].filter(source=>
+  keys.every(key=>byContact.get(key)?.has(source))&&(!row.name||sourceName(source.name)===sourceName(row.name)))
+ const ids=new Set(candidates.map(clientIdentity))
+ const match=ids.size===1?clients.get([...ids][0]):undefined
+ return match??skip('UNRESOLVED_CLIENT','The reservation name and contacts must identify one source client who was carried.')
+}
+
+function matchesAssignment(row:SevenRoomsReservation,assignment:ReservationAssignment,state:State,services:Record<string,string>,tables:Record<string,string>){
+ if(assignment.startAt!==row.at||assignment.status!==row.status||assignment.partySize!==row.covers)return false
+ const service=state.services.find(s=>s.id===assignment.serviceId),key=row.date+' · '+row.service
+ if(Object.hasOwn(services,key)?assignment.serviceId!==services[key]:row.service&&sourceName(service?.name??'')!==sourceName(row.service))return false
+ const assigned=assignment.tableIds.map(id=>state.tables.find(table=>table.id===id))
+ return row.tables.length===assigned.length&&row.tables.every(label=>assigned.some(table=>table&&
+  (Object.hasOwn(tables,label)?table.id===tables[label]:sourceName(table.label)===sourceName(label))))
 }
 
 function liveReservation(row:SevenRoomsReservation,details:SevenRoomsReservationDetails,ledger:State,guestId:string,bookingId:string,
@@ -102,6 +124,10 @@ function liveReservation(row:SevenRoomsReservation,details:SevenRoomsReservation
   const {tables:_,...slot}=fitAt(ledger,service,row.covers,at,tableIds,[],false,'sevenrooms',now)
   const booking:Booking={id:bookingId,guestId,serviceId:service.id,partySize:row.covers,...slot,
    tableIds,status:row.status,source:'sevenrooms',createdAt:now,sevenRooms:details}
+  if(row.status==='seated'){
+   checkServiceStatusFit(ledger,booking,now,true)
+   booking.needsBussing=true
+  }
   const [serving]=checkStaffing(ledger,[booking],now)
   recordServing(booking,serving,actor.id,now,action)
   return booking
@@ -155,7 +181,14 @@ export async function sevenRoomsMoveIn(db:D1Database,input:Record<string,unknown
   const key=sourceContact(email)
   emailCounts.set(key,(emailCounts.get(key)??0)+1)
  }
- const bySource=new Map<string,Client>(),byContact=new Map<string,Set<string>>(),clientRows:ReceiptRow[]=[]
+ const byContact=new Map<string,Set<ClientIdentity>>()
+ for(const source of sourceClients.identities){
+  for(const key of guestIdentityHashes(source)){
+   const matches=byContact.get(key)??new Set<ClientIdentity>()
+   matches.add(source);byContact.set(key,matches)
+  }
+ }
+ const bySource=new Map<string,Client>(),clientRows:ReceiptRow[]=[]
  for(const row of clients){
   const sourceId=clientIdentity(row),key=sevenRoomsClientKey(scope,sourceId),id='sevenrooms_'+key.slice(0,32)
   const identity=guestIdentityHashes(row),hashes=[...identity,key],existing=existingById.get(id)
@@ -164,15 +197,10 @@ export async function sevenRoomsMoveIn(db:D1Database,input:Record<string,unknown
    if(existing&&(existing.guest.mergedInto||existing.guest.sevenRooms?.sourceHash!==rowHash(row)))skip('CLIENT_CHANGED','This source identity has changed or was merged since import. Its existing profile was kept.')
    if(!existing){
     if((emailCounts.get(sourceContact(row.email))??0)>1)skip('SHARED_EMAIL','Distinct source clients share an email. Reconcile them before importing so customers can still book with that address.')
-    const matchKeys=row.email?guestIdentityHashes({email:row.email}):identity
-    if(matchKeys.some(key=>existingByContact.has(key)))skip('EXISTING_CONTACT','A contact belongs to an existing Placemat profile. Review that identity before bringing in this row.')
+    if(identity.some(key=>existingByContact.has(key)))skip('EXISTING_CONTACT','A contact belongs to an existing Placemat profile. Review that identity before bringing in this row.')
    }
-   const entry={guest:existing?structuredClone(existing.guest):newGuest(row,scope,sourceId,id),prior:existing?.prior,hashes}
+   const entry={source:row,guest:existing?structuredClone(existing.guest):newGuest(row,scope,sourceId,id),prior:existing?.prior,hashes}
    bySource.set(sourceId,entry)
-   for(const contact of identity){
-    const matches=byContact.get(contact)??new Set()
-    matches.add(sourceId);byContact.set(contact,matches)
-   }
    clientRows.push({row:row.row,id:sourceId,destinationId:id,placement:'guest',existing:!!existing})
   }catch(error){
    if(!(error instanceof UncarriedRow))throw error
@@ -197,8 +225,8 @@ export async function sevenRoomsMoveIn(db:D1Database,input:Record<string,unknown
    if(previous){
     if(previous.details.sourceHash!==details.sourceHash||previous.guestId!==guest.id)skip('RESERVATION_CHANGED','This source reservation is already present with different details or a different guest. The existing record was kept.')
     destinationId=previous.id;placement=previous.placement;assignment=previous.assignment
-    if(assignment&&(assignment.startAt!==row.at||assignment.status!==row.status)){
-     report({entity:row.entity,row:row.row,id:row.id,code:'NATIVE_BOOKING_CHANGED',reason:'The booking was updated in Placemat. Its current arrival and status were kept.'})
+    if(assignment&&!matchesAssignment(row,assignment,state,services,tables)){
+     report({entity:row.entity,row:row.row,id:row.id,code:'NATIVE_BOOKING_CHANGED',reason:'The current booking differs from the source arrival, status, covers or floor mapping. Its Placemat assignment was kept.'})
     }
    }else if(bookingIds.has(bookingId))skip('EXISTING_RESERVATION','A booking already uses this identity with unavailable source details. It was not recreated.')
    else if(terminal.has(row.status)){
@@ -223,7 +251,11 @@ export async function sevenRoomsMoveIn(db:D1Database,input:Record<string,unknown
  const versions=saved.map(({id,version})=>({id,version}))
  const fingerprint=hash({protocol:1,principal:actor.id,inputHash,version,versions,receipt})
  if(!apply)return {...receipt,fingerprint}
- const replayed=(snapshot:State)=>typeof confirm==='string'&&snapshot.audit.some(entry=>entry.action===action&&entry.id==='sevenrooms-'+confirm&&entry.subject===inputHash)
+ // An old confirmation can acknowledge the same outcome after commit. Erasure,
+ // reassignment or a changed exclusion needs a new review, even without any writes.
+ const outcomes=(rows:ReceiptRow[])=>rows.map(({existing,...outcome})=>outcome)
+ const receiptHash=hash({inputHash,clients:outcomes(clientRows),reservations:outcomes(reservationRows),uncarried,fieldIssues})
+ const replayed=(snapshot:State)=>typeof confirm==='string'&&snapshot.audit.some(entry=>entry.action===action&&entry.id==='sevenrooms-'+confirm&&entry.actor===actor.id&&entry.subject===receiptHash)
  const changes=[...bySource.values()].map(entry=>({...entry,changed:!entry.prior||canonicalJson(entry.guest)!==canonicalJson(JSON.parse(entry.prior.data))}))
  const pending=changes.some(change=>change.changed)||ledger.bookings.length!==state.bookings.length
  if(!pending&&replayed(state))return {...receipt,replayed:true}
@@ -231,7 +263,7 @@ export async function sevenRoomsMoveIn(db:D1Database,input:Record<string,unknown
  if(!pending)return {...receipt,replayed:true}
  const auth=context.authorization.predicate('apply',context.destination)
  const authority=db.prepare(`INSERT INTO pm_assertions(ok) SELECT CASE WHEN (${auth.sql}) THEN 1 ELSE 0 END`).bind(...auth.params??[])
- ledger.audit=[...state.audit,{id:'sevenrooms-'+fingerprint,subject:inputHash,action,actor:actor.id,at:now,
+ ledger.audit=[...state.audit,{id:'sevenrooms-'+fingerprint,subject:receiptHash,action,actor:actor.id,at:now,
   changes:changes.filter(change=>change.changed).map(({guest})=>({kind:'guests',id:guest.id,before:null,after:{imported:true}}))}]
  try{await save(db,ledger,version,[authority,...guestChanges(db,changes,versions)])}
  catch(error){if(error instanceof Problem&&error.status===409&&replayed((await readFloor(db)).state))return {...receipt,replayed:true};throw error}

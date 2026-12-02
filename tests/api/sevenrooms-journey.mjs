@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {installation} from './harness.mjs'
+import {sevenRoomsReconciliation} from './sevenrooms-reconciliation.mjs'
 
 const route='/api/import/sevenrooms'
 export const orchardArrival='2026-12-11T23:00:00.000Z'
@@ -69,8 +70,10 @@ export async function sevenRoomsJourney(){
  try{
   const {service,tables}=await prepareOrchard(h.command),input=await orchardFixtures()
   const result=async(path,payload)=> (await h.api(route+path,payload)).result
+  const unchangedTables=['pm_booking_mail','pm_guest_sms_permissions','pm_diner_accounts','oa_operators',
+   'pm_payment_requests','pm_fee_assessments','pm_refund_charges','pm_refunds','pm_stripe_collections']
   const snapshot=async()=>Object.fromEntries(await Promise.all(
-   ['pm_state','pm_guests','pm_booking_mail','pm_guest_sms_permissions','pm_diner_accounts','oa_operators','pm_integration_events'].map(async name=>
+   ['pm_state','pm_guests','pm_integration_events',...unchangedTables].map(async name=>
     [name,(await h.db.prepare('SELECT * FROM '+name+' ORDER BY rowid').all()).results],
    ),
   ))
@@ -104,9 +107,15 @@ export async function sevenRoomsJourney(){
   checkReceipt(applied)
   assert.equal(h.messages.length,sent)
   const stored=await snapshot()
-  for(const name of ['pm_booking_mail','pm_guest_sms_permissions','pm_diner_accounts','oa_operators'])assert.deepEqual(stored[name],before[name])
+  for(const name of unchangedTables)assert.deepEqual(stored[name],before[name])
   await h.restart()
   const {client,live}=checkOrchard(await h.api('/api/state'),tables)
+  const archive=await h.api('/api/backup')
+  const restored=await installation({origin:'https://restored.example.test'})
+  try{
+   await restored.api('/api/restore',{archive,confirm:'RESTORE'})
+   checkOrchard(await restored.api('/api/state'),tables)
+  }finally{await restored.close()}
   const guestPage=await h.api('/api/guests?search='+encodeURIComponent(client.email))
   assert.equal(guestPage.guests[0].id,client.id)
   assert.equal((await h.api('/api/timeline?date=2026-12-11&source=sevenrooms')).rows.length,4)
@@ -137,6 +146,14 @@ export async function sevenRoomsJourney(){
   const changedContact={...input,clients:input.clients.replaceAll(client.email,'changed@example.com').replaceAll(client.phone,'+1 212 555 0199')}
   const afterErasure=await result('/dry-run',changedContact)
   assert.ok(afterErasure.uncarried.some(row=>row.id==='SR-C0001'&&row.code==='ERASED_IDENTITY'))
+  const other=erased.state.bookings.find(b=>b.sevenRooms?.sourceId==='SR-R00644')
+  const spare=await h.command('table.save',{label:'Spare',seats:4,x:5,y:5})
+  await h.command('booking.move',{bookingId:other.id,tableIds:[spare.id],version:(await h.api('/api/floor-version')).version,reason:'Dining room reassignment'})
+  const moved=await result('/dry-run',input)
+  assert.deepEqual(moved.rows.reservations.find(r=>r.id==='SR-R00644').assignment.tableIds,[spare.id])
+  assert.ok(moved.fieldIssues.some(r=>r.id==='SR-R00644'&&r.code==='NATIVE_BOOKING_CHANGED'))
+  assert.equal(moved.rows.reservations.find(r=>r.id==='SR-R00644').assignment.partySize,other.partySize)
   for(const id of ['SR-R00001','SR-R00643'])assert.ok(afterErasure.uncarried.some(row=>row.id===id&&row.code==='ERASED_RESERVATION'))
  }finally{await h.close()}
+ await sevenRoomsReconciliation()
 }
