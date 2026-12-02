@@ -307,7 +307,7 @@ terminal reservation can be carried with a date-only history entry.
     "clients": { "notes": "Private profile notes" },
     "reservations": { "status": "Status (4-tier)", "time": "Local Time" }
   },
-  "services": { "2026-12-04 · Dinner": "destination-service-id" },
+  "services": { "2026-12-11 · Dinner": "destination-service-id" },
   "tables": { "Table 3": "destination-table-id" }
 }
 ```

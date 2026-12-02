@@ -330,7 +330,7 @@
       "executable": false
     },
     "docs/MOVE-IN.md": {
-      "sha256": "c4edbb4ad73684d1c4832f4a7056428ef0382063fcad00a894e1f7c7293871b2",
+      "sha256": "8113b75c843cd26431e8778af1297e126efc672ad880eadc291a4dd9b0906ccc",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -406,7 +406,7 @@
       "executable": false
     },
     "fixtures/sevenrooms/reservations.csv": {
-      "sha256": "84277e80b4e4d9029c4cb7d52faf5ad5cde3ea5d52abbd0d40b5e7934c57c499",
+      "sha256": "9cd6ac115116ed3f55df9498e5f2bd63f3b88b0569f0d8a3d3ee2aea6d2310ed",
       "executable": false
     },
     "fixtures/tablein-guests.csv": {
@@ -5814,7 +5814,7 @@
       "executable": false
     },
     "tests/api/sevenrooms-journey.mjs": {
-      "sha256": "0afc57e3315bfad9fe4b988ba4e9801cebc0ac48139a3259a1b847b88509f969",
+      "sha256": "e8203f38cfb53a51823b6a0d02491d850f186281591471526bcc470af5f8709a",
       "executable": false
     },
     "tests/api/shared-device-fixture.mjs": {

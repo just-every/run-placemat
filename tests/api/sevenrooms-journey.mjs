@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {installation} from './harness.mjs'
 
 const route='/api/import/sevenrooms'
-export const orchardArrival='2026-12-04T23:00:00.000Z'
+export const orchardArrival='2026-12-11T23:00:00.000Z'
 export const orchardFixtures=async()=>({
  sourceVenue:'Orchard & Tide',
  clients:await readFile(new URL('../../fixtures/sevenrooms/clients.csv',import.meta.url),'utf8'),
@@ -14,7 +14,7 @@ export async function prepareOrchard(command){
  await command('venue.update',{name:'Orchard & Tide',timezone:'America/New_York'})
  const tables=[]
  for(let i=0;i<4;i++)tables.push(await command('table.save',{label:`T${i+1}`,seats:4,x:20+i*20,y:35}))
- const draft=await command('service.save',{name:'Dinner',startAt:orchardArrival,endAt:'2026-12-05T03:00:00.000Z',turnMinutes:90,coverLimit:30})
+ const draft=await command('service.save',{name:'Dinner',startAt:orchardArrival,endAt:'2026-12-12T03:00:00.000Z',turnMinutes:90,coverLimit:30})
  const proposal=await command('proposal.prepare',{kind:'service.publish',plan:{serviceId:draft.id},reason:'Orchard & Tide service before move-in'})
  await command('proposal.approve',{proposalId:proposal.id})
  return {service:draft,tables}
@@ -56,7 +56,7 @@ export function checkOrchard({state,guests},tables){
  ])
  const live=bookings.find(row=>row.sevenRooms.sourceId==='SR-R00643')
  assert.deepEqual([live.guestId,live.source,live.status,live.startAt,live.endAt,live.partySize,live.tableIds,live.sevenRooms.localDate,live.sevenRooms.offset,live.sevenRooms.notes,live.sevenRooms.tags],
-  [client.id,'sevenrooms','booked',orchardArrival,'2026-12-05T00:30:00.000Z',2,[tables[0].id],'2026-12-04','-05:00','Bring a high chair, please.',['First visit']])
+  [client.id,'sevenrooms','booked',orchardArrival,'2026-12-12T00:30:00.000Z',2,[tables[0].id],'2026-12-11','-05:00','Bring a high chair, please.',['First visit']])
  assert.ok(bookings.every(b=>!b.closureEmailConsent&&!b.feedbackEmailConsent&&!b.staffIntake))
  assert.ok(history.some(row=>row.status==='cancelled')&&history.some(row=>row.status==='no-show'))
  assert.ok(history.some(row=>row.date==='2026-11-09'&&row.sevenRooms.sourceId==='SR-R00652'))
@@ -109,7 +109,7 @@ export async function sevenRoomsJourney(){
   const {client,live}=checkOrchard(await h.api('/api/state'),tables)
   const guestPage=await h.api('/api/guests?search='+encodeURIComponent(client.email))
   assert.equal(guestPage.guests[0].id,client.id)
-  assert.equal((await h.api('/api/timeline?date=2026-12-04&source=sevenrooms')).rows.length,4)
+  assert.equal((await h.api('/api/timeline?date=2026-12-11&source=sevenrooms')).rows.length,4)
   const publicResult=await h.api('/api/public/services',undefined,{as:''})
   assert.equal(publicResult.venue.name,'Orchard & Tide')
   const slots=publicResult.services.find(s=>s.id===service.id).slots
