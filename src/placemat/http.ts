@@ -72,7 +72,7 @@ import type { Bindings } from '../auth.server'
 import { Problem,fail,id,text,type Actor } from './model'
 import {outageOwner,outageReview} from './outage'
 import { actorFor,person,originCheck,jsonBody } from './access'
-import { load,guests,hash,save,repeatVisitSnapshot } from './store'
+import { load,guests,hash,save,readFloor,repeatVisitSnapshot } from './store'
 import { slots } from './availability'
 import { execute,onlineBook } from './commands'
 import { outagePage, productPage, venueDirectoryPage, venueProfilePage } from './views'
@@ -176,8 +176,8 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   }
   if(path==='/inquiry'){
    if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405)
-   const reservation=url.searchParams.get('reservation')==='1'&&!!(await load(env.DB)).state.venue.guestProfile
-   return inquiryPage(request,reservation)
+   const venue=url.searchParams.get('reservation')==='1'?(await readFloor(env.DB)).state.venue:undefined
+   return inquiryPage(request,venue?.guestProfile?venue.name:undefined)
   }
   if(path.startsWith('/api/public/inquiries/')){
    if(request.method!=='POST')return json({error:'Method not allowed'},405)

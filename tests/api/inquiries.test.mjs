@@ -9,8 +9,13 @@ test('BOOK-007: required access and requested patio stay distinct; owned scoped 
   await h.command('venue.update', { name: 'Quay Kitchen', timezone: 'America/Los_Angeles' })
   const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
   const requestedLocalStart = day + 'T18:30'
-  const payload = { name: 'Taylor Lake', email: 'taylor@example.test', partySize: 2, requestedLocalStart }
+  const payload = { name: 'Taylor Lake', email: 'taylor@example.test', partySize: 2, requestedLocalStart, requestedTimeZone: 'America/Los_Angeles' }
   const path = '/api/public/inquiries/create'
+  await h.api(path, { ...payload, requestedLocalStart: '9999-12-31T23:45' }, { as: '', status: 400 })
+  await h.api(path, { ...payload, requestedTimeZone: 'America/New_York' }, { as: '', status: 409 })
+  const beforeRequest = await h.api('/api/state')
+  assert.deepEqual(beforeRequest.state.inquiries ?? [], [])
+  assert.deepEqual(beforeRequest.guests, [])
   await h.api(path, { ...payload, requestedStartAt: day + 'T18:30:00Z' }, { as: '', status: 400 })
   const { inquiry: earlyInquiry } = await h.api(path, payload, { as: '', status: 201 })
   const { state: initialState } = await h.api('/api/state')

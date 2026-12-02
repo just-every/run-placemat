@@ -16,7 +16,7 @@ import {validateGuestMerges} from './guest-merge-archive.mjs'
 import {validSegmentCriteria} from './guest-segment-criteria.mjs'
 import {validateServiceNotes} from './service-notes-archive.mjs'
 import {validateOnboarding} from './onboarding-archive.mjs'
-import {validateGuestProfile} from './guest-profile.mjs'
+import {validateGuestVenue} from './guest-profile.mjs'
 import {validateVenueDiscovery} from './venue-discovery-fields.mjs'
 import {validatePayments} from './payment-archive.mjs'
 function validateSocialBookingLinks(state){
@@ -190,7 +190,7 @@ export default {
   validateSocialBookingLinks(s)
   await validateReturnOffers(read,s,guests)
   validateOnboarding(s)
-  if(s.venue.guestProfile!==undefined)validateGuestProfile(s.venue.guestProfile)
+  if(s.venue.guestProfile!==undefined)validateGuestVenue(s.venue)
   validateGuestSegments(s.guestSegments)
   validateVenueDiscovery(s.discovery)
   if(s.schedules!==undefined){

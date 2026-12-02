@@ -83,7 +83,13 @@ function reservationDetails(venue: State['venue'], hasService: boolean) {
   const profile = venue.guestProfile
   if (!profile) return ''
   const { address, phone, email, website } = venue.setup ?? profile
-  const contacts = [address, phone, email].filter((value): value is string => !!value)
+  const logo = venue.setup?.logo
+  const contacts = [address, phone, email, venue.setup?.currency].filter((value): value is string => !!value)
+  const contact = logo || contacts.length || website ? `<div id="restaurant-contact" data-guest-contact>
+    ${logo ? `<img src="${escape(logo)}" alt="" width="80" height="80" style="object-fit:contain">` : ''}
+    ${contacts.length ? `<p>${contacts.map(escape).join(' · ')}</p>` : ''}
+    ${website ? `<p><a href="${escape(website)}">Restaurant website</a></p>` : ''}
+  </div>` : ''
   const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const hours = weekdays.flatMap((day, index) => {
     const ranges = profile.hours?.[day]
@@ -91,8 +97,7 @@ function reservationDetails(venue: State['venue'], hasService: boolean) {
   })
   return `<section class="card" aria-label="About the restaurant">
     ${profile.about ? `<p>${escape(profile.about)}</p>` : ''}
-    ${contacts.length ? `<p>${contacts.map(escape).join(' · ')}</p>` : ''}
-    ${website ? `<p><a href="${escape(website)}">Restaurant website</a></p>` : ''}
+    ${contact}
     ${hours.length ? `<h2>Opening hours</h2><ul>${hours.join('')}</ul>` : ''}
     ${profile.offers?.length ? `<h2>Dining options</h2><ul>${profile.offers.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : ''}
     ${hasService ? '' : '<p>Instant reservations are unavailable. Send a request for the restaurant to review.</p>'}
@@ -114,8 +119,8 @@ export async function productPage(request: Request, env: { PLACEMAT_BOOKING_PROF
   // The staff screen's first reads and its empty-room drawing start with the document, not after the script runs.
   const staffPreloads = `<link rel="preload" href="/api/state" as="fetch" crossorigin>${editor ? '<link rel="preload" href="/auth/operators" as="fetch" crossorigin>' : ''}<link rel="preload" href="/brand/empty-room.svg" as="image">`
   const profile = env.PLACEMAT_BOOKING_PROFILE
-  const brand = profile ?? branding
   const configured = !profile && !widget && !unavailable && booking?.venue.guestProfile ? booking : undefined
+  const brand = profile ?? { ...branding, name: configured?.venue.name ?? branding.name }
   const details = configured ? reservationDetails(configured.venue, configured.hasService) : ''
   const requestsOnly = configured && !configured.hasService && !socialLink
   const heading = escape(profile?.heading ?? 'Book a table')

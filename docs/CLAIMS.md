@@ -18,7 +18,7 @@ Inventory: 58 done, 56 partial, 34 missing; 148 total.
 | MIG-001 | done | `src/placemat/import/index.ts`; `src/placemat/import/plan.ts`; `tests/api/data-custody.test.mjs` |
 | DATA-001 | done | `src/placemat/backup.ts`; `src/placemat/archive-policy.mjs`; `tests/api/data-custody.test.mjs`; `tests/api/embed.test.mjs` |
 | DATA-002 | done | `src/placemat/import/erase.ts`; `src/placemat/backup.ts`; `tests/api/data-custody.test.mjs` |
-| SITE-001 | done | `tests/site.mjs`; `tests/install.mjs`; `src/placemat/first-run.ts`; `tests/api/inquiries.test.mjs` |
+| SITE-001 | done | `tests/site.mjs`; `tests/install.mjs`; `src/placemat/first-run.ts`; `tests/api/inquiries.test.mjs`; `tests/api/onboarding.test.mjs` |
 | OSS-001 | done | `LICENSE`; `tests/site.mjs`; `tests/install.mjs`; `tests/api/bookings.test.mjs` |
 | BOUND-001 | done | `tests/api/bookings.test.mjs`; `tests/site.mjs`; `tests/boundary-ui.mjs`; `docs/getting-started.md`; `docs/HTTP-CONTRACT.md` |
 | SETUP-001 | done | `src/placemat/onboarding.ts`; `src/placemat/onboarding-preview.ts`; `src/placemat/local-time.ts`; `src/placemat/service-input.ts`; `public/placemat-onboarding.js`; `tests/api/onboarding.test.mjs`; `tests/onboarding-ui.mjs` |

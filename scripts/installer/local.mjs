@@ -16,6 +16,14 @@ const lifecycle = operatorInstaller({
   await store.step('Saving application branding');
   const branding = JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8'));
   await writeFile(join(root, 'src/branding.json'), JSON.stringify({ ...branding, name: input.APP_NAME, primaryColor: input.PRIMARY_COLOR }, null, 2) + '\n');
+  const firstRunPath = join(root, 'src/first-run.json');
+  const firstRun = JSON.parse(await readFile(firstRunPath, 'utf8'));
+  const offers = firstRun.content?.offers;
+  // RER writes complete offer objects. Placemat only uses the public names.
+  if (Array.isArray(offers) && offers.some(offer => Object.keys(offer).some(key => key !== 'name'))) {
+   firstRun.content.offers = offers.map(({ name }) => ({ name }));
+   await writeFile(firstRunPath, JSON.stringify(firstRun, null, 2) + '\n');
+  }
  },
 });
 export const adapter = lifecycle;

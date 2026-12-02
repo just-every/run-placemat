@@ -9,3 +9,4 @@ export type VenueGuestProfile = {
  website?: string
 }
 export function validateGuestProfile(profile: unknown): asserts profile is VenueGuestProfile
+export function validateGuestVenue(venue: unknown): asserts venue is {name: string; timezone: string; guestProfile: VenueGuestProfile}

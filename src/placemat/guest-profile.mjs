@@ -25,3 +25,10 @@ export function validateGuestProfile(profile) {
      (profile.website === undefined || website(profile.website))) return
  throw Object.assign(new Error('Restaurant details need valid contact information, short descriptions and opening hours such as 17:00-21:00.'), { status: 400 })
 }
+
+export function validateGuestVenue(venue) {
+ const invalid = () => Object.assign(new Error('Public reservation details need a venue name and a valid IANA timezone.'), { status: 400 })
+ if (!record(venue) || !trimmed(venue.name, 120) || !venue.name || !trimmed(venue.timezone, 80) || !venue.timezone) throw invalid()
+ try { new Intl.DateTimeFormat('en-US', { timeZone: venue.timezone }) } catch { throw invalid() }
+ validateGuestProfile(venue.guestProfile)
+}

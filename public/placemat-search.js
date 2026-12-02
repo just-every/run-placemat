@@ -159,8 +159,11 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     accessTags = response.accessTags;
     experiences = response.experiences;
     document.querySelector('#venue-line').textContent = `${profile ? profile.intro+' ' : venue.name+' · '}All times in ${venue.timezone}`;
-    let info=document.querySelector('#restaurant-contact');if(!info){info=document.createElement('div');info.id='restaurant-contact';document.querySelector('#venue-line').after(info);}
-    info.innerHTML=`${venue.logo?`<img src="${esc(venue.logo)}" alt="" width="80" height="80" style="object-fit:contain">`:''}<p>${esc([venue.address,venue.phone,venue.email,venue.website,venue.currency].filter(Boolean).join(' · '))}</p>`;
+    let info=document.querySelector('#restaurant-contact');
+    if(!info?.hasAttribute('data-guest-contact')){
+      if(!info){info=document.createElement('div');info.id='restaurant-contact';document.querySelector('#venue-line').after(info);}
+      info.innerHTML=`${venue.logo?`<img src="${esc(venue.logo)}" alt="" width="80" height="80" style="object-fit:contain">`:''}<p>${esc([venue.address,venue.phone,venue.email,venue.website,venue.currency].filter(Boolean).join(' · '))}</p>`;
+    }
     query = response.query;
     renderSearch();
     renderResults();
