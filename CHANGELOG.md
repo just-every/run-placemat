@@ -4,6 +4,7 @@
 
 - Uses rer 0.2.191. Company setup answers fill the venue name, rooms, tables and opening hours so the first booking page has available services.
 - `rer smoke` checks owner-mail acceptance through the configured sender. Explicitly disabled mail is reported as skipped.
+- Linked Auth sign-in uses the installation key and the forward migration for provider-key custody.
 - The documented coordinator reads operations and prepares proposals for a person to approve. Local agent keys still require an explicit policy.
 - Agent instructions cover adapting a company checkout, verifying it locally and rehearsing later releases on restored data.
 - Migration `0063_agent_door_custody.sql` adds the pinned door's custody schema, including the replay horizon for previously completed calls.

@@ -242,7 +242,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "379618adbd501cea6d168e49058dc56b394ddea8d620d6d898d84cce7e8344af",
+      "sha256": "17ee25d50027752ed6761f5324fac5450a24423543ae9ac0e8edacf7e086e7cb",
       "executable": false
     },
     "base-copies.json": {
@@ -250,7 +250,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d6a449e8dd4a12ab3c560857badf03bd4cc145d66a993f16b19131b4a4b480ad",
+      "sha256": "a65405e409d471202ead19feeb10bafe77530074e0de784e792aea5787e8eaf6",
       "executable": false
     },
     "composition.lock.json": {
@@ -270,7 +270,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "73b0c2766797fdb0101a2a8ab8b6d231de7593b8c4f0eb1e409e1edefc61ff89",
+      "sha256": "e56a3a192e3b711b10c3d3c688226c7912d9b232323d5f4706ecb6b04b6bbf0e",
       "executable": false
     },
     "docs/ADAPTING.md": {
@@ -434,7 +434,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "9e301794cf009d6d94df87a7f002e0962fca400740ad4e34e34be9eaa856c37d",
+      "sha256": "6a5edaca8602ccb18f8b026311a02597ad00ef3b8abac89fd4db4e978c067823",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -669,6 +669,10 @@
       "sha256": "6d0623718ee99468f371d209ef54d883f4435601684451bcc38fd00afe30a25d",
       "executable": false
     },
+    "migrations/core/0064_dependency_keys_sealed.sql": {
+      "sha256": "fcada1bbb5ff30deb6443d21ae673216c084ba435eaaac9353c4ace017973805",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "67739f8f0b6e6542de240e576b8d0a696369b4e6a2e343f056d118e0c3604172",
       "executable": false
@@ -686,7 +690,7 @@
       "executable": false
     },
     "packaging.json": {
-      "sha256": "2455157027614dc5a71c3d35b789c9d05d80fbcf8449101450d7fad689fcae55",
+      "sha256": "2f73d4b4a3a34e60622829d87b9d16fbb8eb7cb76470ff87c8afa6a2ac24c02a",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -1202,15 +1206,15 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7427eea1ff4c0ac5e750fb78636a502fbebc3e9e4a502871f10e604629b35523",
+      "sha256": "6005b0ebb893deb5b7bcf15f7591e39fe069e862fc380102bbdb416d6e4f53a0",
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "0a39809abfe3af766eda456b63310de3b0e2de096d4a1dcd55e662e71304bd4a",
+      "sha256": "3e0d290a5dd4de1a6f9b8cbceb66e3d866897674d6f0df65867eacffa9528b69",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "0addb6f136536169c8db8799817c5936892525728de97bb82852235b1e555b08",
+      "sha256": "f1f2c6c4e38c8564f8ec29f9664c8e5161b8525d9c80c44be04ba556754d0573",
       "executable": false
     },
     "RUN-LOCALLY.md": {
@@ -2058,7 +2062,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "51e99297daa8a3c16f32f6707421fd858999cef57d7d3073505f8169783ef5c3",
+      "sha256": "7a0bdf9d5c6f24e4f72be0b7a18d5e6679e23e4989a30eb141956b1896266584",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -4482,7 +4486,7 @@
       "executable": false
     },
     "src/placemat/archive-migrations.mjs": {
-      "sha256": "acf0a827a85c356765b41d4f0fa627540ea0088aa92f37375055ade7bd315a3a",
+      "sha256": "7ae0701b7451c9beacaee6e0c673e031e26b528794835b069d30c0b4309cc2d1",
       "executable": false
     },
     "src/placemat/archive-policy.d.mts": {
@@ -4506,7 +4510,7 @@
       "executable": false
     },
     "src/placemat/backup.ts": {
-      "sha256": "b2d22c4178624f67ba804b14d067ec2ab65593098a02e7728a1ab13d7fd5a8e1",
+      "sha256": "703d98dbacff0b8b9659b493dac060f5dacba8bd5f7617e9d64acfaba4cfaf9f",
       "executable": false
     },
     "src/placemat/booking-holds.ts": {
@@ -5770,7 +5774,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "2e536a8c4d9c3d0379cb686746c51ba4b3533ebd890a86fdedca5ac47244531b",
+      "sha256": "db8eefe0c70a76a835318db5e1d33b6d621d6d0ca3e984120bc641d8c97df2b2",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

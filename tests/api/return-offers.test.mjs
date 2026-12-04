@@ -207,7 +207,7 @@ test("CRM-006 restore redemption history after guest splits and across the addit
    assert.ok(!archive[0].tables.some(table=>table.name==='pm_return_offers'))
    const {result}=await destination.api('/api/restore',{archive,confirm:'RESTORE'})
    assert.deepEqual(result.bridged.tables.toSorted(),['agent_door_retired_refs','pm_guest_sms_permissions','pm_pos_check_splits','pm_pos_checks','pm_pos_match_events','pm_return_offers'])
-   assert.deepEqual(result.bridged.columns,{agent_door_agents:['tombstone'],agent_door_calls:['expires_at']})
+   assert.deepEqual(result.bridged.columns,{agent_door_agents:['tombstone'],agent_door_calls:['expires_at'],rer_dependency_installation:['keys_sealed','key_ids']})
    assert.deepEqual((await destination.api('/api/state')).state.bookings,(await source.api('/api/state')).state.bookings)
    const {guestId}=(await destination.api('/api/state')).state.bookings.find(b=>b.id===booking.id)
    assert.deepEqual((await history(destination,guestId)).offers,[])

@@ -354,6 +354,12 @@
       "name": "0063_agent_door_custody.sql",
       "sha256": "6d0623718ee99468f371d209ef54d883f4435601684451bcc38fd00afe30a25d",
       "sql": "ALTER TABLE agent_door_agents ADD COLUMN tombstone TEXT;\nALTER TABLE agent_door_calls ADD COLUMN expires_at INTEGER;\n-- Use the original start for completed legacy claims. The archive bridge can\n-- replay this keyed backfill after restoring an older archive.\nINSERT INTO agent_door_calls (agent,key,digest,decision_id,created_at,state,outcome,expires_at)\nSELECT agent,key,digest,decision_id,created_at,state,outcome,created_at + 30*24*60*60*1000\nFROM agent_door_calls\nWHERE state NOT IN ('running','pending') AND expires_at IS NULL\nON CONFLICT(agent,key) DO UPDATE SET expires_at=excluded.expires_at;\nCREATE INDEX IF NOT EXISTS agent_door_calls_expiry ON agent_door_calls(expires_at);\n\n-- Installation-private replay custody, never included in an archive or export.\n-- The call's fixed replay horizon bounds the alias; deletion is atomic below.\nCREATE TABLE IF NOT EXISTS agent_door_replay_aliases (\n  agent TEXT NOT NULL, alias TEXT NOT NULL, call_id TEXT NOT NULL, tombstone TEXT NOT NULL,\n  PRIMARY KEY(agent,alias)\n);\n\nCREATE TRIGGER IF NOT EXISTS agent_door_delete_replay_aliases AFTER DELETE ON agent_door_calls\nBEGIN\n  DELETE FROM agent_door_replay_aliases WHERE agent=OLD.agent AND call_id=OLD.decision_id;\nEND;\nCREATE INDEX IF NOT EXISTS agent_door_replay_aliases_call ON agent_door_replay_aliases(agent,call_id);\n\nCREATE TABLE agent_door_retired_refs (digest TEXT PRIMARY KEY, marker TEXT NOT NULL);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0064_dependency_keys_sealed.sql",
+      "sha256": "fcada1bbb5ff30deb6443d21ae673216c084ba435eaaac9353c4ace017973805",
+      "sql": "-- Enable the copied dependency store to seal linked provider signing keys.\nALTER TABLE rer_dependency_installation ADD COLUMN keys_sealed INTEGER NOT NULL DEFAULT 0 CHECK(keys_sealed IN (0,1));\n-- Nonsecret version history lets restored rows name an unavailable retired key\n-- without confusing ciphertext tampering or a wrong current secret with restore.\nALTER TABLE rer_dependency_installation ADD COLUMN key_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(key_ids) AND json_type(key_ids)='array');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -375,13 +381,15 @@
   "secretNames": [
     "SESSION_SECRET",
     "SETUP_TOKEN",
-    "HOST_PIN_PEPPER_V1"
+    "HOST_PIN_PEPPER_V1",
+    "INSTALLATION_KEY"
   ],
   "optionalSecretNames": [
     "MAIL_API_KEY",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
-    "HOST_PIN_PEPPERS"
+    "HOST_PIN_PEPPERS",
+    "INSTALLATION_KEY_PREVIOUS"
   ],
   "schedules": [
     "17 * * * *"

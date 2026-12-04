@@ -36,8 +36,11 @@ export async function restore(db:D1Database,archive:any,actor:string,journal?:an
  const manifest=archive[0] as Manifest,closing=archive.at(-1) as Closing
  const later=journal?.[0]
  if(journal!==undefined&&(!Array.isArray(journal)||later?.product!=='hospitality/placemat'||later?.kind!=='manifest'))fail(400,'Choose a trusted later Placemat backup for the erasure journal.')
- const migrations=Array.isArray(manifest.tables)&&['pm_return_offers','pm_guest_sms_permissions','agent_door_retired_refs'].some(name=>!manifest.tables.some(table=>table?.name===name))
-  ?()=>additiveArchiveMigration(db,policy,deploymentSpec.migrations.filter(file=>file.binding==='DB')):undefined
+ const tables=manifest.tables
+ const olderSchema=Array.isArray(tables)&&(
+  ['pm_return_offers','pm_guest_sms_permissions','agent_door_retired_refs'].some(name=>!tables.some(table=>table?.name===name)) ||
+  tables.some(table=>table?.name==='rer_dependency_installation' && Array.isArray(table.columns) && !table.columns.some(column=>column?.name==='key_ids')))
+ const migrations=olderSchema?()=>additiveArchiveMigration(db,policy,deploymentSpec.migrations.filter(file=>file.binding==='DB')):undefined
  const service=await createPortability({db,policy,migrations})
  let id:string|undefined
  try{

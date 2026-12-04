@@ -50,13 +50,15 @@
       "secretNames": [
         "SESSION_SECRET",
         "SETUP_TOKEN",
-        "HOST_PIN_PEPPER_V1"
+        "HOST_PIN_PEPPER_V1",
+        "INSTALLATION_KEY"
       ],
       "optionalSecretNames": [
         "MAIL_API_KEY",
         "STRIPE_SECRET_KEY",
         "STRIPE_WEBHOOK_SECRET",
-        "HOST_PIN_PEPPERS"
+        "HOST_PIN_PEPPERS",
+        "INSTALLATION_KEY_PREVIOUS"
       ],
       "healthPath": "/health",
       "recovery": "Follow OPERATIONS.md. Pause writes, retain exact source and private settings, export a consistent Placemat archive, restore only into an empty installation, run owner setup and compare a fresh export before routing traffic. Preserve every applied migration name and byte.",

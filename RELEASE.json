@@ -60,8 +60,9 @@
     "migrations/core/0060_guest_sms_permissions.sql",
     "migrations/core/0061_group_benchmark.sql",
     "migrations/core/0062_pos_check_matches.sql",
-    "migrations/core/0063_agent_door_custody.sql"
+    "migrations/core/0063_agent_door_custody.sql",
+    "migrations/core/0064_dependency_keys_sealed.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, src/first-run.json and existing customizations. Apply migrations/core/0063_agent_door_custody.sql after the shipped migrations. Rehearse the update on restored data, then rebuild."
+  "agentUpdateInstructions": "Preserve src/branding.json, src/first-run.json and existing customizations. Apply migrations/core/0063_agent_door_custody.sql and migrations/core/0064_dependency_keys_sealed.sql after the shipped migrations. Rehearse the update on restored data, then rebuild."
 }
