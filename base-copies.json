@@ -3444,6 +3444,15 @@
         "src/modules/demo/sockets.mjs": "100644",
         "src/modules/demo/vite.d.mts": "100644",
         "src/modules/demo/vite.mjs": "100644"
+      },
+      "adapted": {
+        "src/modules/demo/effects.mjs": "4280971d7c0295b8a88c3e1179048efcbbe14f30"
+      },
+      "acknowledged": {
+        "src/modules/demo/effects.mjs": {
+          "sha256": "7958930bac8166572beaa42cf547d991f62b4e2e16b412b261e9bd2b8739f481",
+          "mode": "100644"
+        }
       }
     },
     {
@@ -6327,6 +6336,15 @@
         "src/modules/owner-claim/transaction.mjs": "100644",
         "src/modules/owner-claim/verify.d.mts": "100644",
         "src/modules/owner-claim/verify.mjs": "100644"
+      },
+      "adapted": {
+        "src/modules/owner-claim/transaction.mjs": "4280971d7c0295b8a88c3e1179048efcbbe14f30"
+      },
+      "acknowledged": {
+        "src/modules/owner-claim/transaction.mjs": {
+          "sha256": "9920fc611f9aead2f01785df936aa46169818e2d5de8820b410d7339188ad4b2",
+          "mode": "100644"
+        }
       }
     },
     {
@@ -6349,6 +6367,15 @@
       },
       "modes": {
         "src/modules/portability/bookkeeping.mjs": "100644"
+      },
+      "adapted": {
+        "src/modules/portability/bookkeeping.mjs": "4280971d7c0295b8a88c3e1179048efcbbe14f30"
+      },
+      "acknowledged": {
+        "src/modules/portability/bookkeeping.mjs": {
+          "sha256": "3ee6bcf394c4269e130a9ecd8056212f3624461392a2e7004030159b65a2bf7a",
+          "mode": "100644"
+        }
       }
     },
     {
@@ -6536,6 +6563,15 @@
       },
       "modes": {
         "src/modules/portability/import.mjs": "100644"
+      },
+      "adapted": {
+        "src/modules/portability/import.mjs": "4280971d7c0295b8a88c3e1179048efcbbe14f30"
+      },
+      "acknowledged": {
+        "src/modules/portability/import.mjs": {
+          "sha256": "3b5678ba5cf87b498942d2864b60965547af5210f489c172f8b75e02b245566b",
+          "mode": "100644"
+        }
       }
     },
     {

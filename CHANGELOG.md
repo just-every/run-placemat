@@ -4,7 +4,7 @@
 
 - Uses rer 0.2.193. Company setup continues to open a branded venue with tables and bookable services.
 - The coordinator continues to prepare plans for a person to approve. Explicitly disabled outbound mail is skipped during smoke checks.
-- No database migrations are introduced after 0.1.4.
+- Migration `0065_owner_mail_proof.sql` adds installation-local owner-mail proof. A confirmed owner sign-in or a verified IdP installation claim records proof for the current owner. Upgraded and restored installations need fresh confirmation before an enabled mail check.
 
 ## 0.1.4 — 2026-12-04
 

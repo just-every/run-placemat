@@ -1,11 +1,10 @@
-import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import {hasDeviceCookie} from './placemat/shared-device-cookie'
 import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
-import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
+import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from '@runeditrun/rer/modules/operator-auth'
 import { operatorAuthMail } from './mail.server.mjs'
 import branding from './branding.json'
 import type { BookingProfile } from './placemat/booking-profile'
@@ -72,15 +71,8 @@ export const authConfig = (env: Bindings): AuthConfig => ({
  branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href },
 })
 export function operatorAuth(env: Bindings) {
- return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorAuthMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: operatorAuthMail(env), mailProofDeployment: env, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
-
-const ownerMailProof = createOwnerMailProofHandler((env: Bindings) => ({
- db: env.DB,
- config: authConfig(env),
- mailSender: operatorAuthMail(env),
- mailProofDeployment: env,
-}))
 
 async function handleAuthResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
@@ -103,8 +95,6 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   })(request)
   if (page) return fontDocumentResponse(page)
  }
- const proof = await ownerMailProof(request, env)
- if (proof) return proof
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })

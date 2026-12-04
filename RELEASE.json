@@ -1,8 +1,8 @@
 {
   "version": "0.1.5",
   "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Placemat runs on rer 0.2.193. Company setup continues to open a branded restaurant with tables and bookable services. The coordinator continues to prepare plans for a person to approve. There are no new database migrations.",
-  "migrations": [],
+  "publicReleaseNotes": "Placemat runs on rer 0.2.193. Company setup continues to open a branded restaurant with tables and bookable services. The coordinator continues to prepare plans for a person to approve. Enabled owner-mail checks require proof of the current owner mailbox on this installation.",
+  "migrations": ["migrations/core/0065_owner_mail_proof.sql"],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, src/first-run.json and existing customizations. There are no migrations to apply after 0.1.4. Rehearse the update on restored data, then rebuild."
+  "agentUpdateInstructions": "Preserve src/branding.json, src/first-run.json and existing customizations. Apply migrations/core/0065_owner_mail_proof.sql after 0.1.4. Rehearse the update on restored data, then rebuild. Confirm the current owner email on the upgraded or restored installation before checking enabled owner mail."
 }

@@ -25,6 +25,7 @@ const additiveTables = new Map([
  ['0062_pos_check_matches.sql', ['pm_pos_checks', 'pm_pos_check_splits', 'pm_pos_match_events']],
  [custodyMigration, ['agent_door_retired_refs']],
  [dependencyMigration, []],
+ ['0065_owner_mail_proof.sql', []],
 ])
 
 export async function additiveArchiveMigration(db,policy,migrations){
