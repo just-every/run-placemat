@@ -1,7 +1,7 @@
 {
   "version": "0.1.4",
   "previousVersion": "0.1.3",
-  "publicReleaseNotes": "Placemat runs on rer 0.2.190. Company answers open a branded restaurant with tables and bookable services. The documented coordinator reads operations and prepares plans for a person to approve. Updated agent instructions cover adaptation and taking later releases.",
+  "publicReleaseNotes": "Placemat runs on rer 0.2.191. Smoke checks report owner-mail acceptance or an explicit mail-off skip. Company answers open a branded restaurant with tables and bookable services. The documented coordinator reads operations and prepares plans for a person to approve. Updated agent instructions cover adaptation and taking later releases.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",

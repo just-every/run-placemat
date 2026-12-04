@@ -246,11 +246,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "c77565fa17439127106c5b4e34877cbeafc6b3c0282363cc5c2ba6f473534fc6",
+      "sha256": "73cf545f42700e03921a4d95cf13036ac6e5f23f2513d0fc445c31727985d84b",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9bbca5376ea306316b1b3ab9a0e1c58ebb7ca788e9f1e4a99b4a202b2810338b",
+      "sha256": "d6a449e8dd4a12ab3c560857badf03bd4cc145d66a993f16b19131b4a4b480ad",
       "executable": false
     },
     "composition.lock.json": {
@@ -298,7 +298,7 @@
       "executable": false
     },
     "docs/deploy.md": {
-      "sha256": "72c376e540fa73366d01cba762be1e4e732a48c0d840714c8c294e15a69cfb6a",
+      "sha256": "f5aec6a47548478240b07add4dc98f017c837af785eee3f2e818abf7f99c12ea",
       "executable": false
     },
     "docs/experiences.md": {
@@ -682,7 +682,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3eb09a44e4544c5efa569c752e2cfc847df48ae44c40134fcbe00bae96da7049",
+      "sha256": "40c4bea95546bcc314b192f5cec1525cdc922468b98ecf2602a033262e4bf34c",
       "executable": false
     },
     "packaging.json": {
@@ -690,7 +690,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "198eaac1fc0f3c83866c3ef295da6668a1092ea55cd80b720beaa786df1249de",
+      "sha256": "236f70c888998f8da5ba5a03c052bf6af0171650d23b3565f4aa8caa9621aa26",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1202,7 +1202,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9b96c90fda8ed11387369186e8ab9407789763fbe383cc201ddc4104a6419ea3",
+      "sha256": "7427eea1ff4c0ac5e750fb78636a502fbebc3e9e4a502871f10e604629b35523",
       "executable": false
     },
     "rer-project.json": {
@@ -2058,7 +2058,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "11c650beb94393638415cc5c73fa3037e1b664ab3775f4a6615c49fdaf0dc2f7",
+      "sha256": "51e99297daa8a3c16f32f6707421fd858999cef57d7d3073505f8169783ef5c3",
       "executable": false
     },
     "src/base/contract-filter.ts": {

@@ -22,4 +22,6 @@ The dry run builds and checks everything without contacting Cloudflare. The depl
 
 ## After deploying
 
+Run `rer smoke --company-name NAME` from the checkout that deployed Placemat. It checks the deployed version and signed-out entry, then checks the owner sender. Explicit `MAIL_PROVIDER=none` skips delivery. A managed relay needs a verified owner mailbox through the installation's identity provider before reporting acceptance. [Base owner-mail proof guide](https://github.com/runeditrun/base/blob/rer-v0.2.191/export/EDITION-AUTHORING.md#mount-owner-mail-proof-in-an-existing-worker)
+
 Share the guest booking page, `/book` on your Placemat's address, with guests. Back up regularly from **Settings → Backup & restore**. [OPERATIONS.md](../OPERATIONS.md) describes provider setup and routine operations.
