@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-04
+
+- Uses rer 0.2.193. Company setup continues to open a branded venue with tables and bookable services.
+- The coordinator continues to prepare plans for a person to approve. Explicitly disabled outbound mail is skipped during smoke checks.
+- No database migrations are introduced after 0.1.4.
+
 ## 0.1.4 — 2026-12-04
 
 - Uses rer 0.2.191. Company setup answers fill the venue name, rooms, tables and opening hours so the first booking page has available services.

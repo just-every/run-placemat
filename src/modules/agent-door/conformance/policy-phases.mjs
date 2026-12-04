@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { autonomousPolicy } from './crypto.mjs';
 import { errorCode } from './protocol.mjs';
 import { nativeStepHook } from './step-hooks.mjs';
+import { visitReferences } from './surface.mjs';
 
 export async function unsetPolicy(c, initial = false) {
  const listed = await c.mcp('tools/list');
@@ -30,6 +31,28 @@ export async function removalPhase(c) {
  await c.adopt(autonomousPolicy());
  c.add('BASE-AGENT-007.2.unset-no-effect', isDeepStrictEqual(before, await c.witness()), 'Calls under the removed policy changed native state.');
 }
+
+async function refreshBlockedRetryArgs(c, step, args, outputs) {
+ const references = new Set();
+ visitReferences(step.args, ref => { if ('$from' in ref) references.add(ref.$from); });
+ const inspections = c.surface.journey.filter(prior => references.has(prior.id) &&
+  c.surface.tools.some(tool => tool.name === prior.tool && tool.readOnly));
+ if (!inspections.length) return args;
+
+ // A read can bind its result to the last policy revision. Reinspect the
+ // same subject under the restored policy, using the original write outputs.
+ const refreshed = new Map(outputs);
+ for (const prior of inspections) {
+  const readArgs = c.args(prior, outputs);
+  const result = await c.stepTool(prior, readArgs, await c.proof(prior.tool, readArgs, undefined, prior.client));
+  if (result.result?.isError || result.result?.structuredContent === undefined) throw new Error(`Could not refresh ${prior.id} for ${step.id} (${errorCode(result) ?? result.status})`);
+  refreshed.set(prior.id, result.result.structuredContent);
+ }
+ const retry = c.resolve(step.args, refreshed);
+ if (Object.hasOwn(args, 'idempotency_key')) retry.idempotency_key = args.idempotency_key;
+ return retry;
+}
+
 export async function blockedPhases(c) {
  const nonstandard = [...new Set(c.surface.tools.flatMap(tool => tool.classes))].filter(cls => cls !== 'standard');
  for (const cls of nonstandard) {
@@ -37,7 +60,7 @@ export async function blockedPhases(c) {
   await c.prepare(`blocked:${cls}`);
   const outputs = new Map();
   for (const step of c.surface.journey) {
-   const args = c.args(step, outputs);
+   let args = c.args(step, outputs);
    await nativeStepHook(c, 'beforeStep', `blocked:${cls}`, step, args, outputs);
    if (step.expect.some(item => item.class === cls)) {
     const policy = autonomousPolicy(); policy.rules.push({ id: `block-${cls}`, class: cls, do: 'blocked' });
@@ -46,6 +69,7 @@ export async function blockedPhases(c) {
     c.add(`BASE-AGENT-007.1.blocked.${cls}.${step.id}`, errorCode(refused) === 'policy_blocked' && refused.decision?.disposition === 'blocked' && refused.decision.revision === c.revision && refused.decision.classes.some(item => item.class === cls && item.do === 'blocked'), `${step.tool} must be blocked by ${cls}.`);
     c.add(`BASE-AGENT-007.1.blocked-no-effect.${cls}.${step.id}`, isDeepStrictEqual(before, after), `${step.tool} changed native state while ${cls} was blocked.`);
     await c.adopt(autonomousPolicy());
+    args = await refreshBlockedRetryArgs(c, step, args, outputs);
    }
    const completed = await c.stepTool(step, args, await c.proof(step.tool, args, undefined, step.client));
    if (completed.result?.isError || completed.result?.structuredContent === undefined) throw new Error(`Could not prepare ${step.id} for the ${cls} blocked variant (${errorCode(completed) ?? completed.status})`);
