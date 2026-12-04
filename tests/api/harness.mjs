@@ -50,10 +50,14 @@ export async function installation({entry='tests/api/worker.ts',bindings={},stri
   return {get mf(){return mf},get db(){return db},origin,cookie,request,api,command,signIn,messages,analytics,answerAnalytics(provider){answer.provider=provider},async restart(){await mf.dispose();mf=new Miniflare(options(0));await mf.ready;db=await mf.getD1Database('DB')},async close(){await mf.dispose();await rm(directory,{recursive:true,force:true})}}
  }catch(error){await mf.dispose();await rm(directory,{recursive:true,force:true});throw error}
 }
-export async function service(h,{tables=4,seats=2,covers=8}={}){
+export async function service(h,{tables=4,seats=2,covers=8,day}={}){
  await h.command('venue.update',{name:'Cedar & Salt',timezone:'Australia/Brisbane'})
  const floor=[];for(let i=0;i<tables;i++)floor.push(await h.command('table.save',{label:`T${i+1}`,seats,x:20+i*20,y:30}))
- const date=new Date();date.setUTCDate(date.getUTCDate()+((5-date.getUTCDay()+7)%7||7));const day=date.toISOString().slice(0,10)
+ if (!day) {
+  const date = new Date()
+  date.setUTCDate(date.getUTCDate() + ((5 - date.getUTCDay() + 7) % 7 || 7))
+  day = date.toISOString().slice(0,10)
+ }
  const draft=await h.command('service.save',{name:'Friday dinner',startAt:day+'T08:00:00Z',endAt:day+'T12:00:00Z',turnMinutes:90,coverLimit:covers})
  const proposal=await h.command('proposal.prepare',{kind:'service.publish',plan:{serviceId:draft.id},reason:'Friday service reviewed by the venue manager'})
  await h.command('proposal.approve',{proposalId:proposal.id})

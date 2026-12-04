@@ -89,7 +89,8 @@ async function supersedeTableMove(){
  let now=Date.now()
  const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
  try{
-  const {service:shift,floor,startAt}=await service(h)
+  const day=new Date(now+86400000).toISOString().slice(0,10)
+  const {service:shift,floor,startAt}=await service(h,{day})
   const booking=await h.command('booking.phone',publicGuest(shift,0,{tableIds:[floor[0].id]}))
   now+=60_000
   const floorVersion=async()=>(await h.api('/api/state')).version

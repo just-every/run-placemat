@@ -1,7 +1,7 @@
 {
-  "version": "0.1.3",
-  "previousVersion": "0.1.2",
-  "publicReleaseNotes": "First-run hook on rer 0.2.179: rer setup --answers with a company object sets venue name, time zone, rooms, tables and published services from opening hours so /book takes reservations immediately without overwriting owner edits (rer_first_run excluded from archives). Signed-in staff pages, the default venue name and the agent door carry the company name saved by setup instead of Placemat.",
+  "version": "0.1.4",
+  "previousVersion": "0.1.3",
+  "publicReleaseNotes": "Placemat runs on rer 0.2.190. Company answers open a branded restaurant with tables and bookable services. The documented coordinator reads operations and prepares plans for a person to approve. Updated agent instructions cover adaptation and taking later releases.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
@@ -59,8 +59,9 @@
     "migrations/core/0059_return_offers.sql",
     "migrations/core/0060_guest_sms_permissions.sql",
     "migrations/core/0061_group_benchmark.sql",
-    "migrations/core/0062_pos_check_matches.sql"
+    "migrations/core/0062_pos_check_matches.sql",
+    "migrations/core/0063_agent_door_custody.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json and existing customizations when upgrading, then rebuild. No database migrations are added in this release."
+  "agentUpdateInstructions": "Preserve src/branding.json, src/first-run.json and existing customizations. Apply migrations/core/0063_agent_door_custody.sql after the shipped migrations. Rehearse the update on restored data, then rebuild."
 }

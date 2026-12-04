@@ -17,6 +17,12 @@ test('Coordinator documentation matches MCP discovery and private prompts fail c
  try {
   const {result:key} = await h.api('/api/agent-keys',{name:'Restaurant coordinator'})
   const mcp = promptClient({request:(url,init)=>h.mf.dispatchFetch(url,init),origin:h.origin,token:key.key})
+  const signedOut = promptClient({request:(url,init)=>h.mf.dispatchFetch(url,init),origin:h.origin})
+  const challenge = await signedOut(methods.tools)
+  assert.equal(challenge.status,401)
+  const metadataUrl = new URL('/.well-known/oauth-protected-resource/mcp', h.origin).href
+  assert.equal(challenge.headers.get('www-authenticate')?.includes(`resource_metadata="${metadataUrl}"`),true)
+  assert.equal(challenge.result,undefined)
   const before = await witness(h)
   const discovery = await mcp(methods.discover), initialize = await mcp(methods.initialize)
   assert.deepEqual(discovery.result.capabilities.prompts,{listChanged:false})
@@ -29,7 +35,11 @@ test('Coordinator documentation matches MCP discovery and private prompts fail c
   assert.equal(first.result.cacheScope,'private');assert.equal(first.result.ttlMs,0)
   assert.equal(first.headers.get('cache-control'),'no-store')
   assert.ok(first.result.prompts.length > 0)
-  const tools = (await mcp(methods.tools)).result.tools
+  const listing = await mcp(methods.tools)
+  assert.equal(listing.status,200)
+  const tools = listing.result.tools
+  const surface = JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'))
+  assert.deepEqual(tools.map(tool=>tool.name).sort(),surface.tools.map(tool=>tool.name).sort())
   const docs = await h.request('/docs/agents',{as:''})
   assert.equal(docs.status,200)
   const html = await docs.text()
@@ -39,7 +49,7 @@ test('Coordinator documentation matches MCP discovery and private prompts fail c
   assert.deepEqual(documentedJobs.map(([name])=>name).sort(),first.result.prompts.map(prompt=>prompt.name).sort())
   const toolDocs = new Map(documentedTools)
   assert.deepEqual((await mcp(methods.templates)).result.resourceTemplates,[])
-  const {journey} = JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'))
+  const {journey} = surface
   for(const tool of tools) {
    const section = toolDocs.get(tool.name)
    assert.ok(section.includes(tool._meta['com.runeditrun/scope']),`Docs expose the required scope for ${tool.name}`)

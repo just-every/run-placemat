@@ -15,7 +15,9 @@ policy never substitutes for that native person requirement. A standard company
 policy approval authorizes preparation only; it does not approve the restaurant
 proposal that preparation creates.
 
-MCP initialization and discovery require a bearer credential. Initialize accepts the
+MCP initialization and discovery require a bearer credential. A request without
+one returns HTTP 401 with the protected-resource metadata URL in
+`WWW-Authenticate`. Initialize accepts the
 requested protocol version in the body. Later requests without a version header use
 2025-06-18. Supported versions are 2025-06-18, 2025-11-25 and 2026-07-28.
 

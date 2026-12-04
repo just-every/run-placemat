@@ -1,6 +1,6 @@
 # Source and scope
 
-The runnable edition was generated from the committed Base foundation at **c7cb0613120074c5ffca63f610533802afbda6bd**, then composed and converted to package mode with the maintained exporter. `composition.lock.json` records copied Base source. `@runeditrun/rer` is pinned to **0.2.144** for the first release. The installer/deploy/Worker/D1 identities assigned by that generation are retained.
+The runnable edition was generated from the committed Base foundation at **c7cb0613120074c5ffca63f610533802afbda6bd**, then composed and converted to package mode with the maintained exporter. `composition.lock.json` records the original assembly, including files since retired. For current Base copy revisions and intentional adaptations, see `base-copies.json`. The exact rer pin is in `package.json`. The installer/deploy/Worker/D1 identities assigned by that generation are retained.
 
 Adapted sibling source, read without modifying its repository:
 

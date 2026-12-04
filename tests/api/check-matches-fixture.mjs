@@ -4,7 +4,9 @@ export async function checkMatchesFixture(){
  let now=Date.now()
  const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
  try{
-  const {service:shift,floor,startAt}=await service(h)
+  // Keep the fixture inside the owner's seven-day session on every weekday.
+  const day=new Date(now+86400000).toISOString().slice(0,10)
+  const {service:shift,floor,startAt}=await service(h,{day})
   const at=minutes=>new Date(Date.parse(startAt)+minutes*60_000).toISOString()
   const walkIn=(i,minute)=>h.command('booking.walkin',publicGuest(shift,i,{startAt:at(minute),tableIds:[floor[0].id]}))
   now=Date.parse(at(0))
