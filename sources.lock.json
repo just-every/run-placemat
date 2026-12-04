@@ -5642,7 +5642,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "cf60d0976234afcdf561a77c737dbd8930aab01013bacb5e6496da3bbed06dc3",
+      "sha256": "f592c30ce69d0fda0da35b5d5541ca590f8dbfa8eb2fd77c7f69a98129961202",
       "executable": false
     },
     "tests/api/inquiries-fixture.mjs": {
@@ -5770,7 +5770,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "d80ca0ebc6614b9ce52b2a947d25a162aa7156c4fdb47e7562694dde4f156838",
+      "sha256": "2e536a8c4d9c3d0379cb686746c51ba4b3533ebd890a86fdedca5ac47244531b",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {

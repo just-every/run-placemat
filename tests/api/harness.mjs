@@ -7,7 +7,23 @@ import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-export async function installation({entry='tests/api/worker.ts',bindings={},stripeEdge,accountingEdge,mailEdge,origin='https://venue.example.test',peers={},clock,brandName,firstRun}={}){
+
+async function migrate(db,migrationHistory){
+ const directory='migrations/core'
+ const files=(await readdir(directory)).filter(file=>file.endsWith('.sql')).sort()
+ const before=migrationHistory?.before
+ const end=before===undefined?files.length:files.indexOf(before)
+ assert.ok(end>=0,'Unknown migration boundary: '+before)
+ if(migrationHistory)await db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)').run()
+ for(const file of files.slice(0,end)){
+  const sql=await readFile(join(directory,file),'utf8')
+  const statements=unstable_splitSqlQuery(sql).map(statement=>db.prepare(statement))
+  if(migrationHistory)statements.push(db.prepare('INSERT INTO d1_migrations (name,applied_at) VALUES (?,CURRENT_TIMESTAMP)').bind(file))
+  await db.batch(statements)
+ }
+}
+
+export async function installation({entry='tests/api/worker.ts',bindings={},stripeEdge,accountingEdge,mailEdge,origin='https://venue.example.test',peers={},clock,brandName,firstRun,migrationHistory}={}){
  const directory=await mkdtemp(join(tmpdir(),'placemat-api-'))
  const plugins=[
   ...(brandName?[{name:'brand-override',setup(b){b.onLoad({filter:/src\/branding\.json$/},()=>({contents:JSON.stringify({name:brandName,primaryColor:'#36746B'}),loader:'json'}))}}]:[]),
@@ -32,8 +48,8 @@ export async function installation({entry='tests/api/worker.ts',bindings={},stri
  let mf=new Miniflare(options(0))
  try{
   await mf.ready
-   let db=await mf.getD1Database('DB')
-  for(const f of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort())await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core',f),'utf8')).map(sql=>db.prepare(sql)))
+  let db=await mf.getD1Database('DB')
+  await migrate(db,migrationHistory)
   let cookie=''
   const request=(path,{method='GET',body,as=cookie,headers={}}={})=>mf.dispatchFetch(origin+path,{method,redirect:'manual',headers:{origin,host:new URL(origin).host,'content-type':'application/json',...(clock?{'x-placemat-test-clock':String(clock())}:{}),...(as?{cookie:as}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})})
   const boot=await request('/auth/bootstrap',{method:'POST',body:{token:setup,displayName:'Venue owner'}});assert.equal(boot.status,303,boot.status===303?undefined:await boot.text())

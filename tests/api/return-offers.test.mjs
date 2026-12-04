@@ -68,10 +68,12 @@ test("CRM-006 issue and redeem a recovery perk once within the venue-local expir
 
  // CRM-006 expiry includes the named venue date and changes at venue midnight
  {
-  let now=Date.now()
+  const day='2030-01-04'
+  // The owner signs in on the service day, so the midnight check is inside the session.
+  let now=Date.parse(day+'T00:00:00Z')
   const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
   try{
-   const f=await service(h)
+   const f=await service(h,{day})
    const booking=(await h.api('/api/public/book',publicGuest(f.service,0),{as:'',status:201})).result
    const {guestId}=(await h.api('/api/state')).state.bookings.find(b=>b.id===booking.id)
    const expiresOn=localDate(booking.startAt),midnight=Date.parse(expiresOn+'T00:00:00+10:00')+86_400_000
@@ -190,27 +192,22 @@ test("CRM-006 restore redemption history after guest splits and across the addit
 
  // CRM-006 restores a backup from before the additive return-offer migration
  {
-  const source=await installation(),destination=await installation()
+  const before='0059_return_offers.sql'
+  const source=await installation({migrationHistory:{before}}),destination=await installation({migrationHistory:{}})
   try{
    const {migrations}=JSON.parse(await readFile('management/integration/deployment-spec.json','utf8'))
    const names=migrations.filter(file=>file.binding==='DB').map(file=>file.name)
-   const returnOffersMigration=names.indexOf('0059_return_offers.sql')
+   const returnOffersMigration=names.indexOf(before)
    assert.ok(returnOffersMigration>0)
    const earlier=names.slice(0,returnOffersMigration)
-   // Drop each empty additive table to reproduce the schema before the wave.
-   for(const table of ['pm_return_offers','pm_guest_sms_links','pm_guest_sms_permissions','pm_group_benchmark','pm_pos_match_events','pm_pos_check_splits','pm_pos_checks'])
-    await source.db.prepare('DROP TABLE '+table).run()
-   for(const [installation,applied] of [[source,earlier],[destination,names]]){
-    await installation.db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)').run()
-    await installation.db.prepare("INSERT INTO d1_migrations SELECT key+1,value,'2026-01-01' FROM json_each(?)").bind(JSON.stringify(applied)).run()
-   }
    const f=await service(source)
    const booking=(await source.api('/api/public/book',publicGuest(f.service,0),{as:'',status:201})).result
    const archive=await source.api('/api/backup')
    assert.deepEqual(archive[0].migrations,earlier)
    assert.ok(!archive[0].tables.some(table=>table.name==='pm_return_offers'))
    const {result}=await destination.api('/api/restore',{archive,confirm:'RESTORE'})
-   assert.deepEqual(result.bridged.tables.toSorted(),['pm_guest_sms_permissions','pm_pos_check_splits','pm_pos_checks','pm_pos_match_events','pm_return_offers'])
+   assert.deepEqual(result.bridged.tables.toSorted(),['agent_door_retired_refs','pm_guest_sms_permissions','pm_pos_check_splits','pm_pos_checks','pm_pos_match_events','pm_return_offers'])
+   assert.deepEqual(result.bridged.columns,{agent_door_agents:['tombstone'],agent_door_calls:['expires_at']})
    assert.deepEqual((await destination.api('/api/state')).state.bookings,(await source.api('/api/state')).state.bookings)
    const {guestId}=(await destination.api('/api/state')).state.bookings.find(b=>b.id===booking.id)
    assert.deepEqual((await history(destination,guestId)).offers,[])
