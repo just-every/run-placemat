@@ -2900,7 +2900,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "245a890c6cf6b3ea77b78566c0d9d3e53af58b6e",
       "files": {
         "src/modules/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
         "src/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",

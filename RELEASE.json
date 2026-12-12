@@ -1,7 +1,7 @@
 {
   "version": "0.1.6",
   "previousVersion": "0.1.5",
-  "publicReleaseNotes": "Business can verify the active Placemat owner after setup and retire an individual agent access token. Pending approvals check the current Business before preparing a proposal. Venue backups retain token denials and exclude installer grants. Uses rer 0.2.243.",
+  "publicReleaseNotes": "Business can verify the active Placemat owner after setup and retire an individual agent access token. Pending approvals check the current Business before preparing a proposal. Venue backups retain token denials and exclude installer grants. Uses rer 0.2.245 so native owner Open in preview and demo follows Placemat to setup or staff operations.",
   "migrations": [
     "migrations/core/0066_agent_installer_grants.sql",
     "migrations/core/0067_agent_access_revocations.sql"

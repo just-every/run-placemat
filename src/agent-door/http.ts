@@ -13,7 +13,7 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   const path = new URL(request.url).pathname
   if (path === ACCESS_REVOCATION_PATH || path === INSTALLER_GRANT_PATH) {
     const response = await companyDoor(env).handle(request)
-    return response ? rejectedResponse(request, response) : null
+    return response && !response.ok ? rejectedResponse(request, response) : response
   }
   if (!['/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/agents'].includes(path)
     && !path.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(path)) return null
@@ -21,7 +21,10 @@ export async function agentResponse(request: Request, env: Bindings): Promise<Re
   // named string arguments, after its authentication and policy read guard.
   const promptRequest = path === '/mcp' && request.method === 'POST' &&
     (!request.headers.has('mcp-method') || request.headers.get('mcp-method') === ['prompts', 'get'].join('/')) ? request.clone() : null
-  try { return await companyDoor(env).handle(request) }
+  try {
+    const response = await companyDoor(env).handle(request)
+    return path === '/mcp' && response && !response.ok ? rejectedResponse(request, response) : response
+  }
   catch (error) {
     if (!(error instanceof PromptArgumentsError) || !promptRequest) throw error
     const rpc = await promptRequest.json() as { id?: string | number | null }
