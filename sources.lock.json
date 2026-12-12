@@ -5910,7 +5910,7 @@
       "executable": false
     },
     "tests/api/return-offers.test.mjs": {
-      "sha256": "db8eefe0c70a76a835318db5e1d33b6d621d6d0ca3e984120bc641d8c97df2b2",
+      "sha256": "59a62a0b20f3e5dce017010370775f80d4f92bb98b2f98e259cf8d7702945be3",
       "executable": false
     },
     "tests/api/reviews.test.mjs": {
