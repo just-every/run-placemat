@@ -20,9 +20,12 @@ export async function recoveryWorker(origin, exercise) {
   }
   await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir')
   await mkdir(join(root, 'exports'))
+  // Verify owns a lock in the source checkout. Each CLI command here must
+  // acquire and release the disposable installation's own operation lock.
+  const env = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' }
+  delete env.RER_LOCAL_OPERATION
   const run = (command, ...args) => execFileSync(resolve('node_modules/.bin', command), args, {
-   cwd: root, stdio: ['ignore', 'ignore', 'inherit'],
-   env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' },
+   cwd: root, stdio: ['ignore', 'ignore', 'inherit'], env,
   })
   run('wrangler', 'd1', 'migrations', 'apply', 'foundation', '--local', '--persist-to', '.wrangler/state', '--config', 'wrangler.jsonc')
   const dist = resolve('dist/server')

@@ -6166,7 +6166,7 @@
       "executable": false
     },
     "tests/recovery-worker.mjs": {
-      "sha256": "cf36eb092d380338aaa623a62bbd8c1242ec2ad776e5b3cb8f686fae7aef0495",
+      "sha256": "a795ef286410192f7ff7cf4077fcfb4cc9df9d41c85b79dc2e66bef31d888fb1",
       "executable": false
     },
     "tests/refund-notices-ui.mjs": {
