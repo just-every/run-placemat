@@ -8,7 +8,7 @@ export interface Person { id: string; email: string; name: string; role: string;
 export interface Agent { id: string; name: string; specialist?: string | null }
 /** Where admission came from: a signed Business token, or the seed's own credential. Embedded invocations carry none. */
 export type PrincipalSource = 'business' | 'local'
-export interface Principal { person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
+export interface Principal { person: Person; agent: Agent; source?: PrincipalSource; business?: string; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
 export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
@@ -79,6 +79,15 @@ export interface ResourceDefinition {
   classify(record: { json?: unknown; text?: string }, ctx: ResourceContext): ClassAndFacts[] | Promise<ClassAndFacts[]>
   read(uri: string, ctx: ResourceContext): Promise<{ json?: unknown; text?: string; untrusted?: boolean } | null>
 }
+/** A job the tool lets its installing agent grant itself; scopes must be ones the door serves. */
+export interface InstallerJob { id: string; title: string; scopes: string[]; specialist?: string | null }
+export interface InstallerGrantOptions {
+  /** Public P-256 JWKs by kid, set only by whoever deploys the installation; null or empty keeps the door dark. */
+  keys: Record<string, JsonWebKey> | null
+  /** The native person every installer grant acts for, normally the installation's current owner. */
+  sponsor(): Promise<Person | null>
+  jobs: InstallerJob[]
+}
 export interface AgentDoorOptions {
   seed: string; name: string; specialist: string; version?: string; db: D1Database; origin: string; trust: Trust | null
   instructions?: string
@@ -87,6 +96,7 @@ export interface AgentDoorOptions {
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
+  installer?: InstallerGrantOptions
   localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string } | null>
   nativeProof?: {
     handoff(input: { kind: string; tool: string; principal: Principal }): string | Promise<string>

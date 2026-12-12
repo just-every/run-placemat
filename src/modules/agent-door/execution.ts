@@ -33,9 +33,14 @@ export async function classify(tool: ToolDefinition, args: Record<string, unknow
 export const digest = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)))), byte => byte.toString(16).padStart(2, '0')).join('')
 export const sameFacts = (a: ClassAndFacts[], b: ClassAndFacts[]) => canonical([...a].sort((x, y) => x.class.localeCompare(y.class))) === canonical([...b].sort((x, y) => x.class.localeCompare(y.class)))
 /** A Business-admitted principal ends with the Business that admitted it, wherever its call was held. */
-export const businessEnded = async (rt: Runtime, principal: Pick<Principal, 'source'>) => principal.source === 'business' && !await businessRunning(rt.options.people)
-export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Principal | null> {
-  if (await businessEnded(rt, saved)) return null
+export async function businessEnded(rt: Runtime, principal: Pick<Principal, 'source' | 'business'>, policyBusiness?: string | null) {
+  if (principal.source !== 'business') return false
+  const business = policyBusiness === undefined ? (await policyState(rt)).business : policyBusiness
+  // Placemat's durable settings and signed policy must still name the same tenant.
+  return !business || (principal.business !== undefined && principal.business !== business) || !await businessRunning(rt.options.people, business)
+}
+export async function livePrincipal(rt: Runtime, saved: Principal, policyBusiness?: string | null): Promise<Principal | null> {
+  if (await businessEnded(rt, saved, policyBusiness)) return null
   const person = await rt.options.people.person(saved.person.id)
   const agent = await rt.options.db.prepare('SELECT revoked FROM agent_door_agents WHERE id=?').bind(saved.agent.id).first<{ revoked: number }>()
   const state = await policyState(rt)

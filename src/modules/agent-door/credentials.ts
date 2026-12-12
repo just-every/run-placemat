@@ -1,3 +1,5 @@
+import { tokenRevoked } from '../agent-access-revocation/index.ts'
+import { INSTALLER_TOKEN, installerPrincipal } from './installer-grants.ts'
 import { businessRunning } from './business-state.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
 
@@ -90,11 +92,16 @@ export async function authenticate(
       const person = await options.people.sponsor({ sub: claims.sub })
       // A token outlives no change of address: its email must still be the subject's current native email.
       if (!person?.active || person.email.trim().toLowerCase() !== claims.email) return null
+      if (await tokenRevoked(options, claims.business, claims.jti, claims.exp)) return null
       return {
-        person, source: 'business',
+        person, source: 'business', business: claims.business,
         agent: { id: claims.act.sub, name: claims.act.name, specialist: claims.act.specialist as string | null | undefined },
         scopes: claims.scope === '' ? [] : claims.scope.split(' '), clientId: claims.client_id, consent: claims.consent,
       }
+    }
+    if (bearer && INSTALLER_TOKEN.test(bearer)) {
+      if (!/^Bearer[ \t]+[^\s]+$/i.test(authorization!)) return null
+      return installerPrincipal(options, bearer)
     }
     const local = await options.localCredentials?.(request)
     if (!local || !nonempty(local.sponsor.id) || !nonempty(local.agent.id) || !nonempty(local.agent.name) ||

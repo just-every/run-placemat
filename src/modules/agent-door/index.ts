@@ -1,3 +1,4 @@
+import { ACCESS_REVOCATION_PATH, revokeAccess } from '../agent-access-revocation/index.ts'
 import type { AgentDoor, AgentDoorOptions, Runtime } from './types.ts'
 import { capabilitySet, offers } from './capabilities.mjs'
 import { registry } from './registry.ts'
@@ -11,10 +12,12 @@ import { callTool } from './pipeline.ts'
 import { revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
+import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
 
 export { CORE_CAPABILITIES, OPTIONAL_CAPABILITIES } from './capabilities.mjs'
 export type { Capability } from './capabilities.mjs'
 export { defineTool } from './registry.ts'
+export { INSTALLER_GRANT_PATH } from './installer-grants.ts'
 export { ToolRefusal } from './errors.ts'
 export { operatorAuthPeople } from './operator-people.ts'
 export type * from './types.ts'
@@ -22,6 +25,7 @@ export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 
 export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   capabilitySet(options.capabilities)
+  validateInstaller(options)
   options = { ...options, ...(options.capabilities === undefined ? {} : { capabilities: [...options.capabilities] }) }
   if (options.capabilities !== undefined) {
     if (!options.tools.length) throw new TypeError('Declared tools must offer at least one tool')
@@ -37,6 +41,8 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
+      if (path === ACCESS_REVOCATION_PATH) return revokeAccess(rt, request)
+      if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)
       if (path === '/api/rer/agent-policy') {
         const response = await adoptPolicy(rt, request)
         if (response.ok) {

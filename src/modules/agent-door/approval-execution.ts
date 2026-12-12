@@ -25,8 +25,8 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
   const approvers: Array<{ id: string; name: string }> = []
   try {
     const held = savedPrincipal(saved.principal, saved.door)
-    const principal = await livePrincipal(rt, { ...held, operationId: held.operationId ?? saved.decision_id, idempotencyKey: saved.key })
     const state = await policyState(rt), tool = savedTool(rt, saved.tool, saved.args)
+    const principal = await livePrincipal(rt, { ...held, operationId: held.operationId ?? saved.decision_id, idempotencyKey: saved.key }, state.business)
     if (tool?.authority === 'none') row.authority = 'none'
     const refusal = policyRefusal(rt, state, tool?.classes)
     if (saved.principal.consent && state.revoked.consents.includes(saved.principal.consent)) result = { ...result, outcome: 'refused', code: 'consent_revoked' }

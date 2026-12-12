@@ -26,6 +26,8 @@ const additiveTables = new Map([
  [custodyMigration, ['agent_door_retired_refs']],
  [dependencyMigration, []],
  ['0065_owner_mail_proof.sql', []],
+ ['0066_agent_installer_grants.sql', []],
+ ['0067_agent_access_revocations.sql', ['agent_door_access_revocations']],
 ])
 
 export async function additiveArchiveMigration(db,policy,migrations){
@@ -38,6 +40,8 @@ export async function additiveArchiveMigration(db,policy,migrations){
  const {tables}=await catalogue(db,archiveConfig(policy))
  return {
   names,sha256:name=>files.get(name)?.sha256,statements:name=>[files.get(name).sql],
+  // This bridge attests schema only. It cannot vouch for any existing row as seed data.
+  rowImages:()=>new Map(),
   async schemaAfter(history){
    if(history.some((name,index)=>name!==names[index]))return ''
    const additional=names.slice(history.length)

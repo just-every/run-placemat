@@ -1,8 +1,11 @@
 {
-  "version": "0.1.5",
-  "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Placemat runs on rer 0.2.193. Company setup continues to open a branded restaurant with tables and bookable services. The coordinator continues to prepare plans for a person to approve. Enabled owner-mail checks require proof of the current owner mailbox on this installation.",
-  "migrations": ["migrations/core/0065_owner_mail_proof.sql"],
+  "version": "0.1.6",
+  "previousVersion": "0.1.5",
+  "publicReleaseNotes": "Business can verify the active Placemat owner after setup and retire an individual agent access token. Pending approvals check the current Business before preparing a proposal. Venue backups retain token denials and exclude installer grants. Uses rer 0.2.242.",
+  "migrations": [
+    "migrations/core/0066_agent_installer_grants.sql",
+    "migrations/core/0067_agent_access_revocations.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, src/first-run.json and existing customizations. Apply migrations/core/0065_owner_mail_proof.sql after 0.1.4. Rehearse the update on restored data, then rebuild. Confirm the current owner email on the upgraded or restored installation before checking enabled owner mail."
+  "agentUpdateInstructions": "Back up the venue and rehearse the update on restored data. Preserve installation identity, settings, branding, first-run content and applied migrations. Apply 0066 and 0067 in order and rebuild. Installer grants stay disabled. Restore with every unexpired token denial. If any may be missing, keep Business bearer access closed through the last possible expiry, including during rollback."
 }

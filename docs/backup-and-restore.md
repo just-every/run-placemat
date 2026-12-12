@@ -20,6 +20,10 @@ Instagram and Facebook profile links keep their IDs, campaigns and revocation st
 
 Settings restores require a compatible Placemat schema. For an older archive, use the Placemat version that created it or run `rer import` on a fresh local installation to check whether it can apply the intervening migrations safely.
 
+## Recover Business agent access
+
+Installer-issued agent grants stay with the original installation. A venue backup includes recorded Business bearer denials. For a same-installation recovery, use a backup that includes every acknowledged denial whose token is still unexpired. If restoring older data without all those denials, keep Business bearer access closed by leaving `RER_OWNER_CLAIM_ISSUER`, `RER_OWNER_CLAIM_INSTALLATION_ID` and `RER_OWNER_CLAIM_PUBLIC_KEYS` unset until the outstanding tokens expire. Use the later erasure journal for guest erasures. Keep denial enforcement in service through the last expiry before going back to a Worker that does not support it.
+
 ## Erased guests and older backups
 
 When you erase a guest, Placemat refuses to restore an older backup it knows still holds that guest. When restoring an older backup somewhere new, also choose a later backup in **Trusted later backup for erasure journal**, so the new installation learns of erasures made since.
