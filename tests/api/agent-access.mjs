@@ -3,6 +3,7 @@ import { createHash, randomUUID, webcrypto } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { unstable_splitSqlQuery } from 'wrangler'
 import { installation } from './harness.mjs'
+import { checkOwnerAccess } from './owner-access.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, signJws } from '../../src/modules/agent-door/conformance/crypto.mjs'
 
 const origin = 'https://venue.example.test'
@@ -71,6 +72,7 @@ async function denied(h, token) {
 
 export async function checkBearerRetirement(t) {
  const f = await pairing()
+ f.options.bindings.MAIL_PROVIDER = 'none'
  const h = await installation(f.options)
  t.after(() => h.close())
  await f.pairVenue(h, autonomousPolicy())
@@ -111,6 +113,10 @@ export async function checkBearerRetirement(t) {
  await allowed(h, sibling)
  await allowed(h, local)
  assert.deepEqual(await h.api('/agents/api/state'), status)
+ await h.restart({ retireSetup: true })
+ await checkOwnerAccess(h, f)
+ await denied(h, first)
+ await allowed(h, sibling)
 
  const installerRequest = await f.sign('rer-agent-installer-grant+jwt', { v: 1, aud: origin + issuance,
   job: 'operations', scope: 'operations:read', agent: { id: 'synthetic-installer', name: 'Synthetic installer' },
@@ -137,16 +143,27 @@ export async function checkBearerRetirement(t) {
  assert.equal(inventory.find(table => table.name === 'agent_door_access_revocations')?.count, 1)
  assert.ok(!inventory.some(table => table.name === 'agent_door_installer_grants'))
  assert.ok(!archive.some(part => part.items?.some(item => item.table === 'agent_door_installer_grants')))
- const restored = await installation(f.options)
+ // Restore without Business trust. Verify the full outstanding denial before pairing again.
+ const bindings = { MAIL_PROVIDER: 'none' }
+ const restored = await installation({ ...f.options, bindings })
  t.after(() => restored.close())
  await restored.api('/api/restore', { archive, confirm: 'RESTORE' })
  assert.equal((await restored.db.prepare('SELECT count(*) AS n FROM agent_door_installer_grants').first()).n, 0)
- await restored.restart()
+ const { iss, aud, business, installation_id, token_id, token_exp } = f.claims
+ assert.deepEqual((await restored.db.prepare('SELECT * FROM agent_door_access_revocations').all()).results,
+  [{ issuer: iss, origin: aud, business, installation_id, token_id, token_exp }])
+ assert.equal((await initialize(restored, sibling)).status, 401)
+ Object.assign(bindings, f.options.bindings)
+ await restored.restart({ retireSetup: true })
+ await checkOwnerAccess(restored, f)
  // Initialize checks the bearer before agent admission, so native sponsor
  // identities generated in the recovery install cannot explain the denial.
  assert.equal((await initialize(restored, first)).status, 401)
  assert.equal((await initialize(restored, sibling)).status, 200)
- await allowed(restored, await f.token({ act: { sub: 'synthetic-recovery-agent', name: 'Synthetic recovery agent' } }))
+ await denied(restored, sibling)
+ await allowed(restored, await f.token({ act: { sub: 'synthetic-recovery-agent', name: 'Synthetic recovery agent' }, consent: randomUUID() }))
+ await denied(restored, first)
+ await denied(restored, sibling)
  await denied(restored, installerToken)
  await denied(restored, local)
  assert.deepEqual(await restored.api('/agents/api/state'), status)

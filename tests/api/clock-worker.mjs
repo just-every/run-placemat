@@ -1,5 +1,8 @@
 // A deterministic clock around the actual test Worker; production has no clock override.
-import worker from './worker.ts'
+import { withDemo } from '../../src/modules/demo/index.mjs'
+import app from './worker.ts'
+// Match the production entry point, including its signed owner status route.
+const worker=withDemo(app)
 const RealDate=globalThis.Date
 export default {
  fetch(request,env,ctx){

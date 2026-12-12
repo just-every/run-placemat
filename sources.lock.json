@@ -5574,7 +5574,7 @@
       "executable": false
     },
     "tests/api/agent-access.mjs": {
-      "sha256": "5b6bbfebabd0a93cbe8574c6d7e6c7f101462e1ea880bd139b76e2427f6f8fe2",
+      "sha256": "b064dca5d11faf887b5caca2dc05c0169a3a4d4a4087c23a2a40cc8b0e16f656",
       "executable": false
     },
     "tests/api/agent-classification.test.mjs": {
@@ -5650,7 +5650,7 @@
       "executable": false
     },
     "tests/api/clock-worker.mjs": {
-      "sha256": "b1319ec63c72b19c7beef934b1f1abe5c1fa8e88f85f9594d01f66e93eb4941f",
+      "sha256": "153daf8618cf809b313c1378ebd55826afe6a80def42e89c7ea85e5a135d2421",
       "executable": false
     },
     "tests/api/combinations.test.mjs": {
@@ -5778,7 +5778,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "f592c30ce69d0fda0da35b5d5541ca590f8dbfa8eb2fd77c7f69a98129961202",
+      "sha256": "6aff4351d247199bebb7e0f10f9754a560c5c03281d0b555f71cddee4cd9113c",
       "executable": false
     },
     "tests/api/inquiries-fixture.mjs": {
@@ -5831,6 +5831,10 @@
     },
     "tests/api/opentable.test.mjs": {
       "sha256": "e9b824a84aabf5d5b6bdfb1a7431804b865c9d310a44a5034bd1927b09d64322",
+      "executable": false
+    },
+    "tests/api/owner-access.mjs": {
+      "sha256": "4b4c78051e0f116223542955a16934afdb45097dd2e1be81cfc52696483f3f5a",
       "executable": false
     },
     "tests/api/pacing-trials.test.mjs": {

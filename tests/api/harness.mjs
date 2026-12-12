@@ -44,7 +44,8 @@ export async function installation({entry='tests/api/worker.ts',bindings={},stri
   analytics.push({url:url.href,method:request.method,headers:Object.fromEntries(request.headers),body:await request.clone().json()})
   return answer.provider(request)
  }
- const options=port=>({...convertV4MiniflareOptions({host:'127.0.0.1',upstream:origin,port,modules:true,script:bundled.outputFiles[0].text,compatibilityDate:'2026-09-08',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{AUTH_LOCAL:'false',AUTH_ORIGIN:origin,OWNER_EMAIL:'owner@example.test',SESSION_SECRET:secret,HOST_PIN_PEPPER_V1:pepper,HOST_PIN_PEPPER_VERSION:'v1',SETUP_TOKEN:setup,MAIL_PROVIDER:'resend',MAIL_FROM:'auth@example.test',MAIL_API_KEY:'test-network-edge',...bindings},outboundService:outbound}),resourcePersistencePath:directory})
+ const setupBinding={SETUP_TOKEN:setup}
+ const options=port=>({...convertV4MiniflareOptions({host:'127.0.0.1',upstream:origin,port,modules:true,script:bundled.outputFiles[0].text,compatibilityDate:'2026-09-08',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],bindings:{AUTH_LOCAL:'false',AUTH_ORIGIN:origin,OWNER_EMAIL:'owner@example.test',SESSION_SECRET:secret,HOST_PIN_PEPPER_V1:pepper,HOST_PIN_PEPPER_VERSION:'v1',...setupBinding,MAIL_PROVIDER:'resend',MAIL_FROM:'auth@example.test',MAIL_API_KEY:'test-network-edge',...bindings},outboundService:outbound}),resourcePersistencePath:directory})
  let mf=new Miniflare(options(0))
  try{
   await mf.ready
@@ -63,7 +64,13 @@ export async function installation({entry='tests/api/worker.ts',bindings={},stri
    const link=new URL(match),confirmed=await request('/auth/confirm',{method:'POST',as:'',body:{token:link.searchParams.get('token')}});assert.equal(confirmed.status,303)
    return confirmed.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ')
   }
-  return {get mf(){return mf},get db(){return db},origin,cookie,request,api,command,signIn,messages,analytics,answerAnalytics(provider){answer.provider=provider},async restart(){await mf.dispose();mf=new Miniflare(options(0));await mf.ready;db=await mf.getD1Database('DB')},async close(){await mf.dispose();await rm(directory,{recursive:true,force:true})}}
+  return {get mf(){return mf},get db(){return db},origin,cookie,request,api,command,signIn,messages,analytics,answerAnalytics(provider){answer.provider=provider},async restart({retireSetup=false}={}){
+   await mf.dispose()
+   if(retireSetup)delete setupBinding.SETUP_TOKEN
+   mf=new Miniflare(options(0))
+   await mf.ready
+   db=await mf.getD1Database('DB')
+  },async close(){await mf.dispose();await rm(directory,{recursive:true,force:true})}}
  }catch(error){await mf.dispose();await rm(directory,{recursive:true,force:true});throw error}
 }
 export async function service(h,{tables=4,seats=2,covers=8,day}={}){
