@@ -6118,7 +6118,7 @@
       "executable": false
     },
     "tests/onboarding-ui.mjs": {
-      "sha256": "090c4a889dae871f27fdc9e4c888af1b4c24e8a906a0965bfe076dc7538e3f61",
+      "sha256": "7d924d6004c4fd2e78be45a2d14ae283decd328088a715213067de7c46661de5",
       "executable": false
     },
     "tests/opentable-ui.mjs": {

@@ -16,6 +16,8 @@ for(const width of [1440,390]){
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message))
   const shot=async(name,locator)=>{if(locator)await locator.scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'SETUP-001 fits viewport');if(shots)await page.screenshot({path:resolve(shots,`SETUP-001-${name}-${width}.png`)})}
   await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Placemat',exact:true}).waitFor()
+  // loadStaff renders the heading and form while the staff sections are still inert.
+  await page.locator('.app-main[aria-busy="false"]').waitFor()
   await page.getByRole('link',{name:'Settings',exact:true}).click()
   const setup=page.getByRole('article',{name:'Restaurant setup'}),form=setup.locator('form')
   for(const [label,value] of [['Trading name',restaurant.name],['Legal name',restaurant.legalName],['US street address',restaurant.address],['US phone',restaurant.phone],['Contact email',restaurant.email],['Contact website (optional)',restaurant.website],['IANA venue timezone',restaurant.timezone]])await form.getByLabel(label,{exact:true}).fill(value)
@@ -26,7 +28,14 @@ for(const width of [1440,390]){
   await online.getByLabel('Advance horizon (local calendar days)',{exact:true}).fill('180');assert.equal(await acknowledge.isChecked(),false,'policy changes require renewed acknowledgment')
   assert.match(await form.locator('[data-policy-summary]').innerText(),/180 venue-local days/)
   await shot('setup-details',form.getByLabel('Trading name',{exact:true}));await shot('policy-summary',form.locator('[data-policy-summary]'))
-  await acknowledge.check();await form.getByRole('button',{name:'Save restaurant setup',exact:true}).click();await page.getByRole('status').filter({hasText:'Restaurant setup and policy acknowledgment saved.'}).waitFor();assert.match(await setup.innerText(),/Policy version.*acknowledged by Venue owner/);await shot('acknowledged',setup.getByRole('heading',{name:'US restaurant setup',exact:true}))
+  await acknowledge.check()
+  assert.deepEqual(await form.locator(':invalid').evaluateAll(fields=>fields.map(field=>field.name)),[])
+  const [saved]=await Promise.all([
+   page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command==='venue.onboard'),
+   form.getByRole('button',{name:'Save restaurant setup',exact:true}).click(),
+  ])
+  assert.ok(saved.ok(),`Restaurant setup returned HTTP ${saved.status()}`)
+  await page.getByRole('status').filter({hasText:'Restaurant setup and policy acknowledgment saved.'}).waitFor();assert.match(await setup.innerText(),/Policy version.*acknowledged by Venue owner/);await shot('acknowledged',setup.getByRole('heading',{name:'US restaurant setup',exact:true}))
   await floor72(h);await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('status').filter({hasText:'Venue refreshed.'}).waitFor()
   await page.getByRole('link',{name:'Services & tables',exact:true}).click()
   const service=page.locator('#service-editor form[data-command="service.save"]'),settings=nextService()
@@ -44,7 +53,9 @@ for(const width of [1440,390]){
    try{
     await dst.command('venue.update',{name:'Cedar & Salt',timezone:zone});await dst.command('table.save',{label:'Dining six',seats:6,x:30,y:30})
     await c.addCookies(dst.cookie.split('; ').map(v=>{const at=v.indexOf('=');return {name:v.slice(0,at),value:v.slice(at+1),url:server.origin,secure:true,sameSite:'Lax'}}))
-    const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(server.origin+'/setup');await p.getByRole('checkbox').check();await p.getByRole('button',{name:'Finish setup',exact:true}).click();await p.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await p.getByRole('link',{name:'Services & tables',exact:true}).click()
+    const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(server.origin+'/setup');await p.getByRole('checkbox').check();await p.getByRole('button',{name:'Finish setup',exact:true}).click();await p.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
+    await p.locator('.app-main[aria-busy="false"]').waitFor()
+    await p.getByRole('link',{name:'Services & tables',exact:true}).click()
     const f=p.locator('#service-editor form[data-command="service.save"]'),fill=async(startAt,endAt,offset='')=>{await f.locator('[name="name"]').fill('DST dinner');await f.locator('[name="turnMinutes"]').fill('60');await f.locator('[name="coverLimit"]').fill('72');await f.locator('[name="startAt"]').fill(startAt);await f.locator('[name="endAt"]').fill(endAt);await f.locator('[name="startOffset"]').fill(offset)}
     const capture=async(name)=>{const target=name==='editor'?f.locator('[name="startAt"]'):name.includes('refused')||name.includes('required')?p.locator('#notice'):p.locator('#services-content > .columns > div:first-child > article.card').last();await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await p.screenshot({path:resolve(shots,`SETUP-001-${zone.split('/')[1]}-${name}-${width}.png`)})}
     await fill('2027-03-14T02:30','2027-03-14T05:00');await capture('editor');await f.getByRole('button',{name:'Save service',exact:true}).click();await p.getByRole('alert').filter({hasText:'next valid local time is 2027-03-14 03:00'}).waitFor();assert.equal((await dst.api('/api/state')).state.services.length,0);await capture('gap-refused')
