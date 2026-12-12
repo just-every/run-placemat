@@ -26,6 +26,8 @@ export async function returnOfferJourney(browser) {
    await page.getByRole('checkbox').check()
    await page.getByRole('button',{name:'Finish setup',exact:true}).click()
    await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
+   const ready=page.locator('.app-main[aria-busy=false]')
+   await ready.waitFor()
    await page.getByRole('link',{name:'Guests',exact:true}).click()
    const card=page.locator('#guest-results > details').filter({hasText:'Alex Rowan'})
    await card.locator(':scope > summary').click()
@@ -38,12 +40,21 @@ export async function returnOfferJourney(browser) {
    await issue.getByRole('button',{name:'Issue offer',exact:true}).click()
    await expect(offers.getByText('Dessert for two',{exact:true})).toBeVisible()
    await expect(offers.getByText('No eligible attended return reservations.')).toBeVisible()
+   await ready.waitFor()
    await h.command('booking.status',{bookingId:booking.id,status:'seated'})
    await page.getByRole('button',{name:'Refresh',exact:true}).click()
+   // The guest list can render while other staff sections are still loading and the form is inert.
+   await ready.waitFor()
    const returnVisit=offers.getByRole('combobox',{name:'Attended return reservation'})
    await returnVisit.selectOption(booking.id)
+   await expect(returnVisit).toHaveValue(booking.id)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Guest history fits the viewport')
-   await offers.getByRole('button',{name:'Record redemption',exact:true}).click()
+   const [redemption]=await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command==='return-offer.redeem'),
+    offers.getByRole('button',{name:'Record redemption',exact:true}).click(),
+   ])
+   assert.ok(redemption.ok(),`Redemption returned HTTP ${redemption.status()}`)
+   assert.equal(redemption.request().postDataJSON().payload.bookingId,booking.id)
    await expect(offers.getByText(/Redeemed .*Return visit/)).toBeVisible()
    await expect(returnVisit).toHaveCount(0)
    assert.deepEqual(errors,[])

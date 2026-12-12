@@ -6178,7 +6178,7 @@
       "executable": false
     },
     "tests/return-offers-ui.mjs": {
-      "sha256": "c8d9a4bd9d968c730b279a2f77c4a7e4ba796250ef3e8378cc6688c3c70491f6",
+      "sha256": "b4201c17c5ee038b3fd37a5dd2c8d6f400f87f47c226eed50dcc0252e348dc09",
       "executable": false
     },
     "tests/reviews-ui.mjs": {
