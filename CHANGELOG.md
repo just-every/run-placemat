@@ -2,7 +2,7 @@
 
 ## 0.1.6 — 2026-12-12
 
-Business can verify the active Placemat owner after setup and retire an individual agent access token. Pending approvals check the current Business before preparing a proposal. Venue backups retain token denials and exclude installer grants. Uses rer 0.2.242.
+Business can verify the active Placemat owner after setup and retire an individual agent access token. Pending approvals check the current Business before preparing a proposal. Venue backups retain token denials and exclude installer grants. Uses rer 0.2.243.
 
 Apply migrations 0066 and 0067 in order. Installer grant issuance remains disabled. See the backup guide before restoring agent access.
 

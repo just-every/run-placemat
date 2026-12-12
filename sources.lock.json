@@ -246,11 +246,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6871271e2493d519a8f02b4a83f708ac08f51a2cc0c7939ea2fcc5d0e841622f",
+      "sha256": "9473024b0138725e602be19ddeabfb4e1a879464e6747447a6170b94819308ab",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "94777d811f6024b44c7aa68dc1991addf1d541c9e193914deb51dd27d43df10e",
+      "sha256": "0820e48c31b2da5dfb4fb0ca9839f7b5aa6d5b4de9957d0cfca4775dd4a59337",
       "executable": false
     },
     "composition.lock.json": {
@@ -698,7 +698,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "80f1ac94e57f4331d0e4173abec054e7c08a15fa581b971bb1effdd7f07fc6e7",
+      "sha256": "60bea4fb734526d7c7e387228e844fd75a26cb8227aadbc7d7c29f5a16624b6f",
       "executable": false
     },
     "packaging.json": {
@@ -706,7 +706,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "3a70279616760199e11c3dfca1b9b1a0d0c029370728bc055b755b6ab39b2c41",
+      "sha256": "c01d1338357fd2810b61966e67017a17053829383e8cc61779369eed5fd43984",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1218,7 +1218,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "57c5375fa1252bdbcd865059f1d115127f825be03783cba45cf78fc377fb4ec0",
+      "sha256": "34680869a32681e2ffd3abcaa62346867a47a9cf818de40b809f0ac092c6344a",
       "executable": false
     },
     "rer-project.json": {
@@ -6129,6 +6129,10 @@
       "sha256": "60f5d40d962e177dee8233f611e146731e39453f327609f8305e4662fd9501c2",
       "executable": false
     },
+    "tests/owner-recovery.mjs": {
+      "sha256": "3b72d7e3da4e65ce318c5b8a2fdc490603bdb7b20bf4d24248a19bf8fede9c0f",
+      "executable": false
+    },
     "tests/pacing-trials-ui.mjs": {
       "sha256": "04ef901ff71da4225eac0cae83ff8f5136dc29e236b79b25bc43e31a76d6139e",
       "executable": false
@@ -6161,6 +6165,10 @@
       "sha256": "2cbfae4d2abed8a5bcf2f7b91741c4a39e64e34387a5ac726d4b4231caeeba50",
       "executable": false
     },
+    "tests/recovery-worker.mjs": {
+      "sha256": "ead78be9c3ce3d8d16ff80ca913bdd50dba025cbdb019df33c8d8aeabfc6253c",
+      "executable": false
+    },
     "tests/refund-notices-ui.mjs": {
       "sha256": "8bdc4c414a02dc123052e0b9c554d30fb0a500e8764b96ba97dad3c72911d723",
       "executable": false
@@ -6182,7 +6190,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "82ecf258103afdaeb03506fab8d818310a6a14ea0a63089f23fad2533744933f",
+      "sha256": "903dc6ffc4f26eff957348d7d59427918a0471dae648d0e54acb82a7c1d9a35a",
       "executable": false
     },
     "tests/saltmarsh-ui.mjs": {
