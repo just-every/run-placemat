@@ -5573,8 +5573,8 @@
       "sha256": "074783b67a69a5058e47cd1b150e7a7de29119fc27733170dd6cf2bab017ed8b",
       "executable": false
     },
-    "tests/api/agent-access.test.mjs": {
-      "sha256": "cdc544aa96061a927c5fcd18e8e5add265c44b039b7c774caee05fe6f49f658c",
+    "tests/api/agent-access.mjs": {
+      "sha256": "5b6bbfebabd0a93cbe8574c6d7e6c7f101462e1ea880bd139b76e2427f6f8fe2",
       "executable": false
     },
     "tests/api/agent-classification.test.mjs": {
@@ -5582,7 +5582,7 @@
       "executable": false
     },
     "tests/api/agent-limits.test.mjs": {
-      "sha256": "b12f44fd80c071d13b206465b5887a417b10e617ded132f9ce6e6feb29685f9a",
+      "sha256": "39a2d007d28d9e3946aa6d7576ffc7aea3832d82f504cb8ca2cb7d363a2aa568",
       "executable": false
     },
     "tests/api/agent-prompts.test.mjs": {
@@ -5590,7 +5590,7 @@
       "executable": false
     },
     "tests/api/agent-refusals.test.mjs": {
-      "sha256": "c5827cb6a46ab9942a818efcfd1929acacd1e5ff0c49a973df4c125be5413ffd",
+      "sha256": "3806ae75080cfa77939a776152e34aa03108883798bf4d2f70338006e078ca63",
       "executable": false
     },
     "tests/api/agent-worker.ts": {
@@ -5662,7 +5662,7 @@
       "executable": false
     },
     "tests/api/data-custody.test.mjs": {
-      "sha256": "6b8cf9dade7f492a7923545409345a54d3f9c3717cfe25e7597f53510f124e15",
+      "sha256": "d26728e2718c5f7219d73d2bbe7b05d45149d24b6059108ef8e3d33f012f7b64",
       "executable": false
     },
     "tests/api/delegation-fixture.mjs": {

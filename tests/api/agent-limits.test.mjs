@@ -1,9 +1,10 @@
+import { checkBearerRetirement } from './agent-access.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {installation} from './harness.mjs'
 
-test('Agent rate overruns isolate credentials, preserve native work and recover exactly at the minute boundary under both policies',async()=>{
+test('Agent rate overruns isolate credentials, preserve native work and recover exactly at the minute boundary under both policies',async t=>{
  let now=Date.parse('2030-11-05T12:00:17.250Z')
  const outbound=[],refuseOutbound=async request=>{outbound.push(new URL(request.url).hostname);throw Error('Unexpected outbound effect')}
  const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now,mailEdge:refuseOutbound,stripeEdge:refuseOutbound,accountingEdge:refuseOutbound})
@@ -121,4 +122,5 @@ test('Agent rate overruns isolate credentials, preserve native work and recover 
    now=boundary+77250
   }
  }finally{await h.close()}
+ await checkBearerRetirement(t)
 })

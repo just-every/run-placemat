@@ -1,9 +1,10 @@
+import { checkHeldTenant } from './agent-access.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {installation} from './harness.mjs'
 
-test('Native publication refusals share UI and MCP codes, preserve records and audit the agent door',async()=>{
+test('Native publication refusals share UI and MCP codes, preserve records and audit the agent door',async t=>{
  let now=Date.parse('2030-01-02T12:00:00Z')
  const h=await installation({entry:'tests/api/clock-worker.mjs',clock:()=>now})
  try{
@@ -122,4 +123,5 @@ test('Native publication refusals share UI and MCP codes, preserve records and a
   assert.equal(h.analytics.length,0)
   console.log('PROBE BASE-AGENT-002 execution boundary: preparation credential attempts native approval and decline -> HTTP 403, no result, unchanged pending plans and audit, no outbound effect')
  }finally{await h.close()}
+ await checkHeldTenant(t)
 })

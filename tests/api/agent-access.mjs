@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID, webcrypto } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { test } from 'node:test'
 import { unstable_splitSqlQuery } from 'wrangler'
 import { installation } from './harness.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, signJws } from '../../src/modules/agent-door/conformance/crypto.mjs'
@@ -70,7 +69,7 @@ async function denied(h, token) {
  assert.equal(body.result, undefined)
 }
 
-test('Placemat retires only the signed Business bearer and restores the denial without grants', async t => {
+export async function checkBearerRetirement(t) {
  const f = await pairing()
  const h = await installation(f.options)
  t.after(() => h.close())
@@ -152,9 +151,10 @@ test('Placemat retires only the signed Business bearer and restores the denial w
  await denied(restored, local)
  assert.deepEqual(await restored.api('/agents/api/state'), status)
  assert.equal(h.messages.length + restored.messages.length, 0)
-})
+ console.log('Placemat retires only the signed Business bearer and restores the denial without grants')
+}
 
-test('Placemat keeps Business-held preparation behind native approval and the live tenant binding', async t => {
+export async function checkHeldTenant(t) {
  const f = await pairing()
  const h = await installation(f.options)
  t.after(() => h.close())
@@ -202,9 +202,10 @@ test('Placemat keeps Business-held preparation behind native approval and the li
  await denied(h, await accessToken(foreignContext))
  assert.deepEqual(await h.api('/api/state'), after)
  assert.equal(h.messages.length, 0)
-})
+ console.log('Placemat keeps Business-held preparation behind native approval and the live tenant binding')
+}
 
-test('Placemat applies the additive door migrations and keeps known denials safe during older recovery', async t => {
+export async function checkDenialRecovery(t) {
  const f = await pairing()
  const grantMigration = '0066_agent_installer_grants.sql', denialMigration = '0067_agent_access_revocations.sql'
  const earlier = await installation({ ...f.options, migrationHistory: { before: grantMigration } })
@@ -242,4 +243,5 @@ test('Placemat applies the additive door migrations and keeps known denials safe
  assert.ok((await empty.api('/api/state')).state.tables.some(row => row.id === table.id))
  assert.equal((await empty.db.prepare('SELECT count(*) AS n FROM agent_door_access_revocations').first()).n, 0)
  assert.equal(earlier.messages.length + recovered.messages.length + empty.messages.length, 0)
-})
+ console.log('Placemat applies the additive door migrations and keeps known denials safe during older recovery')
+}

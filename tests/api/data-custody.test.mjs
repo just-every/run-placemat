@@ -1,3 +1,4 @@
+import { checkDenialRecovery } from './agent-access.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -49,7 +50,7 @@ test('GUEST-001: authorized guest/state reads retain contact, edited notes, impo
  }finally{await h.close()}
 })
 
-test('Owner backup restores real product data into an empty installation and refuses corruption or overwrite',async()=>{
+test('Owner backup restores real product data into an empty installation and refuses corruption or overwrite',async t=>{
  const h=await installation(),other=await installation(),broken=await installation();try{
   const {service:s}=await service(h);await h.api('/api/public/book',publicGuest(s,0),{as:'',status:201})
   const archive=await h.api('/api/backup');assert.equal(archive[0].format,'runeditrun-portability')
@@ -60,6 +61,7 @@ test('Owner backup restores real product data into an empty installation and ref
   await broken.api('/api/restore',{archive:bad,confirm:'RESTORE'},{status:400})
   assert.equal((await broken.api('/api/state')).state.bookings.length,0)
  }finally{await h.close();await other.close();await broken.close()}
+ await checkDenialRecovery(t)
 })
 
 test('Tablein dry-run, exact apply, durable journal, undo and edited-row conflict use Base import-kit',async()=>{
