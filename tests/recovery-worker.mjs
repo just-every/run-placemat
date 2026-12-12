@@ -10,8 +10,11 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 export async function recoveryWorker(origin, exercise) {
  const root = await mkdtemp(join(tmpdir(), 'placemat-recovery-'))
  try {
+  // rer validates the declared documentation and acceptance inputs even for local exports.
+  const { documentation, acceptance } = JSON.parse(await readFile('OPERATIONS.json', 'utf8'))
+  const inputs = [documentation.document, acceptance.document, 'pnpm-lock.yaml', 'scripts', 'src', 'migrations']
   for (const path of await readdir('.')) {
-   if (/^[\w-]+\.jsonc?$/.test(path) || ['pnpm-lock.yaml', 'scripts', 'src', 'migrations'].includes(path)) {
+   if (/^[\w-]+\.jsonc?$/.test(path) || inputs.includes(path)) {
     await cp(path, join(root, path), { recursive: true })
    }
   }
