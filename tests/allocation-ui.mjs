@@ -26,6 +26,8 @@ try{
    })
    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
+   // Allocation advice can arrive while staff sections are still inert.
+   await page.locator('.app-main[aria-busy="false"]').waitFor()
    await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
    const root=page.locator('#allocation-content')
    await root.locator('[data-allocation-prepare][data-kind="allocation.improve"]').nth(1).waitFor()
@@ -87,6 +89,7 @@ async function servicePolicyJourney(browser,width){
   })
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
   await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
+  await page.locator('.app-main[aria-busy="false"]').waitFor()
   await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
   const root=page.locator('#allocation-content'),card=id=>root.locator(`[data-allocation-proposal="${id}"]`)
   const shot=async(name,locator=root)=>{await page.locator('#allocation-content[aria-busy="false"]').waitFor();if(shots)await locator.screenshot({path:resolve(shots,`AGENT-004-policy-${name}-${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Service policy screen fits the viewport')}

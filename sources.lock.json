@@ -5566,7 +5566,7 @@
       "executable": false
     },
     "tests/allocation-ui.mjs": {
-      "sha256": "5aaeb2ac4bf1b15856b86eca8edd4d88bca2beefcbfff59d80cc65219136649c",
+      "sha256": "ac4bb4c82f59babf45876768cad8ee8cdf5c5a378c791cfe439cbae2cc46e021",
       "executable": false
     },
     "tests/api/adaptation.test.mjs": {
