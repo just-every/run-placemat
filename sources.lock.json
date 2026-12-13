@@ -6094,7 +6094,7 @@
       "executable": false
     },
     "tests/inquiries-ui.mjs": {
-      "sha256": "215ca21d94e189cb2792b0703d92eb7cb27f206f78051f2df57d0ebcbfbe8901",
+      "sha256": "1918485725d99be1f3c6a4e11c2f92b2858893b78f0ed36e9b07d297362d3592",
       "executable": false
     },
     "tests/install.mjs": {
