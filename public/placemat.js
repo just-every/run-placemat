@@ -21,7 +21,7 @@ import {renderInquiries} from './placemat-inquiries.js'
 import {requestSummary} from './placemat-requests.js'
 import {renderAllocation} from './placemat-allocation.js';
 import {pacingFields,parsePacing,renderPacing,renderPacingTrials,pacingTrialTerms,renderPacingWarning,warningLabel} from './placemat-pacing.js';
-import {floorLegend,stageLabel,statusEditor,shiftHandover} from './placemat-service-status.js';
+import {stageLabel,statusEditor,shiftHandover} from './placemat-service-status.js';
 import {renderSchedules,scheduleEditor,parseSchedule,schedulePlan} from './placemat-schedules.js';
 import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagementLink,renderLiveWait,queueOfferForm} from './placemat-queue.js';
 import {turnPolicyFields,parseTurnPolicy} from './placemat-turns.js';
@@ -118,16 +118,35 @@ async function loadStaff(polling = false) {
 // During its service the floor opens at the current quarter hour, otherwise at the service's start.
 function floorStart(s) { const now = Date.now(); return localTime(now >= Date.parse(s.startAt) && now < Date.parse(s.endAt) ? now - now % 900000 : s.startAt); }
 function renderFloor() {
+  floorLayout.disconnect();
   const s = service();
   const areas=roomNames(state),sections=s?.staffing?.sections || [],servers=s?.staffing?.servers || [];
   if(!sections.some(section=>section.id===floorSection))floorSection='';
   if(!servers.some(server=>server.id===floorServer))floorServer='';
   if(!areas.includes(floorArea))floorArea='';
-  $('#floor-content').innerHTML = '<p id="floor-sync" class="help floor-sync" role="status" aria-live="polite"></p>' + (!s ? emptyRoom('Start by adding tables and creating a service below.') : `<div class="toolbar">${select('Service', 'floor-service', serviceChoices(), serviceId)}${field(`View at (${zone()})`, 'floor-time', 'datetime-local', floorTime)}${select('Room','floor-area',[['','All rooms'],...areas.map(area=>[area,area])],floorArea)}${select('Section','floor-section',[['','All sections'],...sections.map(section=>[section.id,section.name])],floorSection)}${select('Server','floor-server',[['','All servers'],...servers.map(server=>[server.id,server.name])],floorServer)}</div><div id="floor-room"></div>${floorLegend()}<div id="floor-staffing"></div><div id="floor-timeline"></div><div id="shift-handover"></div><div id="service-notes"></div>`);
+  const view = $('#floor-room')?.dataset.view || 'plan';
+  const focusedView = document.activeElement?.dataset.floorView;
+  $('#floor-content').innerHTML = '<p id="floor-sync" class="help floor-sync" role="status" aria-live="polite"></p>' + (!s ? emptyRoom('Start by adding tables and creating a service below.') : `
+    <div class="toolbar">
+      ${select('Service', 'floor-service', serviceChoices(), serviceId)}
+      ${field(`View at (${zone()})`, 'floor-time', 'datetime-local', floorTime)}
+      ${areas.length > 1 || floorArea ? select('Room','floor-area',[['','All rooms'],...areas.map(area=>[area,area])],floorArea) : ''}
+      ${sections.length ? select('Section','floor-section',[['','All sections'],...sections.map(section=>[section.id,section.name])],floorSection) : ''}
+      ${servers.length ? select('Server','floor-server',[['','All servers'],...servers.map(server=>[server.id,server.name])],floorServer) : ''}
+    </div>
+    <div class="floor-overview">
+      <strong id="floor-count"></strong>
+      <div class="floor-views" role="group" aria-label="Floor view">
+        ${['plan','list'].map(mode => `<button type="button" class="secondary" data-floor-view="${mode}" aria-pressed="${view === mode}">${mode === 'plan' ? 'Floor plan' : 'Table list'}</button>`).join('')}
+      </div>
+    </div>
+    <div id="floor-room" data-view="${view}"></div>
+    <div id="floor-staffing"></div><div id="floor-timeline"></div><div id="shift-handover"></div><div id="service-notes"></div>`);
   floorSync.render();
   $('#bookings').hidden = !s;
   if (!s) { $('#bookings-list').innerHTML = ''; return; }
   renderRoom(); renderBookings();
+  if (focusedView) $(`[data-floor-view="${focusedView}"]`)?.focus({preventScroll:true});
   $('#service-notes').innerHTML=serviceNotes(state,s,{esc,form,field,select,canEdit:canEdit(),canReadShift:canEdit()||actor?.role==='host',who,time});
   const staffingReady=staffing.mount($('#floor-staffing'),state,s);
   timeline.mount($('#floor-timeline'),s,serviceChoices(),zone());
@@ -135,7 +154,40 @@ function renderFloor() {
   const pacingServiceId=serviceId,pacingReady=api('/api/pacing?serviceId='+encodeURIComponent(serviceId)).then(report=>{const target=$('#bookings-pacing');if(target&&serviceId===pacingServiceId)target.innerHTML=renderPacing(report,state,{esc,time,guest,who});});
   return Promise.all([staffingReady,pacingReady]);
 }
+// Keep the saved coordinates as anchors. Leave room for the chairs at the
+// edges, and move colliding labels down only as far as their content needs.
+const floorLayout = new ResizeObserver(() => {
+  const map = $('#floor-room .floor-map');
+  if (!map?.clientWidth) return;
+  const markers = [...map.children].map(node => ({
+    node, x: Number(node.dataset.x), y: Number(node.dataset.y),
+    width: node.offsetWidth, height: node.offsetHeight,
+  })).sort((a,b) => a.y - b.y || a.x - b.x);
+  const placed = [];
+  const width = map.clientWidth - 32;
+  let bottom = 0;
+  for (const marker of markers) {
+    const left = 16 + (width - marker.width) * marker.x / 100;
+    let top = 22 + marker.y * 3;
+    for (const box of placed) {
+      if (left < box.right && left + marker.width > box.left) top = Math.max(top, box.bottom + 16);
+    }
+    marker.node.style.left = left + 'px';
+    marker.node.style.top = top + 'px';
+    placed.push({left, right:left + marker.width, bottom:top + marker.height});
+    bottom = Math.max(bottom, top + marker.height);
+  }
+  map.style.height = (bottom + 36) + 'px';
+});
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-floor-view]');
+  if (!button) return;
+  $('#floor-room').dataset.view = button.dataset.floorView;
+  document.querySelectorAll('[data-floor-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+});
 function renderRoom() {
+  floorLayout.disconnect();
+  $('#floor-count').textContent = '';
   let at;
   try { at = Date.parse(toUtc(floorTime)); } catch (error) { $('#floor-room').innerHTML = empty(error.message); return; }
   const bookings = state.bookings.filter(b => b.needsBussing || (['booked','seated'].includes(b.status)||b.status==='completed'&&b.cleanupEndAt>b.endAt) && Date.parse(b.setupStartAt || b.startAt) <= at && Date.parse(b.cleanupEndAt||b.endAt) > at);
@@ -147,14 +199,49 @@ function renderRoom() {
   const sectionFor=table=>sections.find(section=>section.tableIds.includes(table.id));
   const sectionLabel=table=>{const section=sectionFor(table);return section?`${section.name} · ${servers.find(server=>server.id===section.serverId)?.name || 'Unassigned'}`:'No section assigned';};
   const tables=activeTables(state).filter(table=>table.inventoryKind!=='pool'&&(!floorArea||(table.area||'Dining room')===floorArea)&&(!floorSection||sectionFor(table)?.id===floorSection)&&(!floorServer||sectionFor(table)?.serverId===floorServer));
-  $('#floor-room').innerHTML = tables.length ? `<div class="floor-scroll"><div class="floor-map" role="group" aria-label="Floor plan at selected time">${tables.map(t => {
-    const occupied = bookings.find(b => b.tableIds.includes(t.id)), g = occupied && guest(occupied.guestId),held=heldFor(t.id),ready=state.bookings.findLast(b=>b.tableIds.includes(t.id)&&data.serviceStages?.[b.id]?.status==='ready');
-    return `<div class="floor-table" data-seats="${t.seats > 2 ? 4 : 2}" data-shape="${esc(t.shape || 'square')}" data-area="${esc(t.area || 'Dining room')}" data-section="${esc(sectionFor(t)?.id || '')}" data-server="${esc(sectionFor(t)?.serverId || '')}" data-occupancy="${occupied?.status || (held?'booked':'available')}" data-x="${t.x}" data-y="${t.y}" title="${esc(`${sectionLabel(t)}. `)}${esc(occupied ? `${g?.name || 'Erased guest'} · ${occupied.partySize} guests · ${time(occupied.startAt)} to ${time(occupied.endAt)}` : held?`Waitlist offer held until ${time(held.expiresAt)}`:ready?'Staff recorded ready; reserved turns and resets still apply.':'Available at selected time')}"><span class="top"><strong>${esc(t.label)}</strong><small>${t.seats} seats</small><small class="floor-area-label">${esc(t.area || 'Dining room')}</small>${occupied ? `<small>${esc(g?.name || 'Erased guest')}</small>${newBookingMarker(occupied)}${Date.parse(occupied.startAt)>at?'<small>Setup before arrival</small>':''}` : held?'<small>Held for waitlist</small>':ready?'':'<small>Available</small>'}</span>${occupied||ready?`<span class="floor-stage-caption">${stageLabel(data.serviceStages[(occupied||ready).id],{esc})}</span>`:''}</div>`;
-  }).join('')}</div></div><div class="table-scroll"><table aria-label="Floor states and timers"><thead><tr><th>Table</th><th>Floor state / timer</th></tr></thead><tbody>${tables.map(t=>{const b=bookings.find(b=>b.tableIds.includes(t.id));const held=heldFor(t.id),ready=state.bookings.findLast(b=>b.tableIds.includes(t.id)&&data.serviceStages?.[b.id]?.status==='ready');return `<tr><td>${esc(t.label)}<br><span class="muted">${esc(t.area || 'Dining room')}<br>${esc(sectionLabel(t))}</span></td><td>${b?`${Date.parse(b.startAt)>at&&Date.parse(b.setupStartAt||b.startAt)<=at?`<span>Setup reserved until ${esc(time(b.startAt))}</span><br>`:''}${stageLabel(data.serviceStages?.[b.id],{esc})}`:held?`Held for waitlist until ${esc(time(held.expiresAt))}`:ready?stageLabel(data.serviceStages[ready.id],{esc}):'Available · no transition recorded'}</td></tr>`}).join('')}</tbody></table></div>` : empty('No tables match these room, section and server filters. Add tables or choose another filter.');
+  const areas = new Set(tables.map(t => t.area || 'Dining room'));
+  const rows = tables.map(t => {
+    const booking = bookings.find(b => b.tableIds.includes(t.id));
+    const held = heldFor(t.id);
+    const ready = state.bookings.findLast(b => b.tableIds.includes(t.id) && data.serviceStages?.[b.id]?.status === 'ready');
+    const stage = held && !booking ? undefined : data.serviceStages?.[(booking || ready)?.id];
+    const setup = booking && Date.parse(booking.startAt) > at;
+    const name = booking && (guest(booking.guestId)?.name || 'Erased guest');
+    const area = t.area || 'Dining room';
+    const status = booking ? stage?.status || 'reserved' : held ? 'Held for waitlist' : ready ? 'ready' : 'Available';
+    const detail = booking ? `${name} · ${booking.partySize} guests · ${time(booking.startAt)} to ${time(booking.endAt)}`
+      : held ? `Waitlist offer held until ${time(held.expiresAt)}` : ready ? 'Staff recorded ready. Reserved turns and resets still apply.' : 'Available at selected time';
+    const timer = booking || (!held && ready) ? stageLabel(stage,{esc})
+      : held ? `Held for waitlist until ${esc(time(held.expiresAt))}` : 'Available · no transition recorded';
+    const marker = `<div class="floor-table" data-seats="${t.seats > 2 ? 4 : 2}" data-shape="${esc(t.shape || 'square')}"
+      data-area="${esc(area)}" data-section="${esc(sectionFor(t)?.id || '')}" data-server="${esc(sectionFor(t)?.serverId || '')}"
+      data-occupancy="${booking?.status || (held?'booked':'available')}" data-x="${t.x}" data-y="${t.y}"
+      title="${esc(`${area} · ${sectionLabel(t)}. ${detail}`)}">
+      <span class="top"><strong>${esc(t.label)}</strong><small>${t.seats} seats</small></span>
+      <span class="floor-stage-caption">${esc(status.replaceAll('-',' '))}${stage?.elapsedMinutes != null ? ` <span data-stage-since="${esc(stage.since)}">${stage.elapsedMinutes}m</span>` : ''}</span>
+      ${booking ? `<span>${esc(name)}</span>${newBookingMarker(booking)}${setup?'<span>Setup before arrival</span>':''}` : ''}
+      ${areas.size > 1 ? `<span class="muted">${esc(area)}</span>` : ''}
+    </div>`;
+    const row = `<tr><td><strong>${esc(t.label)}</strong> · ${t.seats} seats<br><span class="muted">${esc(area)}<br>${esc(sectionLabel(t))}</span></td>
+      <td>${booking ? `${esc(detail)} ${newBookingMarker(booking)}<br>` : ''}${setup ? `Setup reserved until ${esc(time(booking.startAt))}<br>` : ''}${timer}</td></tr>`;
+    return { marker, row, available: !booking && !held };
+  });
+  $('#floor-count').textContent = `${rows.filter(r => r.available).length} of ${rows.length} available`;
+  $('#floor-room').innerHTML = rows.length ? `
+    <div class="floor-scroll" tabindex="0" role="region" aria-label="Floor plan at selected time">
+      <div class="floor-map">${rows.map(r => r.marker).join('')}</div>
+    </div>
+    <div class="table-scroll"><table aria-label="Floor states and timers"><thead><tr><th>Table</th><th>Floor state / timer</th></tr></thead>
+      <tbody>${rows.map(r => r.row).join('')}</tbody></table></div>`
+    : empty('No tables match these room, section and server filters. Add tables or choose another filter.');
   const inventorySummary=(state.inventories||[]).filter(i=>!floorArea||i.name===floorArea).map(i=>{const units=state.tables.filter(t=>t.inventoryId===i.id),held=new Set(bookings.flatMap(b=>b.tableIds).filter(id=>units.some(t=>t.id===id))).size;return `<p>${esc(i.name)}: ${held} / ${i.capacity} ${i.kind==='pool'?'unassigned covers held (no physical seats)':'counter seats reserved'}</p>`;}).join('');
   if(inventorySummary)$('#floor-room').insertAdjacentHTML('afterbegin',`<section aria-label="Inventory occupancy">${inventorySummary}</section>`);
-  $('#floor-room .floor-map')?.style.setProperty('--count', tables.length);
-  document.querySelectorAll('.floor-table').forEach(el => { el.style.left = `${5 + Number(el.dataset.x) * .9}%`; el.style.top = `${12 + Number(el.dataset.y) * .76}%`; });
+  const map = $('#floor-room .floor-map');
+  if (map) {
+    map.style.setProperty('--tables', rows.length);
+    floorLayout.observe(map);
+    for (const marker of map.children) floorLayout.observe(marker);
+  }
 }
 function renderBookings() {
   const rows = state.bookings.filter(b => b.serviceId === serviceId).sort((a,b) => a.startAt.localeCompare(b.startAt));
@@ -527,7 +614,7 @@ document.addEventListener('change', event => {
     if(approval){approval.checked=false;approval.disabled=true;}
     if(apply)apply.disabled=true;
   }
-  if (el.name === 'floor-service') { serviceStatusId='';assignmentId='';floorSection='';floorServer='';serviceId = el.value; floorTime = floorStart(service()); renderFloor(); renderWaitlist(); renderApprovals(); }
+  if (el.name === 'floor-service') { serviceStatusId='';assignmentId='';floorSection='';floorServer='';serviceId = el.value; floorTime = floorStart(service()); renderFloor(); renderWaitlist(); renderApprovals(); $('[name=floor-service]')?.focus({preventScroll:true}); }
   if (el.name === 'floor-section') { floorSection=el.value; renderRoom(); }
   if (el.name === 'floor-server') { floorServer=el.value; renderRoom(); }
   if (el.name === 'floor-area') { floorArea=el.value; renderRoom(); }

@@ -83,7 +83,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const tags = [...new Set([...accessTags, ...query.requiredAccessTags])];
     const experienceOptions=[['','Ordinary reservation'],...experiences.map(entry=>[entry.id,`${entry.name}${entry.bookingAvailable?'':' · online checkout unavailable'}`])];
     if(query.experienceId&&!experiences.some(entry=>entry.id===query.experienceId))experienceOptions.push([query.experienceId,'Previously selected experience · unavailable']);
-    root.innerHTML = `<form data-public-command="search"><fieldset><div class="form-grid">${field(profile ? 'Date' : 'Arrival date', 'date', 'date', query.date, 'required')}${profile?.singleGuest ? '<input type="hidden" name="partySize" value="1">' : field('Party size', 'partySize', 'number', query.partySize, 'required min="1" max="500"')}${select(profile?.areaLabel ?? 'Required area', 'area', [['', profile?.requiresArea ? `Choose a ${areaLabel.toLowerCase()}` : 'Any available area'], ...availableAreas.map(area => [area, area])], query.area)}${dining ? select('Dining experience','experienceId',experienceOptions,query.experienceId) : ''}<div data-experience-class-filter></div><fieldset class="wide"><legend>${dining?'Required table access':'Accessibility requirements'}</legend>${tags.length ? tags.map(tag => `<label><input type="checkbox" name="requiredAccessTags" value="${esc(tag)}"${query.requiredAccessTags.includes(tag) ? ' checked' : ''}>${esc(tag)}</label>`).join('') : `<p class="help">No access features are listed. Contact ${dining?'the venue':'us'} if you need an access feature.</p>`}<p class="help">Choose every feature ${dining?'your party needs':'you need'}. Results must meet all selected requirements.</p></fieldset><div class="wide"><button type="submit">Find available times</button></div></div></fieldset></form><div data-public-experiences></div><div id="public-search-results" aria-live="polite"></div><div id="public-booking-form"></div>`;
+    root.innerHTML = `<form data-public-command="search"><fieldset><div class="form-grid">${field(profile ? 'Date' : 'Arrival date', 'date', 'date', query.date, 'required')}${profile?.singleGuest ? '<input type="hidden" name="partySize" value="1">' : field('Party size', 'partySize', 'number', query.partySize, 'required min="1" max="500"')}${select(profile?.areaLabel ?? 'Required area', 'area', [['', profile?.requiresArea ? `Choose a ${areaLabel.toLowerCase()}` : 'Any available area'], ...availableAreas.map(area => [area, area])], query.area)}${dining ? select('Dining experience','experienceId',experienceOptions,query.experienceId) : ''}<div data-experience-class-filter></div><fieldset class="wide"><legend>${dining?'Required table access':'Accessibility requirements'}</legend>${tags.length ? tags.map(tag => `<label><input type="checkbox" name="requiredAccessTags" value="${esc(tag)}"${query.requiredAccessTags.includes(tag) ? ' checked' : ''}>${esc(tag)}</label>`).join('') : `<p class="help">No access features are listed. Contact ${dining?'the venue':'us'} if you need an access feature.</p>`}${tags.length ? `<p class="help">Choose every feature ${dining?'your party needs':'you need'}. Results must meet all selected requirements.</p>` : ''}</fieldset><div class="wide"><button type="submit">Find available times</button></div></div></fieldset></form><div data-public-experiences></div><div id="public-search-results" aria-live="polite"></div><div id="public-booking-form"></div>`;
     find('[name="area"]').required = profile?.requiresArea ?? false;
     if (dining) {
       find('[name="experienceId"]').required = false;
@@ -95,21 +95,45 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     const [hour, minute] = value.split(':').map(Number);
     return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
   }
-  function policyText(p) {
+  function policyService(p) {
     const day = new Intl.DateTimeFormat(locale, {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'}).format(new Date(`${p.date}T12:00:00Z`));
+    return `${p.serviceName} (${day})`;
+  }
+  function policyRules(p) {
     if (profile) {
       const party = p.minParty === p.maxParty ? `Bookings are for ${p.minParty} ${p.minParty === 1 ? 'person' : 'people'}` : `Bookings are for ${p.minParty}–${p.maxParty} people`;
       const inquiry = dining ? `parties over ${p.inquiryAbove} send a group inquiry` : `contact us for groups over ${p.inquiryAbove}`;
       const cutoff = p.sameDayCutoff ? 'same-day booking closes at ' + p.sameDayCutoff : 'no same-day cutoff';
       const notice = p.leadMinutes ? `Book at least ${p.leadMinutes === 1440 ? '24 hours' : p.leadMinutes + ' minutes'} ahead.` : 'No minimum notice.';
-      return `${p.serviceName} (${day}): ${party}; ${inquiry}; bookings open ${p.horizonDays} days ahead; ${cutoff}; starts every ${p.slotMinutes} minutes. ${notice}`;
+      return `${party}; ${inquiry}; bookings open ${p.horizonDays} days ahead; ${cutoff}; starts every ${p.slotMinutes} minutes. ${notice}`;
     }
-    return `${p.serviceName} (${day}): online parties of ${p.minParty}–${p.maxParty}; parties over ${p.inquiryAbove} send a group inquiry; bookings open ${p.horizonDays} days ahead; ${p.sameDayCutoff?'same-day bookings until '+clock(p.sameDayCutoff):'no same-day cutoff'}; ${p.leadMinutes ? `book at least ${p.leadMinutes} minutes ahead` : 'no minimum notice'}; arrivals every ${p.slotMinutes} minutes.`;
+    return `online parties of ${p.minParty}–${p.maxParty}; parties over ${p.inquiryAbove} send a group inquiry; bookings open ${p.horizonDays} days ahead; ${p.sameDayCutoff?'same-day bookings until '+clock(p.sameDayCutoff):'no same-day cutoff'}; ${p.leadMinutes ? `book at least ${p.leadMinutes} minutes ahead` : 'no minimum notice'}; arrivals every ${p.slotMinutes} minutes.`;
   }
   function policies() {
     // BOOK-002 policy disclosure: the venue's online booking rules, shown before a guest confirms.
     const rows = response?.policies || [];
-    return rows.length ? `<section class="booking-policy" aria-label="Booking policy"><h2>Booking policy</h2><ul>${rows.map(p => `<li>${esc(policyText(p))}</li>`).join('')}</ul><p class="help">Times are in ${esc(venue.timezone)}. Your ${esc(profile?.bookingNoun ?? 'reservation')} runs ${profile?'':'from arrival '}until the end time shown.</p></section>` : '';
+    if (!rows.length) return '';
+    const serviceId = selected?.serviceId ?? response.results?.[page * pageSize]?.serviceId;
+    const current = rows.find(p => p.serviceId === serviceId) ?? rows.find(p => p.date === query.date) ?? rows[0];
+    const rules = policyRules(current);
+    const groups = new Map();
+    for (const policy of rows) {
+      if (policy === current) continue;
+      const text = policyRules(policy);
+      if (!groups.has(text)) groups.set(text, []);
+      groups.get(text).push(policyService(policy));
+    }
+    return `<section class="booking-policy" aria-label="Booking policy">
+      <h2>Booking policy</h2>
+      <p class="help"><strong>${esc(policyService(current))}</strong> · ${esc(rules)}</p>
+      <p class="help">Times are in ${esc(venue.timezone)}. Your ${esc(profile?.bookingNoun ?? 'reservation')} runs ${profile?'':'from arrival '}until the end time shown.</p>
+      ${groups.size ? `<details><summary>Other services (${rows.length - 1})</summary>
+        ${[...groups].map(([text, services]) => `<div>
+          <p class="help">${text === rules ? 'Same policy as above' : esc(text)}</p>
+          <ul>${services.map(service => `<li>${esc(service)}</li>`).join('')}</ul>
+        </div>`).join('')}
+      </details>` : ''}
+    </section>`;
   }
   function renderResults() {
     const target = find('#public-search-results');
@@ -300,6 +324,8 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
       rememberContact();
       const value = event.target.value;
       selected = value === '' ? undefined : response?.results[Number(value)];
+      const policy = find('#public-search-results .booking-policy');
+      if (policy) policy.outerHTML = policies();
       renderBooking();
       if (selected) analytics.track('checkout-start', query.partySize);
       notice(selected ? 'Review the selected date and time, then enter your contact details.' : 'Choose an available arrival time.');
