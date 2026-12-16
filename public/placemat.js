@@ -21,7 +21,7 @@ import {renderInquiries} from './placemat-inquiries.js'
 import {requestSummary} from './placemat-requests.js'
 import {renderAllocation} from './placemat-allocation.js';
 import {pacingFields,parsePacing,renderPacing,renderPacingTrials,pacingTrialTerms,renderPacingWarning,warningLabel} from './placemat-pacing.js';
-import {stageLabel,statusEditor,shiftHandover} from './placemat-service-status.js';
+import {duration,stageLabel,statusEditor,shiftHandover} from './placemat-service-status.js';
 import {renderSchedules,scheduleEditor,parseSchedule,schedulePlan} from './placemat-schedules.js';
 import {renderQueue,queueIntakeFields,queueCloseForm,intakeSettings,queueManagementLink,renderLiveWait,queueOfferForm} from './placemat-queue.js';
 import {turnPolicyFields,parseTurnPolicy} from './placemat-turns.js';
@@ -73,7 +73,7 @@ const canIntake = () => canEdit() || actor && !actor.agent && actor.role === 'ho
 const canSeat = () => canEdit() || actor?.role==='lead' || actor?.role === 'host' && state.pacingHostIds?.includes(actor.id);
 const pacingReviews = new WeakMap();
 const canPrepare = () => canEdit() || actor?.agent;
-const timeline=createTimeline({api,who:id=>who(id),esc,field,select,form,button,time,localTime,canOperate:canOperateFloor});
+const timeline=createTimeline({api,serviceSelect,who:id=>who(id),esc,field,select,form,button,time,localTime,canOperate:canOperateFloor});
 const audit=createAudit({api,esc,field,select,time,isOwner});
 const guest = id => data.guests.find(g => g.id === id);
 const who = id => data.names?.[id] || data.people?.find(person => person.id === id)?.displayName || 'Unknown person';
@@ -91,6 +91,13 @@ function partsAt(value, timezone) {
 function localTime(value, timezone = zone()) { const p = partsAt(value, timezone); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; }
 function time(value) { return new Intl.DateTimeFormat('en-US', {timeZone:zone(),dateStyle:'medium',timeStyle:'short'}).format(new Date(value)); }
 function toUtc(value,offset) { return venueToUtc(value,zone(),offset); }
+// Keep the native picker and let its selected text wrap at narrow widths.
+function serviceSelect(name, choices, value, attributes) {
+  const text = choices.find(([id]) => id === value)?.[1] ?? choices[0]?.[1] ?? '';
+  return select('Service', name, choices, value, attributes)
+    .replace('<select', '<span class="service-choice"><select')
+    .replace('</label>', `<span aria-hidden="true">${esc(text)}</span></span></label>`);
+}
 function serviceChoices() { return state.services.map(s => [s.id, `${s.name} · ${time(s.startAt)} · ${s.closedAt?'closed':s.status}`]); }
 function serviceField() { return select('Service', 'serviceId', state.services.filter(s => s.status === 'published').map(s => [s.id,`${s.name} · ${time(s.startAt)}`]), serviceId); }
 function tableField(selected = [], required = false) { return `<label class="wide">Tables <span class="help">${required ? 'Choose the exact tables for this assignment.' : 'Leave empty for automatic assignment.'} Use Ctrl or ⌘ to select several.</span><select name="tableIds" multiple ${required ? 'required' : ''}>${activeTables(state).map(t => `<option value="${esc(t.id)}" ${selected.includes(t.id) ? 'selected' : ''}>${esc(t.label)} · ${t.seats} seats</option>`).join('')}</select></label>`; }
@@ -110,10 +117,10 @@ async function loadStaff(polling = false) {
   data.people = !canEdit() ? [] : people ? people.rows : await api('/auth/operators');
   if (!state.services.some(s => s.id === serviceId)) { serviceId = state.services[0]?.id || ''; floorTime = ''; }
   if (!floorTime && service()) floorTime = floorStart(service());
-  $('#venue-name').textContent = state.venue.name; $('#venue-zone').textContent = `${state.venue.timezone} · ${actor.agent ? 'Agent preparation access' : actor.role === 'member' ? 'Read-only access' : 'Live operations'}`;
+  $('#venue-name').textContent = state.venue.name; $('#venue-zone').innerHTML = `<span>${esc(zone())}</span><span>${actor.agent ? 'Agent preparation access' : actor.role === 'member' ? 'Read-only access' : 'Live operations'}</span>`;
   const floorReady=renderFloor(),servicesReady=renderServices(); renderWaitlist(); renderInquiries({root:$('#inquiries-content'),state,people:data.people,actor,guest,api,esc,field,select,time,localTime,instant:toUtc,canEdit:canEdit(),onChange:()=>loadStaff()}); const guestsReady=renderGuests(checkResult); renderApprovals(polling); renderSettings(polling); renderMoveIn(); renderReports({state:{...state,services:state.reportScopes?.[actor.id]?state.services.filter(s=>state.reportScopes[actor.id].includes(s.id)):state.services},canEdit:canEdit(),canRead:actor.role==='lead'&&(state.reportScopes?.[actor.id]?.length||0)>0,readOnly:actor.role==='lead',scoped:state.reportScopes?.[actor.id]!==undefined,api,esc,field,select,empty,polling,who:id=>data.names?.[id]||data.people?.find(p=>p.id===id)?.displayName||id});
   await Promise.all([floorReady,servicesReady,guestsReady]);
-  floorSync.synced(data.version);
+  floorSync.synced(data.version, zone());
 }
 // During its service the floor opens at the current quarter hour, otherwise at the service's start.
 function floorStart(s) { const now = Date.now(); return localTime(now >= Date.parse(s.startAt) && now < Date.parse(s.endAt) ? now - now % 900000 : s.startAt); }
@@ -128,7 +135,7 @@ function renderFloor() {
   const focusedView = document.activeElement?.dataset.floorView;
   $('#floor-content').innerHTML = '<p id="floor-sync" class="help floor-sync" role="status" aria-live="polite"></p>' + (!s ? emptyRoom('Start by adding tables and creating a service below.') : `
     <div class="toolbar">
-      ${select('Service', 'floor-service', serviceChoices(), serviceId)}
+      ${serviceSelect('floor-service', serviceChoices(), serviceId)}
       ${field(`View at (${zone()})`, 'floor-time', 'datetime-local', floorTime)}
       ${areas.length > 1 || floorArea ? select('Room','floor-area',[['','All rooms'],...areas.map(area=>[area,area])],floorArea) : ''}
       ${sections.length ? select('Section','floor-section',[['','All sections'],...sections.map(section=>[section.id,section.name])],floorSection) : ''}
@@ -159,6 +166,14 @@ function renderFloor() {
 const floorLayout = new ResizeObserver(() => {
   const map = $('#floor-room .floor-map');
   if (!map?.clientWidth) return;
+  if (getComputedStyle(map).display === 'grid') {
+    map.style.removeProperty('height');
+    for (const marker of map.children) {
+      marker.style.removeProperty('left');
+      marker.style.removeProperty('top');
+    }
+    return;
+  }
   const markers = [...map.children].map(node => ({
     node, x: Number(node.dataset.x), y: Number(node.dataset.y),
     width: node.offsetWidth, height: node.offsetHeight,
@@ -200,6 +215,7 @@ function renderRoom() {
   const sectionLabel=table=>{const section=sectionFor(table);return section?`${section.name} · ${servers.find(server=>server.id===section.serverId)?.name || 'Unassigned'}`:'No section assigned';};
   const tables=activeTables(state).filter(table=>table.inventoryKind!=='pool'&&(!floorArea||(table.area||'Dining room')===floorArea)&&(!floorSection||sectionFor(table)?.id===floorSection)&&(!floorServer||sectionFor(table)?.serverId===floorServer));
   const areas = new Set(tables.map(t => t.area || 'Dining room'));
+  const period = new Intl.DateTimeFormat('en-US', {timeZone:zone(), dateStyle:'medium', timeStyle:'short'});
   const rows = tables.map(t => {
     const booking = bookings.find(b => b.tableIds.includes(t.id));
     const held = heldFor(t.id);
@@ -208,28 +224,36 @@ function renderRoom() {
     const setup = booking && Date.parse(booking.startAt) > at;
     const name = booking && (guest(booking.guestId)?.name || 'Erased guest');
     const area = t.area || 'Dining room';
-    const status = booking ? stage?.status || 'reserved' : held ? 'Held for waitlist' : ready ? 'ready' : 'Available';
+    const status = booking ? stage?.status || 'reserved' : held ? 'Held for waitlist' : ready ? 'ready' : 'available';
     const detail = booking ? `${name} · ${booking.partySize} guests · ${time(booking.startAt)} to ${time(booking.endAt)}`
-      : held ? `Waitlist offer held until ${time(held.expiresAt)}` : ready ? 'Staff recorded ready. Reserved turns and resets still apply.' : 'Available at selected time';
+      : held ? `Waitlist offer held until ${time(held.expiresAt)}` : ready ? 'Ready. Reserved turns and resets still apply.' : 'Available at selected time';
     const timer = booking || (!held && ready) ? stageLabel(stage,{esc})
       : held ? `Held for waitlist until ${esc(time(held.expiresAt))}` : 'Available · no transition recorded';
-    const marker = `<div class="floor-table" data-seats="${t.seats > 2 ? 4 : 2}" data-shape="${esc(t.shape || 'square')}"
+    const caption = stage ? stageLabel(stage,{esc},true) : esc(status);
+    const marker = `<div class="floor-table" data-stage="${esc(status)}" data-seats="${t.seats > 2 ? 4 : 2}" data-shape="${esc(t.shape || 'square')}"
       data-area="${esc(area)}" data-section="${esc(sectionFor(t)?.id || '')}" data-server="${esc(sectionFor(t)?.serverId || '')}"
       data-occupancy="${booking?.status || (held?'booked':'available')}" data-x="${t.x}" data-y="${t.y}"
       title="${esc(`${area} · ${sectionLabel(t)}. ${detail}`)}">
       <span class="top"><strong>${esc(t.label)}</strong><small>${t.seats} seats</small></span>
-      <span class="floor-stage-caption">${esc(status.replaceAll('-',' '))}${stage?.elapsedMinutes != null ? ` <span data-stage-since="${esc(stage.since)}">${stage.elapsedMinutes}m</span>` : ''}</span>
+      <span class="floor-stage-caption">${caption}</span>
       ${booking ? `<span>${esc(name)}</span>${newBookingMarker(booking)}${setup?'<span>Setup before arrival</span>':''}` : ''}
+      ${sectionFor(t) ? `<span class="muted">${esc(sectionFor(t).name)}</span>` : ''}
       ${areas.size > 1 ? `<span class="muted">${esc(area)}</span>` : ''}
     </div>`;
+    const party = booking ? `<strong>${esc(name)}</strong> ${newBookingMarker(booking)}
+      <br>${booking.partySize} ${booking.partySize === 1 ? 'guest' : 'guests'}
+      <br><span class="muted">${esc(period.formatRange(new Date(booking.startAt),new Date(booking.endAt)))}</span>` : '';
     const row = `<tr><td><strong>${esc(t.label)}</strong> · ${t.seats} seats<br><span class="muted">${esc(area)}<br>${esc(sectionLabel(t))}</span></td>
-      <td>${booking ? `${esc(detail)} ${newBookingMarker(booking)}<br>` : ''}${setup ? `Setup reserved until ${esc(time(booking.startAt))}<br>` : ''}${timer}</td></tr>`;
-    return { marker, row, available: !booking && !held };
+      <td><div class="floor-list-state">${timer}</div>${setup ? `Setup reserved until ${esc(time(booking.startAt))}<br>` : ''}${party}</td></tr>`;
+    return { marker, row, status, area, section:sectionFor(t)?.name || '', x:t.x, y:t.y };
   });
-  $('#floor-count').textContent = `${rows.filter(r => r.available).length} of ${rows.length} available`;
+  const count = status => rows.filter(r => r.status === status).length;
+  $('#floor-count').textContent = `${rows.length} ${rows.length === 1 ? 'table' : 'tables'} · ${count('ready')} ready · ${count('available')} available`;
+  // The narrow plan flows in room, section and physical row order.
+  const markers = [...rows].sort((a,b) => a.area.localeCompare(b.area) || a.section.localeCompare(b.section) || a.y-b.y || a.x-b.x);
   $('#floor-room').innerHTML = rows.length ? `
     <div class="floor-scroll" tabindex="0" role="region" aria-label="Floor plan at selected time">
-      <div class="floor-map">${rows.map(r => r.marker).join('')}</div>
+      <div class="floor-map">${markers.map(r => r.marker).join('')}</div>
     </div>
     <div class="table-scroll"><table aria-label="Floor states and timers"><thead><tr><th>Table</th><th>Floor state / timer</th></tr></thead>
       <tbody>${rows.map(r => r.row).join('')}</tbody></table></div>`
@@ -614,6 +638,7 @@ document.addEventListener('change', event => {
     if(approval){approval.checked=false;approval.disabled=true;}
     if(apply)apply.disabled=true;
   }
+  if (el.matches('.service-choice select')) el.nextElementSibling.textContent = el.selectedOptions[0]?.textContent || '';
   if (el.name === 'floor-service') { serviceStatusId='';assignmentId='';floorSection='';floorServer='';serviceId = el.value; floorTime = floorStart(service()); renderFloor(); renderWaitlist(); renderApprovals(); $('[name=floor-service]')?.focus({preventScroll:true}); }
   if (el.name === 'floor-section') { floorSection=el.value; renderRoom(); }
   if (el.name === 'floor-server') { floorServer=el.value; renderRoom(); }
@@ -743,8 +768,21 @@ document.addEventListener('click', event => {
 // The current section in the staff navigation: the hash, then whichever section is in view.
 function markNav(id) {
   document.querySelectorAll('.app-nav a').forEach(a => { if (a.hash === `#${id}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  $('.operations-menu span').textContent = $('.app-nav a[aria-current]')?.textContent || 'Operations';
 }
 if (!isPublic) {
+  const menu = $('.operations-menu'), nav = $('.app-nav');
+  const toggle = open => menu.setAttribute('aria-expanded', String(open));
+  menu.addEventListener('click', () => toggle(menu.getAttribute('aria-expanded') !== 'true'));
+  nav.addEventListener('click', event => {
+    if (event.target.closest('a')) toggle(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.offsetWidth && menu.getAttribute('aria-expanded') === 'true') {
+      toggle(false);
+      menu.focus();
+    }
+  });
   markNav((location.hash || '#floor').slice(1).replace(/^bookings$/, 'floor'));
   addEventListener('hashchange', () => markNav(location.hash.slice(1)));
   const spy = new IntersectionObserver(entries => { for (const entry of entries) if (entry.isIntersecting) markNav(entry.target.id === 'bookings' ? 'floor' : entry.target.id); }, {rootMargin:'-20% 0px -70% 0px'});
@@ -755,4 +793,9 @@ if (document.body.dataset.embedOrigin) reportHeight(document.body.dataset.embedO
 else if(!isPublic) busy(async () => { await loadStaff(); floorSync.start(); notice(''); },'Loading…');
 
 // Keep course timers advancing without replacing a host's open form.
-if(!isPublic)setInterval(()=>document.querySelectorAll('[data-stage-since]').forEach(el=>{el.textContent=`${Math.max(0,Math.floor((Date.now()-Date.parse(el.dataset.stageSince))/60000))}m`;}),30000);
+if (!isPublic) setInterval(() => {
+  for (const el of document.querySelectorAll('[data-stage-since]')) {
+    const since = Date.parse(el.dataset.stageSince);
+    if (Number.isFinite(since)) el.textContent = duration(Math.floor((Date.now() - since) / 60000));
+  }
+}, 30000);

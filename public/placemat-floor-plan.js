@@ -82,7 +82,7 @@ export function createFloorSync({api,refresh,isBusy}) {
   return {
     render,
     canRefresh:() => !editing() && !isBusy(),
-    synced(nextVersion) { version = nextVersion; pending = false; error = ''; lastSync = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}); render(); },
+    synced(nextVersion, timeZone) { version = nextVersion; pending = false; error = ''; lastSync = new Date().toLocaleTimeString('en-US', {timeZone, timeZoneName:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}); render(); },
     saved(form) { dirty.delete(form); },
     start() { setInterval(poll,3000); }
   };

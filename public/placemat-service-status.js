@@ -2,8 +2,20 @@ import {lateEditor} from './placemat-late.js';
 import {needsEditor} from './placemat-needs.js';
 const label=value=>String(value||'').replaceAll('-',' ');
 export const floorLegend=()=>`<div class="legend" aria-label="Service floor states">${['reserved','seated','mains','dessert','check-dropped','needs-bussing','ready'].map(v=>`<span>${label(v)}</span>`).join('')}</div>`;
-export function stageLabel(stage,{esc}){
- return `${esc(label(stage?.status||'reserved'))} · ${stage?.elapsedMinutes===null||stage?.elapsedMinutes===undefined?'time not recorded':`<span data-stage-since="${esc(stage.since)}">${stage.elapsedMinutes}m</span>`}`;
+export function duration(minutes) {
+ const total = Math.abs(minutes);
+ const hours = Math.floor(total / 60);
+ return (minutes < 0 ? '−' : '') + (hours ? `${hours}h ` : '') + `${total % 60}m`;
+}
+export function stageLabel(stage,{esc},compact=false){
+ const status = esc(label(stage?.status || 'reserved'));
+ if (stage?.elapsedMinutes == null) return compact ? status : `${status} · time not recorded`;
+ // A booking record can predate service by hours or days. It is not a seat observation.
+ const record = stage.source === 'booking-record';
+ if (compact && record && stage.status === 'reserved') return status;
+ const timer = `<span data-stage-since="${esc(stage.since)}">${duration(stage.elapsedMinutes)}</span>`;
+ const elapsed = record ? `Booking age ${timer}` : timer;
+ return compact ? `${status}<span class="floor-duration">${elapsed}</span>` : `${status} · ${elapsed}`;
 }
 export function statusEditor(booking,state,stage,{esc,form,select,field,who,time}){
  const history=(state.serviceEvents||[]).filter(e=>e.bookingId===booking.id),last=history.at(-1);

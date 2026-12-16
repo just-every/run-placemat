@@ -113,8 +113,12 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     // BOOK-002 policy disclosure: the venue's online booking rules, shown before a guest confirms.
     const rows = response?.policies || [];
     if (!rows.length) return '';
-    const serviceId = selected?.serviceId ?? response.results?.[page * pageSize]?.serviceId;
+    const slot = selected ?? response.results?.[page * pageSize];
+    const serviceId = slot?.serviceId;
     const current = rows.find(p => p.serviceId === serviceId) ?? rows.find(p => p.date === query.date) ?? rows[0];
+    const alternate = slot ? slot.alternative : current.date !== query.date;
+    const context = selected ? (alternate ? 'Selected alternative' : 'Selected time')
+      : alternate ? 'Nearby date alternative' : 'Requested date';
     const rules = policyRules(current);
     const groups = new Map();
     for (const policy of rows) {
@@ -125,7 +129,7 @@ export function createPublicSearch({api, esc, field, select, notice, analytics})
     }
     return `<section class="booking-policy" aria-label="Booking policy">
       <h2>Booking policy</h2>
-      <p class="help"><strong>${esc(policyService(current))}</strong> · ${esc(rules)}</p>
+      <p class="help">${context} · <strong>${esc(policyService(current))}</strong><br> ${esc(rules)}</p>
       <p class="help">Times are in ${esc(venue.timezone)}. Your ${esc(profile?.bookingNoun ?? 'reservation')} runs ${profile?'':'from arrival '}until the end time shown.</p>
       ${groups.size ? `<details><summary>Other services (${rows.length - 1})</summary>
         ${[...groups].map(([text, services]) => `<div>
