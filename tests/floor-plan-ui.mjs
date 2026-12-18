@@ -30,6 +30,8 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    }
    const page=await newPage(h.cookie),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install()
    await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
+   // The heading is server-rendered; Services & tables stay inert and re-render until the first staff load finishes.
+   await page.locator('.app-main[aria-busy="false"]').waitFor()
    const save=async command=>{const pending=page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command===command);await page.locator(`form[data-command="${command}"]`).getByRole('button',{name:command==='room.save'?'Save room':'Save table',exact:true}).click();assert.ok((await pending).ok());await page.getByRole('status').filter({hasText:'Saved successfully'}).waitFor()}
    for(const [name,kind] of [['Dining room','indoor'],['Patio','outdoor']]){
     const form=page.locator('form[data-command="room.save"]');await form.locator('xpath=..').evaluate(el=>el.open=true);await form.locator('[name=name]').fill(name);await form.locator('[name=kind]').selectOption(kind);await save('room.save')

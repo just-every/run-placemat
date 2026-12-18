@@ -6066,7 +6066,7 @@
       "executable": false
     },
     "tests/floor-plan-ui.mjs": {
-      "sha256": "245e2fae2695dcb72609f7ff6183a5c20a3a9f2b4558e8b22efa12fb7a5d3d43",
+      "sha256": "83fb4daec43e0be34847f48b2b1200d4b3472244add59b645d2dc795859d9d4e",
       "executable": false
     },
     "tests/floor-ui.mjs": {
