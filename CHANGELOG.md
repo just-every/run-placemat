@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.7 — 2026-12-18
+
+- The staff menu is grouped under Service (Floor & bookings, Waitlist, Pre-shift sheet), Guest relations (Group inquiries, Guests, Approvals & reminders) and Management (Reservation reports, Services & tables, Move in, Settings). On phones it folds into a Menu button that names the current section; choosing a section or pressing Escape closes it.
+- Floor & bookings shows Service and View at above the plan. Room appears only when the venue has more than one room, and Section and Server only when the service has sections or servers. The selected service is shown in full and wraps on narrow screens. The Outage sheet link sits beside the heading, and the sync line gives its time in the venue time zone.
+- A Floor plan / Table list switch replaces the table that repeated every table under the plan, beside a count of tables, ready and available. Each table on the plan shows its name, seats, status, timer and guest, with its section, and its room when there are several. Labels no longer overlap. Where the plan is narrower than 1040 pixels, such as on phones, tables flow in room, section and row order; saved positions are unchanged. The state legend under the plan is gone.
+- Timers read in hours and minutes. When a time comes from the booking record rather than a recorded seating change it is labelled Booking age, and the plan shows such reserved tables as Reserved alone. The Table list gives each party its guest count and booked time range.
+- The service timeline keeps Day, Service and search in view and moves booking source, status, room, server, timeline scale and next arrival window under More filters, which names any applied filters. Focus stays on the filter you used after applying.
+- The guest booking policy shows the rules for the requested or selected service first and updates when a guest picks a time. Other services fold under Other services, with identical rules grouped. The access-feature hint appears only when features are listed, and the search form uses two columns on wider screens.
+
 ## 0.1.6 — 2026-12-12
 
 Business can verify the active Placemat owner after setup and retire an individual agent access token. Pending approvals check the current Business before preparing a proposal. Venue backups retain token denials and exclude installer grants. Uses rer 0.2.245 so native owner Open in preview and demo follows Placemat to setup or staff operations.
