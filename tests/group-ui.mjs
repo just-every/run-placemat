@@ -1,4 +1,5 @@
 // ROLE-001: two owners connect their venues, grant a scoped group admin, who reads with a token until the grant is revoked.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -19,7 +20,7 @@ for(const width of [1440,390]){
   const open=async(h,transport,cookie,setup)=>{
    const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});await context.addCookies(cookies(cookie,transport.origin));const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    if(setup){await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click()}else await page.goto(transport.origin+'/app')
-   await page.locator('.app-main[aria-busy=false]').waitFor();await page.getByRole('link',{name:'Settings',exact:true}).click();return {context,page}
+   await page.locator('.app-main[aria-busy=false]').waitFor();await openSection(page,'Settings');return {context,page}
   }
   const group=page=>page.locator('details:has(> summary:text-is("Venue group")), details:has(> summary:text-is("Group access"))').first()
   const shot=async(page,name,locator)=>{const iconOnly=await (locator||page.locator('body')).locator('button,a,[role=button]').evaluateAll(items=>items.filter(el=>el.querySelector('svg')&&!el.textContent.trim()).map(el=>el.getAttribute('aria-label')));assert.deepEqual(iconOnly,[],'Touched report controls keep visible text labels');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'ROLE-001 fits viewport');if(shots)await (locator||page).screenshot({path:resolve(shots,`ROLE-001-${name}-${width}.png`)})}
@@ -37,7 +38,7 @@ for(const width of [1440,390]){
   await join.locator('[name=homeOrigin]').fill('https://home.example.test');await join.locator('[name=code]').fill(code);await join.locator('[value="preshift.read"]').uncheck();await shot(tapOwner.page,'join',group(tapOwner.page))
   await submit(tapOwner.page,'join','Join group','/api/group/join');await group(tapOwner.page).evaluate(el=>el.open=true);assert.match(await group(tapOwner.page).innerText(),/Member of the group at https:\/\/home\.example\.test[\s\S]*Reservation report/);assert.ok(!(await group(tapOwner.page).innerText()).includes('Pre-shift sheet.'));await shot(tapOwner.page,'member',group(tapOwner.page))
   // The home owner sees the connected venue and grants the person explicit rights at both venues.
-  await homeOwner.page.reload();await homeOwner.page.locator('.app-main[aria-busy=false]').waitFor();await homeOwner.page.getByRole('link',{name:'Settings',exact:true}).click();await group(homeOwner.page).evaluate(el=>el.open=true)
+  await homeOwner.page.reload();await homeOwner.page.locator('.app-main[aria-busy=false]').waitFor();await openSection(homeOwner.page,'Settings');await group(homeOwner.page).evaluate(el=>el.open=true)
   assert.match(await group(homeOwner.page).innerText(),/Connected venues[\s\S]*Tap Room/)
   const grant=group(homeOwner.page).locator('form[data-group-form=grant]');await grant.locator('[name=operatorId]').selectOption({label:'Host reader'})
   const boxes=grant.locator('input[type=checkbox]');assert.equal(await boxes.count(),4,'Home offers all three rights and the member venue only its ceiling');for(const box of await boxes.all())await box.check()
@@ -67,7 +68,7 @@ for(const width of [1440,390]){
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
    if(financeOnly){await page.goto(transport.origin+'/finance');return {page,context}}
    if(setup){await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click()}else await page.goto(transport.origin+'/app')
-   await page.locator('.app-main[aria-busy=false]').waitFor();await page.getByRole('link',{name:'Settings',exact:true}).click();return {page,context}
+   await page.locator('.app-main[aria-busy=false]').waitFor();await openSection(page,'Settings');return {page,context}
   }
   const historical=await publishReportService(f.home,'Historical visit','2020-11-03T01:00:00Z'),table=(await f.home.api('/api/state')).state.tables[0]
   const visit=await f.home.command('booking.walkin',{serviceId:historical.id,startAt:historical.startAt,tableIds:[table.id],name:'Synthetic visit',email:'synthetic-placemat-visit@example.test',partySize:2})
@@ -85,7 +86,7 @@ for(const width of [1440,390]){
   await settings().getByText('Report schedule saved.',{exact:true}).waitFor()
   const shot=async(page,name,locator)=>{const iconOnly=await (locator||page.locator('body')).locator('button,a,[role=button]').evaluateAll(items=>items.filter(el=>el.querySelector('svg')&&!el.textContent.trim()).map(el=>el.getAttribute('aria-label')));assert.deepEqual(iconOnly,[],'Touched report controls keep visible text labels');const smallText=await (locator||page.locator('body')).locator('p,label,legend,summary,button,select,input,h4').evaluateAll(items=>items.filter(el=>el.getClientRects().length&&parseFloat(getComputedStyle(el).fontSize)<13).map(el=>el.tagName));assert.deepEqual(smallText,[],'Report text stays at least 13px');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'REPORT-005 fits viewport');if(shots)await (locator||page).screenshot({path:resolve(shots,`REPORT-005-${name}-${width}.png`)})}
   await shot(owner.page,'approved',settings())
-  f.mail.uncertain=true;await f.tick();await owner.page.reload();await owner.page.locator('.app-main[aria-busy=false]').waitFor();await owner.page.getByRole('link',{name:'Settings',exact:true}).click();await settings().evaluate(el=>el.open=true)
+  f.mail.uncertain=true;await f.tick();await owner.page.reload();await owner.page.locator('.app-main[aria-busy=false]').waitFor();await openSection(owner.page,'Settings');await settings().evaluate(el=>el.open=true)
   await settings().getByText('delivery unconfirmed',{exact:true}).waitFor();const resend=settings().locator('form[data-resend-report]');await resend.locator('[name=acknowledged]').check();await shot(owner.page,'unconfirmed',settings())
   f.mail.uncertain=false;await resend.getByRole('button',{name:'Resend report manually'}).click();await settings().getByText('provider accepted',{exact:true}).waitFor();await shot(owner.page,'resent',settings())
   const recipient=await open(f.recipient),group=recipient.page.locator('details:has(> summary:text-is("Group access"))');await group.evaluate(el=>el.open=true)
@@ -97,7 +98,7 @@ for(const width of [1440,390]){
   const delivered=await recipient.context.request.get(transport.origin+link.pathname);assert.equal(delivered.status(),200);assert.match(await delivered.text(),/Home Bistro/)
   const wrong=await owner.context.request.get(transport.origin+link.pathname);assert.equal(wrong.status(),403);assert.ok(!(await wrong.text()).includes('Home Bistro'))
   await f.home.api('/api/group/admin/revoke',{operatorId:f.recipientId});await f.tick('2031-11-10T18:00:00.000Z')
-  await owner.page.reload();await owner.page.locator('.app-main[aria-busy=false]').waitFor();await owner.page.getByRole('link',{name:'Settings',exact:true}).click();await settings().evaluate(el=>el.open=true);await settings().getByText('blocked',{exact:true}).waitFor();await shot(owner.page,'revoked',settings())
+  await owner.page.reload();await owner.page.locator('.app-main[aria-busy=false]').waitFor();await openSection(owner.page,'Settings');await settings().evaluate(el=>el.open=true);await settings().getByText('blocked',{exact:true}).waitFor();await shot(owner.page,'revoked',settings())
   await settings().getByRole('button',{name:'Stop weekly report'}).click();await settings().getByText('Schedule stopped',{exact:false}).waitFor();await shot(owner.page,'stopped',settings())
   // Local schedules use the same approval form and deliver only to the nominated native identity.
   const manager=await open(f.manager),finance=await open(financeCookie,false,true)
@@ -131,7 +132,7 @@ for(const width of [1440,390]){
   }
   await manager.context.close();await finance.context.close()
   // Every control added here has a visible text label; the existing app navigation also keeps its visible labels at phone width.
-  await owner.page.getByRole('link',{name:'Reservation reports',exact:true}).click()
+  await openSection(owner.page,'Reservation reports')
   const filters=owner.page.locator('#reservation-filters');await filters.locator('[name=period]').selectOption('future');await filters.getByRole('button',{name:'Apply report filters'}).click()
   const matching=owner.page.getByRole('link',{name:'Download matching rows CSV'});await matching.waitFor();let fileEvent=owner.page.waitForEvent('download');await matching.click();let downloaded=await fileEvent;let contents=await(await import('node:fs/promises')).readFile(await downloaded.path(),'utf8');assert.ok(contents.includes(f.bookings[0].id)&&!contents.includes(visit.id));await shot(owner.page,'future-bookings',owner.page.locator('#reports-content'))
   await filters.locator('[name=period]').selectOption('past');await filters.getByRole('button',{name:'Apply report filters'}).click();const visits=owner.page.getByRole('link',{name:'Download attended visits CSV'});await visits.waitFor();fileEvent=owner.page.waitForEvent('download');await visits.click();downloaded=await fileEvent;contents=await(await import('node:fs/promises')).readFile(await downloaded.path(),'utf8');assert.ok(contents.includes(visit.id)&&!contents.includes('synthetic-placemat-visit@example.test'));await shot(owner.page,'historical-visits',owner.page.locator('#reports-content'))
@@ -172,7 +173,7 @@ for(const width of [1440,390]){
   const owner=await browser.newContext({viewport:{width,height:1100},ignoreHTTPSErrors:true});contexts.push(owner);await addCookies(owner,f.home.cookie)
   const setup=await owner.newPage();await setup.goto(transports[0].origin+'/setup');await setup.getByRole('checkbox').check();await setup.getByRole('button',{name:'Finish setup',exact:true}).click();await setup.locator('.app-main[aria-busy=false]').waitFor()
   const admin=await browser.newContext({viewport:{width,height:1100},ignoreHTTPSErrors:true});contexts.push(admin);await addCookies(admin,f.reader)
-  const page=await admin.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(transports[0].origin+'/app');await page.locator('.app-main[aria-busy=false]').waitFor();await page.getByRole('link',{name:'Settings',exact:true}).click()
+  const page=await admin.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(transports[0].origin+'/app');await page.locator('.app-main[aria-busy=false]').waitFor();await openSection(page,'Settings')
   const panel=page.locator('details:has(> summary:text-is("Group access"))');await panel.evaluate(el=>el.open=true);await panel.getByRole('button',{name:'Read consented guestbook'}).click()
   const output=page.locator('#group-guestbook');await output.getByText('Shared guest 1',{exact:true}).waitFor()
   if(width===1440){
@@ -212,7 +213,7 @@ for(const width of [1440,390]){
   await page.getByRole('checkbox').check()
   await page.getByRole('button',{name:'Finish setup',exact:true}).click()
   await page.locator('.app-main[aria-busy=false]').waitFor()
-  await page.getByRole('link',{name:'Settings',exact:true}).click()
+  await openSection(page,'Settings')
   const group=page.locator('details:has(> summary:text-is("Venue group"))')
   const panel=page.getByRole('region',{name:'Venue benchmarks'})
   await group.locator('summary').click()

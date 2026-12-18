@@ -1,4 +1,5 @@
 // FLOOR-004: managers staff a shift; native hosts seat uneven parties, follow rotation and retain serving history.
+import {moreFilters} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {extname,resolve} from 'node:path'
@@ -52,7 +53,7 @@ try{
    assert.ok((await move(first.id,tables[3])).ok());await page.getByRole('status').filter({hasText:'Saved successfully'}).waitFor()
    await page.locator('#reassignment summary').filter({hasText:'Assignment and turn history'}).click();assert.match(await page.locator('#reassignment').innerText(),/Ana Torres/);assert.match(await page.locator('#reassignment').innerText(),/Ben Carter/);await screenshot('serving-history',page.locator('#reassignment'))
    assert.equal((await move(second.id,tables[1])).status(),409);await page.getByRole('alert').filter({hasText:/break/}).waitFor()
-   const filter=page.locator('form[data-timeline-filter]');await filter.locator('[name=serverId]').selectOption(servers[1].id);await filter.getByRole('button',{name:'Apply timeline filters'}).click();await page.waitForFunction(()=>document.querySelectorAll('.timeline-table tbody tr').length===2);assert.match(await page.locator('.timeline-table').innerText(),/Priya Shah/);await screenshot('server-timeline',page.locator('#floor-timeline'))
+   const filter=page.locator('form[data-timeline-filter]');await moreFilters(filter);await filter.locator('[name=serverId]').selectOption(servers[1].id);await filter.getByRole('button',{name:'Apply timeline filters'}).click();await page.waitForFunction(()=>document.querySelectorAll('.timeline-table tbody tr').length===2);assert.match(await page.locator('.timeline-table').innerText(),/Priya Shah/);await screenshot('server-timeline',page.locator('#floor-timeline'))
    assert.deepEqual(errors,[]);console.log(`FLOOR-004 shift sections, uneven covers, breaks, direct serving history and timeline passed at ${width}`)
   }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
  }

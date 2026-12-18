@@ -1,4 +1,5 @@
 // CRM-005: one public-to-manager journey against the real Worker, D1 and mail edge.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -72,13 +73,13 @@ for(const width of [1440,390]){
   await booking.getByRole('heading',{name:'Booking confirmed',exact:true}).waitFor()
   const booked=(await h.api('/api/state')).state.bookings.find(b=>!f.bookings.some(prior=>prior.id===b.id))
   assert.equal(booked.feedbackEmailConsent.source,'guest-supplied');assert.ok(booked.feedbackEmailConsent.at&&booked.feedbackEmailConsent.emailHash)
-  await owner.getByRole('link',{name:'Guests',exact:true}).click()
+  await openSection(owner,'Guests')
   await owner.locator('#guests').scrollIntoViewIfNeeded()
   if(shots)await owner.screenshot({path:resolve(shots,`CRM-005-guest-history-entry-${width}.png`)})
   await owner.locator('a[href="/feedback/manage"]').click()
   await owner.locator('[data-feedback-visit]').first().waitFor()
   await owner.goto(transport.origin+'/app')
-  await owner.getByRole('link',{name:'Settings',exact:true}).click()
+  await openSection(owner,'Settings')
   await owner.locator('a[href="/feedback/settings"]').waitFor()
   await owner.locator('#settings').scrollIntoViewIfNeeded()
   if(shots)await owner.screenshot({path:resolve(shots,`CRM-005-settings-entry-${width}.png`)})

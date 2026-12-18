@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {expect} from '@playwright/test'
 import {installation,publicGuest} from './api/harness.mjs'
@@ -42,7 +43,7 @@ export async function pacingTrialJourney(browser) {
     await page.getByRole('checkbox').check()
     await page.getByRole('button',{name:'Finish setup',exact:true}).click()
     await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-    await page.getByRole('link',{name:'Services & tables',exact:true}).click()
+    await openSection(page,'Services & tables')
     const region=page.getByRole('region',{name:'Pacing trials',exact:true})
     await region.getByText('Prepare a pacing trial',{exact:true}).click()
     await region.getByLabel('Trial services',{exact:true}).selectOption(trial.id)
@@ -60,7 +61,7 @@ export async function pacingTrialJourney(browser) {
     await h.command('booking.stage',{bookingId:booking.id,stage:'seated'})
     now=Date.parse(after(trialStart,20))
     await setBrowserClock()
-    await page.getByRole('link',{name:'Services & tables',exact:true}).click()
+    await openSection(page,'Services & tables')
     await region.getByRole('button',{name:'Stop pacing trial',exact:true}).click()
     await expect(page.getByRole('status').filter({hasText:'Pacing trial stopped'})).toBeVisible()
     const comparison=region.getByRole('region',{name:'Pacing trial comparison'})

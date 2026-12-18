@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import './payment-operations-ui.mjs'
 // ROLE-004: the owner grants finance access and the finance identity reconciles charges and downloads a finance CSV, seeing no guest values.
 import assert from 'node:assert/strict'
@@ -27,7 +28,7 @@ for(const width of [1440,390]){
   assert.equal(await page.title(),`Operations · ${brandName}`)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'branded shell fits viewport')
   if(brandShots)await page.screenshot({path:resolve(brandShots,`placemat-${width}.png`)})
-  await page.getByRole('link',{name:'Settings',exact:true}).click();await page.locator('details:has(> summary:text-is("People & invitations"))').evaluate(el=>el.open=true)
+  await openSection(page,'Settings');await page.locator('details:has(> summary:text-is("People & invitations"))').evaluate(el=>el.open=true)
   const card=page.locator('article.card').filter({hasText:'synthetic-placemat-finance-ui@example.test'}),granted=page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command==='team.finance')
   await card.getByRole('button',{name:'Grant finance access',exact:true}).click();assert.ok((await granted).ok())
   await context.clearCookies();await context.addCookies(cookies(finance));await page.goto(transport.origin+'/app')

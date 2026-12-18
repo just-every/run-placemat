@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import { installation } from './api/harness.mjs'
@@ -19,7 +20,7 @@ export async function openTableGuestExportJourney(browser) {
    await page.goto(transport.origin + '/setup')
    await page.getByRole('checkbox').check()
    await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
-   await page.getByRole('link', { name: 'Move in', exact: true }).click()
+   await openSection(page, 'Move in')
 
    const moveIn = page.locator('#move-in-content')
    const file = moveIn.getByLabel('CSV file')

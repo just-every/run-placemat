@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -14,7 +15,7 @@ try{
  await context.addCookies(h.cookie.split('; ').map(v=>{const at=v.indexOf('=');return {name:v.slice(0,at),value:v.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message))
  await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt <Dining>',exact:true}).waitFor()
- const settings=async()=>{await page.getByRole('link',{name:'Settings',exact:true}).click();const panel=page.locator('#message-template-settings');if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click();return panel}
+ const settings=async()=>{await openSection(page,'Settings');const panel=page.locator('#message-template-settings');if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click();return panel}
  let panel=await settings()
  const en='Hello {{guest_name}}, {{venue_name}} · {{date_time}} · {{party_size}} · {{guest_phone}}. {{cancellation_terms}}'
  const es='Hola {{guest_name}}, {{venue_name}} · {{date_time}} · {{party_size}} · {{guest_phone}}. {{cancellation_terms}}'
@@ -22,7 +23,7 @@ try{
  await panel.getByRole('button',{name:'Save English template',exact:true}).click();await page.getByRole('status').filter({hasText:'Saved successfully.'}).waitFor()
  panel=await settings();await panel.getByLabel('Spanish reminder template',{exact:true}).fill(es)
  await panel.getByRole('button',{name:'Save Spanish template',exact:true}).click();await page.getByRole('status').filter({hasText:'Saved successfully.'}).waitFor()
- const approvals=()=>page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
+ const approvals=()=>openSection(page,'Approvals & reminders')
  await approvals();await page.getByLabel('Reminder language',{exact:true}).selectOption('en');await page.getByRole('button',{name:'Prepare reminder batch',exact:true}).click();await page.getByRole('status').filter({hasText:'Plan prepared.'}).waitFor()
  let previews=page.locator('[data-reminder-preview]')
  assert.ok((await previews.first().innerText()).includes('Hello '+f.people[0].name))

@@ -1,3 +1,4 @@
+import {moreFilters} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {installation} from './api/harness.mjs'
 import {browserServer} from './browser-server.mjs'
@@ -60,6 +61,7 @@ export async function bookingProfileJourney(browser) {
     await filters.getByLabel('Day (venue date)').fill(day)
     const clinicFilter=filters.locator('select[name=area]')
     assert.equal(await clinicFilter.evaluate(select=>select.labels[0].firstChild.textContent),'Clinic')
+    await moreFilters(filters)
     await clinicFilter.selectOption('Headingley')
     await filters.getByRole('button',{name:'Apply timeline filters'}).click()
     await page.locator('.timeline-table').getByText('Clinic: Headingley',{exact:true}).waitFor()

@@ -1,4 +1,5 @@
 // ROLE-003: the owner grants a server, a manager links them to a shift server, and the signed-in server opens only their own section sheet and kitchen view.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -22,7 +23,7 @@ for(const width of [1440,390]){
   const saved=async(command,button,scope=page)=>{const response=page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command===command);await scope.getByRole('button',{name:button,exact:true}).click();assert.ok((await response).ok());await page.getByRole('status').filter({hasText:'Saved successfully'}).waitFor()}
   await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await ready()
   // Owner grants server access from the people list.
-  await page.getByRole('link',{name:'Settings',exact:true}).click()
+  await openSection(page,'Settings')
   const people=page.locator('details:has(> summary:text-is("People & invitations"))')
   for(const email of ['ui-ana@example.test','ui-ben@example.test']){await people.evaluate(el=>el.open=true);const card=page.locator('article.card').filter({hasText:email});await saved('team.server','Grant server access',card)}
   await people.evaluate(el=>el.open=true);await shot('grants',people)

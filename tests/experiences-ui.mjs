@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -22,7 +23,7 @@ try{for(const width of [1440,390]){
   }
   await owner.addCookies(h.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
   await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await page.locator('.app-main[aria-busy="false"]').waitFor()
-  await page.getByRole('link',{name:'Services & tables',exact:true}).click()
+  await openSection(page,'Services & tables')
   const root=page.locator('#experiences-content'),command=name=>page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command===name)
   async function publish(name,area,turn,cleanup){
    const editor=root.locator('[data-experience-editor] details');if(!await editor.getAttribute('open').then(value=>value!==null))await editor.locator('summary').click()
@@ -86,7 +87,7 @@ try{for(const width of [1440,390]){
   await visit.getByRole('heading',{name:'Booking confirmed'}).waitFor()
   await staff.addCookies(cancellation.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:http.origin,secure:true,sameSite:'Lax'}}))
   await manager.goto(http.origin+'/setup');await manager.getByRole('checkbox').check();await manager.getByRole('button',{name:'Finish setup',exact:true}).click();await manager.locator('.app-main[aria-busy=false]').waitFor()
-  await manager.getByRole('link',{name:'Services & tables',exact:true}).click()
+  await openSection(manager,'Services & tables')
   const entry=manager.locator(`[data-experience-entry="${seating.entry.id}"]`)
   await entry.getByText('Orchard tasting · Published',{exact:true}).click()
   const seatingChoice=entry.getByLabel('Seating to cancel')

@@ -1,4 +1,5 @@
 // REPORT-007 and REPORT-001 (parties above 20): shipped manager UI, real Worker/session/D1, network-edge interception only.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -23,7 +24,7 @@ try {
    await context.addCookies(h.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   await page.getByRole('link',{name:'Waitlist',exact:true}).click()
+   await openSection(page,'Waitlist')
    await page.getByText('Close service and queue',{exact:true}).click()
    const closeForm=page.locator('form[data-command="service.close"]')
    await closeForm.locator('[name=reason]').fill('Dinner operations complete; unresolved follow-up assigned')
@@ -32,7 +33,7 @@ try {
    // Closing also refreshes the staff page. Wait for the closed-service control
    // to disappear before using filters that that refresh replaces.
    await closeForm.waitFor({state:'detached'})
-   await page.getByRole('link',{name:'Reservation reports',exact:true}).click()
+   await openSection(page,'Reservation reports')
    const reservations=page.locator('#reservation-result')
    await reservations.locator('details[open]').getByText('Banquet · 24 guests').waitFor()
    const filters=page.locator('#reservation-filters');await filters.locator('[name=partyMin]').fill('21');await filters.getByRole('button',{name:'Apply report filters',exact:true}).click()

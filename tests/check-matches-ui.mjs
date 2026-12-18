@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {expect} from '@playwright/test'
 import {checkMatchesFixture} from './api/check-matches-fixture.mjs'
@@ -19,7 +20,7 @@ try{
  await page.goto(transport.origin+'/setup')
  await page.getByRole('checkbox').check()
  await page.getByRole('button',{name:'Finish setup',exact:true}).click()
- await page.getByRole('link',{name:'Guests',exact:true}).click()
+ await openSection(page,'Guests')
  await page.getByText('Match checks to guests',{exact:true}).click()
  await page.getByText('Record check references and splits',{exact:true}).click()
  const form=page.locator('form[data-command="check.record"]')

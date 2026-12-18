@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {expect} from '@playwright/test'
 import {installation,publicGuest} from './api/harness.mjs'
@@ -28,7 +29,7 @@ export async function returnOfferJourney(browser) {
    await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
    const ready=page.locator('.app-main[aria-busy=false]')
    await ready.waitFor()
-   await page.getByRole('link',{name:'Guests',exact:true}).click()
+   await openSection(page,'Guests')
    const card=page.locator('#guest-results > details').filter({hasText:'Alex Rowan'})
    await card.locator(':scope > summary').click()
    const offers=card.getByRole('region',{name:'Return offers'})

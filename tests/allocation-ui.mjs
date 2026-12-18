@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import {localTime} from '../public/placemat-local-time.js'
 // AGENT-004: the shipped approval screen changes real D1 assignments at both viewport widths.
 import assert from 'node:assert/strict'
@@ -28,7 +29,7 @@ try{
    await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
    // Allocation advice can arrive while staff sections are still inert.
    await page.locator('.app-main[aria-busy="false"]').waitFor()
-   await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
+   await openSection(page,'Approvals & reminders')
    const root=page.locator('#allocation-content')
    await root.locator('[data-allocation-prepare][data-kind="allocation.improve"]').nth(1).waitFor()
    const shot=async(name,locator=root)=>{await page.locator('#allocation-content[aria-busy="false"]').waitFor();if(shots)await locator.screenshot({path:resolve(shots,`AGENT-004-${name}-${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Allocation screen fits the viewport')}
@@ -90,7 +91,7 @@ async function servicePolicyJourney(browser,width){
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
   await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
   await page.locator('.app-main[aria-busy="false"]').waitFor()
-  await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
+  await openSection(page,'Approvals & reminders')
   const root=page.locator('#allocation-content'),card=id=>root.locator(`[data-allocation-proposal="${id}"]`)
   const shot=async(name,locator=root)=>{await page.locator('#allocation-content[aria-busy="false"]').waitFor();if(shots)await locator.screenshot({path:resolve(shots,`AGENT-004-policy-${name}-${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Service policy screen fits the viewport')}
   const releaseAt=new Date(Date.parse(service.startAt)-3600000).toISOString()

@@ -5542,7 +5542,7 @@
       "executable": false
     },
     "tests/agent-attribution-ui.mjs": {
-      "sha256": "180bab9054459334e36b2e1cea2a5aaf28c914c2a78bbb1f1d80213ddcd98d35",
+      "sha256": "54368d98f13edecba5442d8d2c2978a06d5e06da2decd7b2b00bd3593193b9db",
       "executable": false
     },
     "tests/agent-fixtures.mjs": {
@@ -5566,7 +5566,7 @@
       "executable": false
     },
     "tests/allocation-ui.mjs": {
-      "sha256": "ac4bb4c82f59babf45876768cad8ee8cdf5c5a378c791cfe439cbae2cc46e021",
+      "sha256": "2ab07b3fe68e7d4f403756baee6f13c6e9e88e46d3a1877b74486e88d0c89a72",
       "executable": false
     },
     "tests/api/adaptation.test.mjs": {
@@ -5998,7 +5998,7 @@
       "executable": false
     },
     "tests/audit-ui.mjs": {
-      "sha256": "29bba80d7ad66b4ba8a338203ed2a985adeee1d066a3c4d870f5084285fb43b8",
+      "sha256": "ef3c71403c67e764a79271bc25bedf1436ad2033b053f8db85b01c0cea048b3b",
       "executable": false
     },
     "tests/booking-channel-journeys.mjs": {
@@ -6006,7 +6006,7 @@
       "executable": false
     },
     "tests/booking-profile-ui.mjs": {
-      "sha256": "4d301765cdae4fce3014593d61dcd847fccbe34f5a613f9c77494a6b0467b721",
+      "sha256": "ed3fbf67f8ad5a23f3cfec6fe754c1c1c9333f261db575de2497b1d41d016ad2",
       "executable": false
     },
     "tests/boundary-ui.mjs": {
@@ -6022,11 +6022,11 @@
       "executable": false
     },
     "tests/business-export-ui.mjs": {
-      "sha256": "3b4cc61c85e0de51c29f4b4c60f8dcaf2f57071a462d9c4cae9f6dc85f300a5d",
+      "sha256": "044d4fa189d804633128baa4227ba09c923804d68a512835a93904c2f8c6348e",
       "executable": false
     },
     "tests/check-matches-ui.mjs": {
-      "sha256": "bbe54938914f7fcba187ed61c5a116b66e75ab84374982c17e918825f8718687",
+      "sha256": "c6eaa51d026a14fd757a280282a4f43b7b992252760a417542da53cca213d494",
       "executable": false
     },
     "tests/checkout-ui.mjs": {
@@ -6038,7 +6038,7 @@
       "executable": false
     },
     "tests/costs-ui.mjs": {
-      "sha256": "1f4f0372ea3508da68f901d0ae8ffb443f6817d66605de26564c1e2c747e716a",
+      "sha256": "88d0954240ab0c794305c9d44ec0af12b736bb678183ccf98732bc7e9790c02f",
       "executable": false
     },
     "tests/diner-ui.mjs": {
@@ -6050,19 +6050,19 @@
       "executable": false
     },
     "tests/experiences-ui.mjs": {
-      "sha256": "a3db16845d04fea1723589d17f6a1542ce1c5295805e8e4f831d142404f2cf34",
+      "sha256": "a3d103a7ece0ce8e9b79355c00180ae087e83434b549b6e1b891b08fe390e5ea",
       "executable": false
     },
     "tests/feedback-ui.mjs": {
-      "sha256": "6d73a9e741c11f3a6c66c3e248fb1c48b1bff3e90f78cbdd5b13e229b2c26474",
+      "sha256": "9e293a6dbece12f564426ea793a0f5b21f4bcc56189e3aaafddc668b3b8a6468",
       "executable": false
     },
     "tests/fees-ui.mjs": {
-      "sha256": "2307773a3a270d785931f24aded63ca8ab63378a7408ff6c09784975f128e4fc",
+      "sha256": "507da9151a9db00a04b4294838fe1ad1ab0463f4490f6104d61ca3a8ad19e62b",
       "executable": false
     },
     "tests/finance-ui.mjs": {
-      "sha256": "3e57fffad75e77d2ab2da9080092b0f02050fc16c2c1ef255a0c46855e26f405",
+      "sha256": "adf884d843c119f5dc99d1f944c59e43b29d74063e9a8c33895ebf8e19a8de40",
       "executable": false
     },
     "tests/floor-plan-ui.mjs": {
@@ -6070,15 +6070,15 @@
       "executable": false
     },
     "tests/floor-ui.mjs": {
-      "sha256": "12ec199122ad9eed6ae7ef2aaac5eea84545c5926969926513879d096732dad8",
+      "sha256": "3b4276c6a5f4a7f6320856dead670c08bcc53bfc529bbf8b06e9a3eaf3f84288",
       "executable": false
     },
     "tests/group-ui.mjs": {
-      "sha256": "996199064646877d43c61341d3fa3c5f1189504c98b8a94ec511a201b314d578",
+      "sha256": "76aa68d7d39383923c997df76a5d45b0af30fdffa302acef69d09d536453cc9b",
       "executable": false
     },
     "tests/guarantees-ui.mjs": {
-      "sha256": "6851a88cb16a256280b9da92ce196e1dd00d5f4918e515aeb1ad31d9a56d1cb5",
+      "sha256": "c357034506f9467edac79f770e962bf920dc359ab0c78c613713e77c25dc98a7",
       "executable": false
     },
     "tests/guest-history-journeys.mjs": {
@@ -6086,15 +6086,15 @@
       "executable": false
     },
     "tests/guest-review-ui.mjs": {
-      "sha256": "62cd459f97285812e38c71eb7f7500c92f229d59e136f8fed5636cdc09ca0555",
+      "sha256": "3da40403f6f2d0f25073925228aa980e86c56866f50f1fcc294d996df9cc1f19",
       "executable": false
     },
     "tests/guest-segments-ui.mjs": {
-      "sha256": "7f49f169ec2a86833b24b79509d6f656d1c318d0bfcec2e99f6b392385d99b0a",
+      "sha256": "469b6d3a88d6d65832f45523f73fce970160ecf21968f7026721ce00fa1f271b",
       "executable": false
     },
     "tests/inquiries-ui.mjs": {
-      "sha256": "1918485725d99be1f3c6a4e11c2f92b2858893b78f0ed36e9b07d297362d3592",
+      "sha256": "c4d9cbca3feb42fa4114437d37fe3c2e59609e0787d11304cc90bd5fae652005",
       "executable": false
     },
     "tests/install.mjs": {
@@ -6106,7 +6106,7 @@
       "executable": false
     },
     "tests/message-templates-ui.mjs": {
-      "sha256": "1b2b9fd24c0062f251056eef59fe2d1356f4dd4255c4f9f016ca87c90aa48ac2",
+      "sha256": "83d534e87639e07f4cbf5361c655388a336d6813cb05421158795671e3ebd7d3",
       "executable": false
     },
     "tests/move-in-journeys.mjs": {
@@ -6114,15 +6114,15 @@
       "executable": false
     },
     "tests/move-in-ui.mjs": {
-      "sha256": "c6dd07450f60b872d8ed3533b7f1c201a03d92566785c9f1f408d75105e2c8d0",
+      "sha256": "8dfc0d1b931ebfff06cd3714c39cfcba3217b6e4eeecba67644db153358683b1",
       "executable": false
     },
     "tests/onboarding-ui.mjs": {
-      "sha256": "7d924d6004c4fd2e78be45a2d14ae283decd328088a715213067de7c46661de5",
+      "sha256": "0ca9995425ecb5d2f3b68f830cc001a57f726b7bf8db9d1607d02a2f8843ebf3",
       "executable": false
     },
     "tests/opentable-ui.mjs": {
-      "sha256": "c5e418dfa5da61ca882be7f9db758e3416c001239cc96c06f8e44410b66f3016",
+      "sha256": "d1ad5e456eed3c0927123ee9cce9510dfd97904c9c4d60de453718ec87bff16c",
       "executable": false
     },
     "tests/operations-ui-journey.mjs": {
@@ -6134,11 +6134,11 @@
       "executable": false
     },
     "tests/pacing-trials-ui.mjs": {
-      "sha256": "04ef901ff71da4225eac0cae83ff8f5136dc29e236b79b25bc43e31a76d6139e",
+      "sha256": "3cbc9d8b14cc1c8e84566b83f1d74accb9ef01cbfa6622fdf8261ce366525617",
       "executable": false
     },
     "tests/pacing-ui.mjs": {
-      "sha256": "ad37a23a0e1e9e604c406368beb9d466bd1931b9b934f3d1d6682460b33504ca",
+      "sha256": "11499080b1479ad4d57754c9856c5bf2f08edbb74e53c9d1a6aba245b7bd3168",
       "executable": false
     },
     "tests/payment-operations-ui.mjs": {
@@ -6146,7 +6146,7 @@
       "executable": false
     },
     "tests/performance-ui.mjs": {
-      "sha256": "b0b8017e6eba559f7c09f173a77ac7a1ca1a04bdf5d2399abdd7b9ce6add875f",
+      "sha256": "9716bb199bc823a43464d99c2dd47b386d2d32c535cd9f779a14fca41e58b806",
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {
@@ -6154,11 +6154,11 @@
       "executable": false
     },
     "tests/preshift-ui.mjs": {
-      "sha256": "bee96ebc74fc57c01e96a5294076f37f97be663ccd7648d326a821c1a899c2fa",
+      "sha256": "abf1c93d2c526e2d69d13693d7e038497faac4c39725d1fb35cda83109623011",
       "executable": false
     },
     "tests/privacy-ui.mjs": {
-      "sha256": "9e72a067e621c3aacfc65cdeee8c6589ffeb80acafac4da72b886f51e07ea5bd",
+      "sha256": "86b6774023eae7ef5b202b4b022e497f7717832f4e91583d40cd11df8cff477e",
       "executable": false
     },
     "tests/queue-ui.mjs": {
@@ -6174,11 +6174,11 @@
       "executable": false
     },
     "tests/resy-move-in-ui.mjs": {
-      "sha256": "1754c0bf6f578773a39c442a64a2dbe8842371f5fa0785fb8dbc1c81150229a8",
+      "sha256": "01e6203b9816b33fddd63f134e716744e5ad7904f167a391ae5c6dfdfbc65dcf",
       "executable": false
     },
     "tests/return-offers-ui.mjs": {
-      "sha256": "b4201c17c5ee038b3fd37a5dd2c8d6f400f87f47c226eed50dcc0252e348dc09",
+      "sha256": "67b232e6a0a2fd05d9ee7e7d9d7b55fa7362ff4bd58f013fd7bc9387b327486d",
       "executable": false
     },
     "tests/reviews-ui.mjs": {
@@ -6186,7 +6186,7 @@
       "executable": false
     },
     "tests/risk-ui.mjs": {
-      "sha256": "9b37afe8588ab68ead886fcc2cf0411c5f7c0836890dc4b0a494563d9ae31712",
+      "sha256": "a577cc4e5cf15fd782eb01853ab9def9dabc2e8cc43f5ff4d45b5eaf050cff9a",
       "executable": false
     },
     "tests/runtime.mjs": {
@@ -6198,7 +6198,7 @@
       "executable": false
     },
     "tests/schedules-ui.mjs": {
-      "sha256": "705fa873de97cbcf205c5376b66a6abe329d0611e0f5bda0fee265074fa43d6e",
+      "sha256": "a1a086b79abcffdb45286e552f3d8c70d93954d2b0ed37a85ce7e4211c542a5c",
       "executable": false
     },
     "tests/search-ui.mjs": {
@@ -6206,15 +6206,15 @@
       "executable": false
     },
     "tests/server-ui.mjs": {
-      "sha256": "0fef1fd076ce4028195d2126720f05f8586875f855ec5ab323f64b012678655b",
+      "sha256": "d89b8365c2a35c09ff50acb278dc7e2ec86767635e12b15034f98266cc59799d",
       "executable": false
     },
     "tests/service-changes-ui.mjs": {
-      "sha256": "409e78e1959b6cbe8ba2ab604c1ffbc50cf2d2e58451796d55756a35f65d2af0",
+      "sha256": "a62228b979deab0479c93b3b2db9a90afdf217d73ebfd0107d0e2eeeb443413f",
       "executable": false
     },
     "tests/service-close-report-ui.mjs": {
-      "sha256": "7bd0e62d703a2ad55625e06d36e360b84f7c70cd122241701a1245aea236d8fb",
+      "sha256": "4f05c6252d7bc14db5435024adbaa12fdbb2f881f48d2b555ba517b655d8695c",
       "executable": false
     },
     "tests/service-notes-ui.mjs": {
@@ -6229,12 +6229,16 @@
       "sha256": "30f346a2bcb9798567cdf3a715bdbff60cd255acfab41eea162ef4284712e075",
       "executable": false
     },
+    "tests/staff-controls.mjs": {
+      "sha256": "e36abe353c41e228d4397cc3f7bf7fbd983308b40e451ce32d679db20ad285ea",
+      "executable": false
+    },
     "tests/staffing-ui.mjs": {
-      "sha256": "d112b926c2a9cf48a6e52b45b4c793826639b99184712fa41623fa281f321d32",
+      "sha256": "f2b5ffb90621d793afe3386e21c5f110a89aa83e283dad4cd5625e5111aae763",
       "executable": false
     },
     "tests/timeline-search-ui.mjs": {
-      "sha256": "325ec39c2089a315c01bc9b34ce59f6cea32b3b4c6d69ba0b5aaf261733fb2af",
+      "sha256": "7eed38df67986975f8ae59a3524058f2e48ed4a40f8951a4b5e26fd269d2e7c0",
       "executable": false
     },
     "tests/venue-discovery-ui.mjs": {

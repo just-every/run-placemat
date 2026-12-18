@@ -1,4 +1,5 @@
 // DATA-003: use shipped owner download controls with real native sessions and D1.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -16,9 +17,9 @@ for(const width of [1440,390]){
    await context.addCookies(cookies(h.cookie))
    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   const open=async()=>{await page.getByRole('link',{name:'Settings',exact:true}).click();await page.locator('#business-exports > summary').click();await page.locator('#business-exports[open]').waitFor()}
+   const open=async()=>{await openSection(page,'Settings');await page.locator('#business-exports > summary').click();await page.locator('#business-exports[open]').waitFor()}
    const reopen=async()=>{await page.reload();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await open()}
-   const shot=async name=>{await page.getByRole('link',{name:'Settings',exact:true}).click();await page.locator('#settings').scrollIntoViewIfNeeded();await page.locator('#settings h2').waitFor({state:'visible'});if(shots)await page.locator('#settings').screenshot({path:resolve(shots,`DATA-003-${name}-${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'DATA-003: Settings fits viewport')}
+   const shot=async name=>{await openSection(page,'Settings');await page.locator('#settings').scrollIntoViewIfNeeded();await page.locator('#settings h2').waitFor({state:'visible'});if(shots)await page.locator('#settings').screenshot({path:resolve(shots,`DATA-003-${name}-${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'DATA-003: Settings fits viewport')}
    await open();await shot('owner-downloads')
    const download=async kind=>{
     const pending=page.waitForEvent('download');await page.locator(`#business-exports a[href="/api/business-export/${kind}.csv"]`).click();const file=await pending
@@ -38,7 +39,7 @@ for(const width of [1440,390]){
    await reopen()
    const redacted=await download('guests');assert.ok(!JSON.stringify(redacted).includes('Alex'));assert.ok(!JSON.stringify(redacted).includes('guest0@example.test'))
    assert.equal(redacted.find(row=>row.id===fixture.guest).erased,'true');await shot('erasure-complete')
-   const member=await h.signIn('read-only@example.test');await context.clearCookies();await context.addCookies(cookies(member));await page.goto(transport.origin+'/app');await page.getByRole('link',{name:'Settings',exact:true}).click()
+   const member=await h.signIn('read-only@example.test');await context.clearCookies();await context.addCookies(cookies(member));await page.goto(transport.origin+'/app');await openSection(page,'Settings')
    await page.locator('#settings-content').getByText('Venue settings can be changed by an owner or admin.').waitFor();assert.equal(await page.locator('#business-exports').count(),0,'DATA-003: nonowner has no bulk export controls');await shot('member-settings')
    assert.deepEqual(errors,[]);console.log(`DATA-003 owner downloads, current changes, erasure and role controls passed at ${width}`)
   }finally{await context.close();await browser.close();await transport.close();await h.close()}

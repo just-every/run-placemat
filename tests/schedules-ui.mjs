@@ -1,5 +1,6 @@
 // SERVICE-002: the shipped manager screen creates a recurring schedule with a repeated-hour holiday exception
 // (its own UTC offset), previews exact physical seats without retired tables, and keeps the offset when edited.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -22,7 +23,7 @@ try {
    const saved=()=>page.getByRole('status').filter({hasText:'Saved successfully'}).waitFor()
    const submit=async(command,label)=>{const response=page.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command===command);await page.locator(`form[data-command="${command}"]`).getByRole('button',{name:label,exact:true}).click();const r=await response;assert.ok(r.ok(),await r.text());return r}
    await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   await page.getByRole('link',{name:'Services & tables',exact:true}).click()
+   await openSection(page,'Services & tables')
    const editor=page.locator('#schedule-editor');await editor.getByText('Create recurring schedule',{exact:true}).click()
    const form=page.locator('form[data-command="schedule.save"]')
    await form.locator('[name=name]').fill('Fall breakfast');await form.locator('[name=shift]').selectOption('breakfast')

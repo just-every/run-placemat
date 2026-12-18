@@ -1,4 +1,5 @@
 // SETUP-001: actual owner forms, real D1 and the shipped browser application at both widths.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -18,7 +19,7 @@ for(const width of [1440,390]){
   await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Placemat',exact:true}).waitFor()
   // loadStaff renders the heading and form while the staff sections are still inert.
   await page.locator('.app-main[aria-busy="false"]').waitFor()
-  await page.getByRole('link',{name:'Settings',exact:true}).click()
+  await openSection(page,'Settings')
   const setup=page.getByRole('article',{name:'Restaurant setup'}),form=setup.locator('form')
   for(const [label,value] of [['Trading name',restaurant.name],['Legal name',restaurant.legalName],['US street address',restaurant.address],['US phone',restaurant.phone],['Contact email',restaurant.email],['Contact website (optional)',restaurant.website],['IANA venue timezone',restaurant.timezone]])await form.getByLabel(label,{exact:true}).fill(value)
   await form.locator('[name="logoFile"]').setInputFiles({name:'cedar-icon.png',mimeType:'image/png',buffer:await readFile('public/brand/icon-192.png')})
@@ -37,7 +38,7 @@ for(const width of [1440,390]){
   assert.ok(saved.ok(),`Restaurant setup returned HTTP ${saved.status()}`)
   await page.getByRole('status').filter({hasText:'Restaurant setup and policy acknowledgment saved.'}).waitFor();assert.match(await setup.innerText(),/Policy version.*acknowledged by Venue owner/);await shot('acknowledged',setup.getByRole('heading',{name:'US restaurant setup',exact:true}))
   await floor72(h);await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('status').filter({hasText:'Venue refreshed.'}).waitFor()
-  await page.getByRole('link',{name:'Services & tables',exact:true}).click()
+  await openSection(page,'Services & tables')
   const service=page.locator('#service-editor form[data-command="service.save"]'),settings=nextService()
   for(const [name,value] of Object.entries(settings))await service.locator(`[name="${name}"]`).fill(String(value))
   const before=(await h.api('/api/state')).state
@@ -55,7 +56,7 @@ for(const width of [1440,390]){
     await c.addCookies(dst.cookie.split('; ').map(v=>{const at=v.indexOf('=');return {name:v.slice(0,at),value:v.slice(at+1),url:server.origin,secure:true,sameSite:'Lax'}}))
     const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(server.origin+'/setup');await p.getByRole('checkbox').check();await p.getByRole('button',{name:'Finish setup',exact:true}).click();await p.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
     await p.locator('.app-main[aria-busy="false"]').waitFor()
-    await p.getByRole('link',{name:'Services & tables',exact:true}).click()
+    await openSection(p,'Services & tables')
     const f=p.locator('#service-editor form[data-command="service.save"]'),fill=async(startAt,endAt,offset='')=>{await f.locator('[name="name"]').fill('DST dinner');await f.locator('[name="turnMinutes"]').fill('60');await f.locator('[name="coverLimit"]').fill('72');await f.locator('[name="startAt"]').fill(startAt);await f.locator('[name="endAt"]').fill(endAt);await f.locator('[name="startOffset"]').fill(offset)}
     const capture=async(name)=>{const target=name==='editor'?f.locator('[name="startAt"]'):name.includes('refused')||name.includes('required')?p.locator('#notice'):p.locator('#services-content > .columns > div:first-child > article.card').last();await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await p.screenshot({path:resolve(shots,`SETUP-001-${zone.split('/')[1]}-${name}-${width}.png`)})}
     await fill('2027-03-14T02:30','2027-03-14T05:00');await capture('editor');await f.getByRole('button',{name:'Save service',exact:true}).click();await p.getByRole('alert').filter({hasText:'next valid local time is 2027-03-14 03:00'}).waitFor();assert.equal((await dst.api('/api/state')).state.services.length,0);await capture('gap-refused')

@@ -1,4 +1,5 @@
 // AGENT-005: real native manager, public booking doors and shipped browser modules.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {extname,resolve} from 'node:path'
@@ -23,7 +24,7 @@ try{
    })
    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   await page.getByRole('link',{name:'Reservation reports',exact:true}).click()
+   await openSection(page,'Reservation reports')
    await page.locator('#risk-filters [name=serviceId]').selectOption(service.id);await page.getByRole('button',{name:'Open no-show review',exact:true}).click()
    const card=()=>page.locator(`[data-risk-booking="${risky.id}"]`)
    await card().waitFor();await card().getByText('Attendance and reconfirmation evidence',{exact:true}).click()

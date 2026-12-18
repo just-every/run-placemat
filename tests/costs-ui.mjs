@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -11,7 +12,7 @@ for(const width of [1440,390]){
   const {service:s}=await service(h);await h.api('/api/public/book',publicGuest(s,0),{as:'',status:201});const reminder=await h.command('proposal.prepare',{kind:'reminders',plan:{serviceId:s.id},reason:'Owner reviewed Friday reminders'});await h.command('proposal.approve',{proposalId:reminder.id});await h.request('/api/reminders.csv')
   await context.addCookies(h.cookie.split('; ').map(v=>{const at=v.indexOf('=');return {name:v.slice(0,at),value:v.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await page.getByRole('link',{name:'Settings',exact:true}).click();await page.getByText('Backup & restore',{exact:true}).click();await page.getByRole('link',{name:'Operating costs and budgets',exact:true}).click();await page.getByRole('heading',{name:'Operating costs',exact:true}).waitFor()
+  await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await openSection(page,'Settings');await page.getByText('Backup & restore',{exact:true}).click();await page.getByRole('link',{name:'Operating costs and budgets',exact:true}).click();await page.getByRole('heading',{name:'Operating costs',exact:true}).waitFor()
   await page.getByRole('button',{name:'Create cost preview',exact:true}).click();await page.getByRole('status').filter({hasText:'Cost preview saved.'}).waitFor();assert.match(await page.locator('#forecast').innerText(),/\$8.30/);assert.match(await page.locator('#forecast').innerText(),/Distribution quote/)
   await page.getByLabel('Monthly budget (USD cents)',{exact:true}).fill('100');await page.getByLabel('Monthly budget (USD cents)',{exact:true}).blur();await page.getByRole('status').filter({hasText:'Budget alert saved.'}).waitFor();assert.match(await page.locator('#budget-status').innerText(),/Forecast budget exceeded/)
   const snap=async name=>{if(shots)await page.screenshot({path:resolve(shots,`COST-001-${name}-${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Cost page fits the viewport')};await snap('forecast')

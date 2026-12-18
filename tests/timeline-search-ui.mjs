@@ -1,4 +1,5 @@
 // FLOOR-007: real native host, Worker/D1 and shipped timeline forms at both widths.
+import {moreFilters} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -24,6 +25,7 @@ for(const width of [1440,390]){
    await form.getByLabel('Day (venue date)',{exact:true}).fill(f.date)
    await form.locator('[name=serviceId]').selectOption(serviceId)
    await form.getByLabel('Search parties or tables',{exact:true}).fill(search)
+   await moreFilters(form)
    await form.locator('[name=source]').selectOption(source)
    await form.locator('[name=status]').selectOption(status)
    const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/timeline'&&new URL(r.url()).searchParams.get('search')===search&&new URL(r.url()).searchParams.get('source')===source&&new URL(r.url()).searchParams.get('status')===status&&new URL(r.url()).searchParams.get('serviceId')===serviceId)
@@ -57,7 +59,7 @@ for(const width of [1440,390]){
   // Finding a party retains the existing assignment action and its real host authority.
   await rows.getByRole('button',{name:'Change assignment',exact:true}).click()
   await expect(page.locator('#reassignment')).toContainText('Eléna García')
-  const selected=timeline.locator('[name=search]');await selected.focus();await selected.press('Tab');await expect(timeline.locator('[name=source]')).toBeFocused()
+  const selected=timeline.locator('[name=search]');await selected.focus();await selected.press('Tab');await expect(timeline.locator('.timeline-options > summary')).toBeFocused();await page.keyboard.press('Tab');await expect(timeline.locator('[name=source]')).toBeFocused()
   // Existing host search feeds a manager-owned request and a real next-host callback handover.
   const nextCookie=await h.signIn('synthetic-placemat-next-ui@example.test','member','Blair Host'),managerCookie=await h.signIn('synthetic-placemat-manager-ui@example.test','admin','Morgan Manager'),nextId=(await h.api('/auth/operators')).find(p=>p.email==='synthetic-placemat-next-ui@example.test').id;
   await h.command('team.host',{operatorId:nextId,enabled:true});

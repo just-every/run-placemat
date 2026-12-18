@@ -1,6 +1,7 @@
 // FLOOR-009 / FLOOR-005: real native sessions, Worker + D1, and shipped browser modules.
 // Only outbound mail is faked by the installation harness; route fulfillment is
 // the transport adapter between Chromium and the same Worker used by HTTP tests.
+import {openSection,moreFilters} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {extname,resolve} from 'node:path'
@@ -74,7 +75,7 @@ try{
    await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('status').filter({hasText:'Venue refreshed'}).waitFor();await page.locator('[data-timeline-drill=averageActualTurn]').click();assert.match(await page.locator('#timeline-drilldown').innerText(),/Late six-top/)
    await page.locator('[data-timeline-filter] [name=search]').fill('Next arrival');await page.getByRole('button',{name:'Apply timeline filters'}).click();await page.waitForFunction(()=>document.querySelectorAll('.timeline-table tbody tr').length===1)
    const oldScale=await page.locator('.timeline-axis').evaluate(el=>parseFloat(el.style.width))
-   await page.locator('[data-timeline-filter] [name=zoom]').selectOption('15');await page.getByRole('button',{name:'Apply timeline filters'}).click()
+   await moreFilters(page.locator('[data-timeline-filter]'));await page.locator('[data-timeline-filter] [name=zoom]').selectOption('15');await page.getByRole('button',{name:'Apply timeline filters'}).click()
    await page.waitForFunction(old=>parseFloat(document.querySelector('.timeline-axis').style.width)>old,oldScale)
    if(shots)await page.locator('#floor-timeline').screenshot({path:resolve(shots,`FLOOR-005-resolved-${width}.png`)})
 
@@ -106,7 +107,7 @@ if(process.env.PLACEMAT_FLOOR_ONLY!=='existing')for(const width of [1440,390]){
   const f=await sharedDeviceFixture(h,{enroll:false,pins:false}),errors=[],cookies=token=>token.split('; ').map(value=>{const i=value.indexOf('=');return {name:value.slice(0,i),value:value.slice(i+1),url:transport.origin,secure:true,sameSite:'Lax'}});
   const page=await personal.newPage(),device=await stand.newPage();for(const p of [page,device])p.on('pageerror',e=>errors.push(e.message));
   const shot=async(name,p=device,locator)=>{assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Shared stand fits viewport');if(shots)await (locator||p).screenshot({path:resolve(shots,`SEC-002-${name}-${width}.png`),...(locator?{}:{fullPage:true})})};
-  await personal.addCookies(cookies(h.cookie));await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await page.getByRole('link',{name:'Settings',exact:true}).click();
+  await personal.addCookies(cookies(h.cookie));await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await openSection(page,'Settings');
   await page.getByText('Shared host stands',{exact:true}).click();const enrollment=page.locator('[data-command="hoststand.register"]');await shot('registration',page,enrollment);await enrollment.getByLabel('Host stand name',{exact:true}).fill('Host iPad');await enrollment.getByRole('button',{name:'Create device registration',exact:true}).click();await page.locator('#device-registration pre').waitFor();const claimCode=await page.locator('#device-registration pre').innerText();assert.match(claimCode,/^[a-f0-9]{64}$/);await page.getByRole('button',{name:'Clear registration code',exact:true}).click();
   for(const staff of f.staff){await personal.clearCookies();await personal.addCookies(cookies(staff.cookie));await page.goto(transport.origin+'/app#settings');await page.reload();await page.getByText('Personal host-stand PIN',{exact:true}).click();const form=page.locator('[data-command="hoststand.pin"]');await shot('personal-pin',page,form);await form.getByLabel('New personal PIN',{exact:true}).fill(staff.pin);const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/hoststand/pin'&&r.request().method()==='POST');await form.getByRole('button',{name:'Save personal PIN',exact:true}).click();const response=await saved;assert.ok(response.ok(),await response.text());await page.getByRole('status').filter({hasText:'Personal PIN saved'}).waitFor();assert.equal(await form.getByLabel('New personal PIN',{exact:true}).inputValue(),'');}
   await device.goto(transport.origin+'/hoststand');await device.getByLabel('Owner-issued code',{exact:true}).fill(claimCode);await device.getByRole('button',{name:'Register host stand',exact:true}).click();await device.getByRole('heading',{name:'Host stand locked',exact:true}).waitFor();await shot('locked');

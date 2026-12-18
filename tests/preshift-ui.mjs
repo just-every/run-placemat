@@ -1,4 +1,5 @@
 // FLOOR-012: use the shipped navigation, date form, native PDF download and print controls.
+import {openSection,openMenu} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -20,7 +21,7 @@ for(const width of [1440,390]){
   await context.addCookies(cookies(h.cookie));const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
   await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
   const shot=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'FLOOR-012 fits viewport');if(shots)await page.screenshot({path:resolve(shots,`FLOOR-012-${name}-${width}.png`),fullPage:name!=='operations-link'})}
-  const entry=page.getByRole('link',{name:'Pre-shift sheet',exact:true});await entry.scrollIntoViewIfNeeded();await shot('operations-link');await entry.click()
+  const entry=page.getByRole('link',{name:'Pre-shift sheet',exact:true});await openMenu(page);await entry.scrollIntoViewIfNeeded();await shot('operations-link');await entry.click()
   await page.getByLabel('Service date').fill(f.date);await page.getByRole('button',{name:'Open sheet',exact:true}).click()
   const article=page.getByRole('article',{name:'Pre-shift sheet'}),body=await article.innerText()
   for(const value of ['Elena Torres','Anniversary','Shellfish','No dairy','Wheelchair','regular','1 recorded visits','Window','Ana','10 expected covers','Private anniversary planning','Private celebration','elena@example.test','Deposit: unpaid','Protection pending','Deposit deadline: '+deadline])assert.ok(body.includes(value),value)
@@ -58,7 +59,7 @@ for(const width of [1440,390]){
   await context.addCookies(cookies(h.cookie));const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
   await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Counter & Lounge',exact:true}).waitFor();
   const shot=async(name,locator)=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory fits viewport');if(shots)await (locator||page).screenshot({path:resolve(shots,`FLOOR-010-${name}-${width}.png`),...(locator?{}:{fullPage:true})})};
-  await page.getByRole('link',{name:'Services & tables',exact:true}).click();
+  await openSection(page,'Services & tables');
   for(const [name,kind,capacity] of [['Chef counter','counter','10'],['Lounge','pool','20']]){
    await page.getByText('Define counter or pool',{exact:true}).click();const form=page.locator('[data-command="inventory.create"]');
    await form.getByLabel('Inventory name',{exact:true}).fill(name);await form.locator('[name=kind]').selectOption(kind);await form.getByLabel('Inventory capacity',{exact:true}).fill(capacity);await form.getByLabel('Inventory arrival covers',{exact:true}).fill(capacity);await form.getByRole('button',{name:'Create inventory',exact:true}).click();await page.getByRole('heading',{name,exact:true}).waitFor();

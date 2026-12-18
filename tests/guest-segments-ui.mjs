@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {expect} from '@playwright/test'
 import {installation} from './api/harness.mjs'
@@ -23,7 +24,7 @@ export async function guestSegmentsJourney(browser) {
    await page.getByRole('checkbox').check()
    await page.getByRole('button',{name:'Finish setup',exact:true}).click()
    await page.locator('.app-main[aria-busy=false]').waitFor()
-   await page.getByRole('link',{name:'Guests',exact:true}).click()
+   await openSection(page,'Guests')
    await page.getByText('Saved guest segments',{exact:true}).click()
    const panel=page.locator('#guest-segments'),results=panel.locator('[data-segment-results]')
    await panel.getByLabel('Segment name').fill('Patio regulars')

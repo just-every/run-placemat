@@ -1,4 +1,5 @@
 // Real MCP preparation, native person decisions, activity, downloads and inert restore.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {mkdir} from 'node:fs/promises'
@@ -58,7 +59,7 @@ try{
    const plan={serviceId:service.id,alternativeId:alternatives[0].id}
    const pending=await prepare(kind,plan),declined=await prepare(kind,plan),approved=await prepare(kind,plan)
    all.push(pending,declined,approved)
-   await page.goto(h.originForBrowser+'/app');await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
+   await page.goto(h.originForBrowser+'/app');await openSection(page,'Approvals & reminders')
    const root=page.locator('#allocation-content'),card=id=>root.locator(`[data-allocation-proposal="${id}"]`)
    for(const proposal of [pending,declined,approved])await card(proposal.id).getByRole('heading',{name:'Allocation pending',exact:true}).waitFor()
    for(const proposal of [pending,declined,approved])await assertCard(card(proposal.id),proposal)
@@ -106,7 +107,7 @@ try{
  assert.equal((await restored.api('/api/state')).version,restoredVersion)
  await withPage(restored,restored.cookie,async page=>{
   await page.goto(restored.originForBrowser+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click()
-  await page.getByRole('link',{name:'Approvals & reminders',exact:true}).click()
+  await openSection(page,'Approvals & reminders')
   const root=page.locator('#allocation-content')
   for(const proposal of all){
    const card=root.locator(`[data-allocation-proposal="${proposal.id}"]`)
@@ -130,7 +131,7 @@ try{
   else assert.ok(!text.includes('Approved by')&&!text.includes('Declined by'))
  }
  async function checkActivity(page,installation,proposals){
-  await page.getByRole('link',{name:'Settings',exact:true}).click()
+  await openSection(page,'Settings')
   const root=page.locator('#audit-content')
   if(!await root.locator('details').first().evaluate(el=>el.open))await root.getByText('Change history',{exact:true}).click()
   const rows=(await installation.api('/api/audit')).rows

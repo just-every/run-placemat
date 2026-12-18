@@ -1,4 +1,5 @@
 // AUDIT-001: real native owner, HTTP booking/consent changes and shipped history controls.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
 import {mkdir,readFile} from 'node:fs/promises'
@@ -29,7 +30,7 @@ for(const width of [1440,390]){
    await context.addCookies(h.cookie.split('; ').map(v=>{const at=v.indexOf('=');return {name:v.slice(0,at),value:v.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message))
    await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   await page.getByRole('link',{name:'Settings',exact:true}).click()
+   await openSection(page,'Settings')
    const root=page.locator('#audit-content');await root.getByText('Change history',{exact:true}).click()
    await root.getByText(/history entr(?:y|ies)$/).waitFor()
    const filter=root.locator('form'),apply=async()=>{
@@ -68,7 +69,7 @@ for(const width of [1440,390]){
    if(width===390)for(const details of await money.locator('td details').all())await details.locator('summary').click()
    await capture('money-discrepancy')
    await h.command('guest.erase',{guestId,confirm:'ERASE'})
-   await page.reload();await page.getByRole('link',{name:'Settings',exact:true}).click()
+   await page.reload();await openSection(page,'Settings')
    if(!(await root.locator('details').first().evaluate(el=>el.open)))await root.getByText('Change history',{exact:true}).click()
    await root.getByText(/history entr(?:y|ies)$/).waitFor()
    await root.locator('[name=actor]').selectOption(owner);await root.locator('[name=action]').selectOption('guest.update');await apply();await root.locator('article > details > summary').click()

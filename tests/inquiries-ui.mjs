@@ -1,4 +1,5 @@
 // BOOK-007 / ROLE-009: real guest, manager and host pages share durable inquiries.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -51,12 +52,12 @@ for(const width of [1440,390]){
   await page.goto(origin+'/inquiry');await page.locator('[data-inquiry=create]').waitFor();await page.locator('[name=name]').fill('Elena Morrison');await page.locator('[name=email]').fill('elena@example.test');await page.locator('[name=serviceId]').selectOption(service.id);await page.locator('[name=requiredArea]').fill('Dining room');await page.locator('[name=requiredAccessTags]').fill('step-free');await page.getByText('Occasion and special requests',{exact:true}).click();await page.locator('[name=occasion]').fill('Private anniversary dinner');await page.locator('[name=requestedArea]').fill('Patio');await page.locator('[name=requestsAcknowledged]').check();await shot('inquiry-review',page,'#inquiry-content');await page.getByRole('button',{name:'Submit inquiry',exact:true}).click();await page.getByRole('heading',{name:'Save your private inquiry link now',exact:true}).waitFor()
   const privateLink=await page.getByRole('link',{name:'Open this inquiry later',exact:true}).getAttribute('href')
   assert.ok(privateLink);await shot('inquiry-created',page,'#inquiry-content')
-  await staff.goto(origin+'/setup');await staff.getByRole('checkbox').check();await staff.getByRole('button',{name:'Finish setup',exact:true}).click();await staff.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await staff.locator('.app-main[aria-busy="false"]').waitFor();await staff.getByRole('link',{name:'Group inquiries',exact:true}).click()
+  await staff.goto(origin+'/setup');await staff.getByRole('checkbox').check();await staff.getByRole('button',{name:'Finish setup',exact:true}).click();await staff.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await staff.locator('.app-main[aria-busy="false"]').waitFor();await openSection(staff,'Group inquiries')
   const root=staff.locator('#inquiries-content'),card=root.locator('[data-inquiry-id]').first();await card.waitFor();assert.match(await card.innerText(),/16 guests/);assert.match(await card.innerText(),/Owner:/)
   await card.locator('[name=ownerId]').selectOption(hostId)
   await card.getByRole('button',{name:'Assign inquiry',exact:true}).click()
   await card.getByText(/Owner: Private dining host/).waitFor()
-  await host.goto(origin+'/app');await host.getByRole('link',{name:'Group inquiries',exact:true}).click()
+  await host.goto(origin+'/app');await openSection(host,'Group inquiries')
   const hostCard=host.locator('#inquiries-content [data-inquiry-id]')
   const hostMessage='I will check options for your anniversary dinner.'
   await hostCard.getByLabel('Reply on guest page',{exact:true}).fill(hostMessage)
@@ -65,7 +66,7 @@ for(const width of [1440,390]){
   await hostCard.getByText(hostMessage,{exact:false}).waitFor()
   await shot('host-reply',host,'#inquiries-content')
   await page.goto(origin+privateLink);await page.getByText(hostMessage,{exact:false}).waitFor()
-  await other.goto(origin+'/app');await other.getByRole('link',{name:'Group inquiries',exact:true}).click()
+  await other.goto(origin+'/app');await openSection(other,'Group inquiries')
   await other.getByText('No group inquiries assigned to you.',{exact:true}).waitFor()
   assert.equal(await other.locator('#inquiries-content [data-inquiry-id]').count(),0)
   const offer=card.locator('[data-inquiry-command="inquiry.reply"]').filter({has:staff.getByRole('button',{name:'Post exact offer',exact:true})});await offer.locator('[name=message]').fill('Accessible dining-room space is offered. Patio remains a request.');const answer=staff.waitForResponse(r=>r.url().endsWith('/api/commands')&&r.request().postDataJSON()?.command==='inquiry.reply');await offer.getByRole('button',{name:'Post exact offer',exact:true}).click();const response=await answer;assert.ok(response.ok(),await response.text());await root.getByRole('heading',{name:'Exact offer 1',exact:true}).waitFor();await shot('manager-offer',staff,'#inquiries-content')
@@ -75,7 +76,7 @@ for(const width of [1440,390]){
   assert.equal(await hostCard.getByRole('button',{name:'Convert accepted offer',exact:true}).count(),0)
   await staff.getByRole('button',{name:'Refresh',exact:true}).click();await root.getByRole('button',{name:'Convert accepted offer',exact:true}).waitFor();await root.getByRole('button',{name:'Convert accepted offer',exact:true}).click();await root.getByText(/Converted reservation:/).waitFor();await shot('manager-converted',staff,'#inquiries-content')
   await host.getByRole('button',{name:'Refresh',exact:true}).click();await hostCard.waitFor({state:'detached'})
-  const state=(await h.api('/api/state')).state,converted=state.inquiries[0];assert.equal(converted.status,'converted');const booking=state.bookings.find(b=>b.id===converted.bookingId);assert.equal(booking.partySize,16);assert.equal(booking.requiredArea,'Dining room');assert.deepEqual(booking.requiredAccessTags,['step-free']);assert.equal(booking.requests.requestedArea,'Patio');await staff.getByRole('link',{name:'Floor & bookings',exact:true}).click();await shot('bookings-requests',staff,'#bookings-list')
+  const state=(await h.api('/api/state')).state,converted=state.inquiries[0];assert.equal(converted.status,'converted');const booking=state.bookings.find(b=>b.id===converted.bookingId);assert.equal(booking.partySize,16);assert.equal(booking.requiredArea,'Dining room');assert.deepEqual(booking.requiredAccessTags,['step-free']);assert.equal(booking.requests.requestedArea,'Patio');await openSection(staff,'Floor & bookings');await shot('bookings-requests',staff,'#bookings-list')
   await page.getByRole('button',{name:'Refresh conversation',exact:true}).click();await page.getByRole('alert').filter({hasText:'Inquiry unavailable.'}).waitFor();await shot('expired',page,'.booking-shell');assert.deepEqual(errors,[])
   console.log(`BOOK-007 / ROLE-009 booking requests, host reply, guest acceptance, manager conversion and expired link passed at ${width}`)
  }finally{

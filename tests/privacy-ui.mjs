@@ -1,3 +1,4 @@
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -14,7 +15,7 @@ for(const width of (shots?[1440,390]:[1440])){
   await h.api('/api/public/book',publicGuest(s,2,{name:'Morgan Lee'}),{as:'',status:201})
   const people=(await h.api('/api/state')).guests,guest=people.find(g=>g.name==='Elena Torres'),other=people.find(g=>g.name==='Marcus Chen'),errors=[]
   await context.addCookies(h.cookie.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),url:transport.origin,secure:true,sameSite:'Lax'}}))
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await page.getByRole('link',{name:'Settings',exact:true}).click();await page.getByText('Backup & restore',{exact:true}).click();if(shots)await page.locator('#settings').screenshot({path:resolve(shots,`DATA-004-settings-${width}.png`)});await page.getByRole('link',{name:'Guest privacy and retention',exact:true}).click()
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor();await openSection(page,'Settings');await page.getByText('Backup & restore',{exact:true}).click();if(shots)await page.locator('#settings').screenshot({path:resolve(shots,`DATA-004-settings-${width}.png`)});await page.getByRole('link',{name:'Guest privacy and retention',exact:true}).click()
   await page.locator('#privacy-guest option').first().waitFor({state:'attached'});await page.locator('#privacy-guest').selectOption(guest.id)
   const shot=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await page.screenshot({path:resolve(shots,`DATA-004-${name}-${width}.png`),fullPage:true})}
   await page.getByText('Retention settings',{exact:true}).click()

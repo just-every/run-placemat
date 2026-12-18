@@ -1,4 +1,5 @@
 // MIG-002 uses the shipped Move in and floor screens against native sessions and D1.
+import {openSection,openMenu} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {expect} from '@playwright/test'
 import {installation,service} from './api/harness.mjs'
@@ -22,7 +23,7 @@ export async function openTableReservationMigrationJourney(browser) {
   await page.goto(transport.origin+'/setup')
   await page.getByRole('checkbox').check()
   await page.getByRole('button',{name:'Finish setup',exact:true}).click()
-  await page.getByRole('link',{name:'Move in',exact:true}).click()
+  await openSection(page,'Move in')
   const panel=page.locator('#move-in-content'),notice=page.locator('#notice')
   const reservations=files.reservations.split('\n').map((row,index)=>row+','+['Experience','Tasting menu','',''][index]).join('\n')
   const submit=panel.getByRole('button',{name:'Preview OpenTable import',exact:true})
@@ -65,7 +66,7 @@ export async function openTableReservationMigrationJourney(browser) {
   await approval.check()
   await apply.click()
   await expect(notice).toContainText('OpenTable import applied')
-  await page.getByRole('link',{name:'Floor',exact:false}).first().click()
+  await openMenu(page);await page.getByRole('link',{name:'Floor',exact:false}).first().click()
   await expect(page.locator('.floor-table[data-occupancy="booked"]').filter({hasText:'Ada Reed'})).toHaveCount(1)
   await expect(page.locator('.floor-table[data-occupancy="booked"]').filter({hasText:'Morgan Lin'})).toHaveCount(1)
   await expect(page.locator('.bookings-table').getByRole('row',{name:/Ada Reed.*OpenTable.*Anniversary/})).toHaveCount(1)

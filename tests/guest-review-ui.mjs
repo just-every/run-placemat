@@ -1,4 +1,5 @@
 // Real import, native sessions, Worker/D1 and the reviewed guest merge journey.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -55,7 +56,7 @@ export async function guestReviewJourney(browser) {
    if(process.env.PLACEMAT_BROWSER_CPU){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.PLACEMAT_BROWSER_CPU)})}
    await page.goto(transport.origin+'/app#guests')
    await page.goto(transport.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   await page.getByRole('link',{name:'Guests',exact:true}).click()
+   await openSection(page,'Guests')
    const card=await openGuest(page,'alex.one'),review=await reviewGuest(card)
    await expect(review).toContainText(f.booking.id)
    await expect(review).toContainText('1 imported visits · 1 linked bookings')

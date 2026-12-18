@@ -1,4 +1,5 @@
 // REPORT-002: a manager reads service facts, traces observations and retains a publication at both widths.
+import {openSection} from './staff-controls.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {extname,resolve} from 'node:path'
@@ -34,7 +35,7 @@ try{
    })
    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message))
    await page.goto(h.origin+'/setup');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.getByRole('heading',{name:'Cedar & Salt',exact:true}).waitFor()
-   await page.getByRole('link',{name:'Reservation reports',exact:true}).click()
+   await openSection(page,'Reservation reports')
    const cohorts=page.getByRole('region',{name:'Repeat-visit cohorts'})
    const monthPicker=cohorts.getByLabel('First visit month')
    const monthKey=date=>date.toISOString().slice(0,7)
