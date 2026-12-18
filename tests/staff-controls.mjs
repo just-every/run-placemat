@@ -1,9 +1,16 @@
 // Staff controls that the operations page folds away, opened the way a person opens them.
+import {expect} from '@playwright/test'
 
-// On phones the section menu sits behind the Menu button.
+// On phones the section menu sits behind the Menu button. Judge it only once the operations
+// page has loaded with its styles and script, not while a previous page is still showing.
 export async function openMenu(page) {
+  await page.locator('#operations-nav').waitFor({state: 'attached'})
+  await page.waitForLoadState('load')
   const menu = page.locator('.operations-menu')
-  if (await menu.isVisible() && await menu.getAttribute('aria-expanded') !== 'true') await menu.click()
+  if (await menu.isVisible() && await menu.getAttribute('aria-expanded') !== 'true') {
+    await menu.click()
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  }
 }
 
 export async function openSection(page, name) {

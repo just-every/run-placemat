@@ -6230,7 +6230,7 @@
       "executable": false
     },
     "tests/staff-controls.mjs": {
-      "sha256": "e36abe353c41e228d4397cc3f7bf7fbd983308b40e451ce32d679db20ad285ea",
+      "sha256": "df824bef69f56900aefd7f7dda07d997901d7766d74f54dbcadb0b7974074ae9",
       "executable": false
     },
     "tests/staffing-ui.mjs": {
