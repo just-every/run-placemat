@@ -6,7 +6,7 @@ Every Placemat has a guest booking page at `/book`; the **Guest booking page ↗
 
 A guest chooses a **Party size**, a **Service** and an **Available arrival time**, gives their name, email and an optional phone number, and presses **Confirm booking**. Placemat shows **Booking confirmed** with a booking reference.
 
-The page lists only 15-minute starts where a whole turn fits. Placemat picks the tables itself, combining tables when one cannot fit the party. A full service, a table clash or the service's cover limit cannot be overridden: when a slot is gone, the guest is asked to choose another time.
+The page lists eligible starts at the service’s online interval (normally 15 minutes). A whole turn and reset must fit. Placemat can use a single table or an approved combination. When a slot is gone, the guest needs to choose another time. Search again after a change to see the current choices.
 
 ## Put booking on your own website
 
@@ -24,24 +24,20 @@ To test, tick **Test mode** for GA4 (events then appear in GA4 DebugView) or ent
 
 ## Read the floor
 
-Choose the **Service** and a time in **View at**. While a service is running, **View at** starts at the current time; otherwise it starts when the service opens. The floor plan shows every table with its label and seats, marked:
+Choose **Service** and **View at**. The floor opens at the current quarter hour during service and at the start otherwise. It shows the room at that instant across all services. A table marked **available** may have a later booking that prevents a full turn. Check the time, table size, required access and any setup or reset before promising it.
 
-- **Available**: free at that time.
-- **Booked**: a booking holds the table, with the guest's name.
-- **Seated**: the party is at the table.
-
-Booked and seated parties hold their tables until their booking ends. Press **Refresh** at the top to load bookings made since you opened the page.
+Press **Refresh** to get current bookings. The floor also checks for changes every three seconds and waits while you edit. If another stand changes the floor, refresh and confirm the party, size, service and time before acting again.
 
 ## The bookings list
 
-Under the floor, **Bookings** lists the service's bookings with the covers taken against the cover limit, for example "6 / 8 covers". Each row shows the guest and where the booking came from (online or walk-in), the arrival and end time, party size and tables. Explicit VIP status, tags and seating preferences appear with their recorded sources; open **Guests** for the complete profile and visit history.
+**Bookings** lists just the selected service. Its cover count includes booked, seated and completed parties. A queued party uses no covers. A waiting party with a live table offer has a separate hold. For a future booking use **Add a staff reservation**, enter the party and arrival, review the request acknowledgement and choose **Create reservation**. Check the assigned tables in the saved row.
 
-Change a booking's status from its **Status** menu:
+On the correct booking, press **Update service**, choose the **Next service step** and press **Record service step**.
 
-- booked → **seated** when the party arrives, then **completed** when they leave.
-- booked → **cancelled**, or **no-show** when they do not come.
+- Choose **cancelled** when the guest cancels. Use **no show** for an absent party after any grace period. The booking stays in the list and in the guest’s history. **Service history** shows who recorded the change and when. Its tables and covers are released once.
+- Choose **seated** when the party sits, then **completed** when they leave. After bussing, record **ready**. An early finish preserves the booked turn and reset. A party still seated or awaiting bussing prevents physical seating even if a later reservation is on the books.
 
-Cancelled and no-show bookings stay in the guest's history and free their tables and covers for the rest of the service. **Calendar** downloads the booking as a calendar file. **Change assignment** lets a host or manager move, swap or lock an assignment directly. Choose the exact tables and submit once; the live floor, fit, access needs and overlapping turns are checked before the move. A stale floor requires Refresh. Unlock before moving a locked party. Assignment history records each actor, time, before/after tables and optional reason. Preparation keys still prepare exact proposals for a manager to approve.
+**Calendar** downloads the booking as a calendar file. **Change assignment** lets a host or manager move, swap or lock an assignment directly. Choose the exact tables and submit once; the live floor, fit, access needs and overlapping turns are checked before the move. A stale floor requires Refresh. Unlock before moving a locked party. Assignment history records each actor, time, before/after tables and optional reason. Preparation keys still prepare exact proposals for a manager to approve.
 
 ## Seat a walk-in
 
@@ -49,7 +45,20 @@ Expand **Add a walk-in**, enter the guest's name and party size (email and phone
 
 ## The waitlist
 
-When the room is full, add the party under **Waitlist**: expand **Add a waiting party**, enter their details and press **Add to waitlist**. When a table frees up, for example after a no-show, choose the arrival time and press **Seat party**. As with walk-ins, leave Tables empty to have them assigned.
+1. Check the selected service. Under **Waitlist → Add a waiting party**, enter the party and size, then **Add to waitlist**. Confirm one queued row. Hosts and managers can record intake and cancellations. An owner, manager, seating lead or host with the pacing grant can seat the party. If you can add a party but cannot see **Seat waiting party** on a queued row, have the manager check it with you.
+2. After a cancellation, check the freed table and covers. Nobody is promoted automatically. The queue shows a forecast for the indicated time. Fitting parties appear first, then higher priority, earlier quoted deadline and earlier join time. **Review live wait** helps estimate a wait. A forecast reserves nothing.
+3. Confirm the intended party is present. Open its **Seat waiting party**, check **Arrival** and select the freed table or leave **Tables** empty for automatic assignment. Press **Seat party**. This seats the party immediately. Before service opens, the queue does not hold a table. During service, the separate **Offer a freed table** action can hold a table for up to ten minutes for a reply from the next fitting party. It is unnecessary for manual seating.
+4. Check **Assigned to** on the seated row and compare it with **Bookings** and the floor at that time. The other parties keep their places. Physical overlaps cannot be overridden.
+
+If a save gets no confirmation, retry the **same form unchanged**. **Already saved** means the action was recorded. If you have refreshed, switched service or changed the form, first check the current list and history. A new form starts a separate action, even for two parties with the same name and size. After a restore or downgrade, check the book with the other stand before re-entering anything.
+
+### Run a two-person handover
+
+Try this in an empty practice venue with invented party labels. At 5:45 PM venue time, use T2 (two seats) and T4 (four). Publish Dinner 6–9 PM and Later 7:30–9 PM, each with six covers, 90-minute turns and no reset. For this exercise set both online cutoffs to 8 PM and lead times to zero before publishing.
+
+1. Reserve Copper for four and Stone for two at 6 PM. Dinner shows 6 / 6 and a new search for four at `/book` omits Dinner at 6 PM. Queue Mint for three. Cancel Copper. Dinner now shows 2 / 6, T4 is free at 6 PM and the search offers that start. Mint is still queued.
+2. On the second screen open Mint’s seating form and select T4. On the first screen use **Record queue update** to change Mint to four. The older form refuses to seat. Refresh, verify four, then seat Mint once for 6 PM. Dinner returns to 6 / 6, Copper stays cancelled and the 6 PM choice disappears.
+3. Reserve Lime for four under Later at 7:30 PM. Reopen **Floor & bookings** and select the service and time again. Dinner shows Mint at T4 at 6 PM. Later shows Lime at T4 at 7:30 PM and 4 / 6 covers. The second operator still checks that the first party has left and the table is ready before seating Lime.
 
 ## Who can do what
 

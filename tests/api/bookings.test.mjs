@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {installation,service,publicGuest} from './harness.mjs'
 import {csvRecords} from './business-fixture.mjs'
+import {waitlistSeatingJourney} from './waitlist-seating-journey.mjs'
 import {phoneBookingJourney} from './phone-booking-journeys.mjs'
 
 test('BOOK-001: three public reservations and a race for the last fitting combination return one real confirmation and current availability',async()=>{
@@ -144,6 +145,7 @@ test('WAIT-001 / OSS-001: Friday service without a license/payment account; fitt
   await h.command('service.close',{serviceId:s.id,reason:'Friday service finished without a payment or license setup'})
   const closed=(await h.api('/api/state')).state;assert.ok(closed.services.find(v=>v.id===s.id).closedAt);assert.equal(closed.bookings.length,final.bookings.length);for(const b of closed.bookings)assert.equal(b.status,b.id===online[0].id?'no-show':b.id===online[1].id?'cancelled':'completed')
  }finally{await h.close()}
+ await waitlistSeatingJourney()
 })
 
 test('FLOOR-001: combinations, UTC turn bounds, service-wide table conflicts, cover cap and stale review protect capacity',async()=>{

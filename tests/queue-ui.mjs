@@ -1,3 +1,4 @@
+import {waitlistSeatingBrowserJourney} from './waitlist-seating-ui.mjs'
 import {operationsBrowserJourney} from './operations-ui-journey.mjs'
 import {liveWaitBrowserJourney} from './live-wait-ui-journey.mjs'
 // WAIT-002: scan the real QR into the public queue, then manage and host intake.
@@ -104,4 +105,5 @@ try{
  }
  await operationsBrowserJourney(browser)
  await liveWaitBrowserJourney(browser,transport)
+ await waitlistSeatingBrowserJourney(browser)
 }finally{await browser.close()}

@@ -1,6 +1,20 @@
 /* Physical rooms and reviewed floor changes use the existing manager controls. */
 export const activeTables = state => state.tables.filter(table => !table.retiredAt);
 export const roomNames = state => [...new Set([...(state.rooms || []).map(room => room.name), ...activeTables(state).map(table => table.area || 'Dining room')])];
+
+// Match the ledger's half-open interval, including an extension and the
+// original reset. A current bussing task must not hide the next reservation.
+export function onFloorAt(booking, at, now, actualSeatAt) {
+  const start = Date.parse(booking.setupStartAt || booking.startAt);
+  if (at < start && (!actualSeatAt || at < Date.parse(actualSeatAt))) return false;
+  if (booking.needsBussing && at <= now) return true;
+  if (!['booked','seated','completed'].includes(booking.status)) return false;
+  const end = Date.parse(booking.endAt);
+  const reset = Math.max(0, Date.parse(booking.cleanupEndAt || booking.endAt) - end);
+  const departure = Math.max(end, Date.parse(booking.expectedEndAt || booking.endAt));
+  return at < (booking.status === 'seated' ? Math.max(departure, now + 1) : departure) + reset;
+}
+
 const shapes = [['round','Round'],['square','Square'],['rectangle','Rectangle'],['bar','Bar']];
 export function roomEditor(room, {esc,field,select,form}) {
   return `<details${room ? ' open' : ''}><summary>${room ? `Edit ${esc(room.name)}` : 'Add room'}</summary>${form('room.save', `<input type="hidden" name="id" value="${esc(room?.id || '')}">` + field('Room name','name','text',room?.name || '', 'required maxlength="80"') + select('Room type','kind',[['indoor','Indoor'],['outdoor','Outdoor'],['bar','Bar']],room?.kind || 'indoor'),'Save room')}</details>`;
@@ -58,7 +72,7 @@ export function createFloorSync({api,refresh,isBusy}) {
     const target = document.querySelector('#floor-sync');
     if (!target) return;
     target.dataset.state = error ? 'error' : pending ? 'stale' : 'synced';
-    const message = error || (pending ? `Floor changed. Finish or save your edits to refresh. Last synced ${lastSync || 'before this change'}.` : lastSync ? `Floor synced ${lastSync}. Checking every 3 seconds.` : 'Checking floor updates…');
+    const message = error || (pending ? `Floor changed. Check your edits before refreshing. Last synced ${lastSync || 'before this change'}.` : lastSync ? `Floor synced ${lastSync}. Checking every 3 seconds.` : 'Checking floor updates…');
     if(target.textContent !== message) target.textContent = message;
   }
   for (const event of ['input','change']) document.addEventListener(event, event => {
@@ -83,6 +97,7 @@ export function createFloorSync({api,refresh,isBusy}) {
     render,
     canRefresh:() => !editing() && !isBusy(),
     synced(nextVersion, timeZone) { version = nextVersion; pending = false; error = ''; lastSync = new Date().toLocaleTimeString('en-US', {timeZone, timeZoneName:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}); render(); },
+    unsaved(form) { dirty.add(form); },
     saved(form) { dirty.delete(form); },
     start() { setInterval(poll,3000); }
   };

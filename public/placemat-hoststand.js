@@ -1,3 +1,4 @@
+import {prepareFloorAction,saveFloorAction,unconfirmedFloorAction} from './placemat-floor-requests.js';
 import {esc,hidden,field,paymentLink} from './placemat-hoststand-forms.js';
 import {floorMarkup} from './placemat-hoststand-floor.js';
 import {toUtc} from './placemat-local-time.js';
@@ -107,8 +108,9 @@ root.addEventListener('submit',async e=>{
   else if(action==='unlock'){const payload=Object.fromEntries(values);form.reset();await api('unlock',payload);if(at!==epoch)return;if(await refresh(at))message('Host stand unlocked.');}
   else{
    const payload=payloadFor(values,action,form),command=action==='move'?'booking.move':action==='stage'?'booking.stage':action;
-   if(!await reviewPacing(form,command,payload,at)||at!==epoch)return;
-   const saved=await api('commands',{generation,command,payload});if(at!==epoch)return;
+   const retry=prepareFloorAction(form,command,payload,data.version);
+   if((!retry&&!await reviewPacing(form,command,payload,at))||at!==epoch)return;
+   const saved=await saveFloorAction(form,payload,()=>api('commands',{generation,command,payload}));if(at!==epoch)return;
    if(await refresh(at)){
     message(action==='payment.link'?'Guest payment link issued. Share it with the guest.':['stage','move'].includes(action)?'Seating operation recorded.':'Operation recorded.');
     if(action==='payment.link'){const markup=paymentLink(saved.result.url),container=document.createElement('div');container.innerHTML=markup;notice.append(container)}
@@ -116,7 +118,7 @@ root.addEventListener('submit',async e=>{
   }
  }catch(error){
   if(at!==epoch)return;
-  pacingReviews.delete(form);form.querySelector('[data-pacing-warning]')?.replaceChildren();
+  if(!unconfirmedFloorAction(form)){pacingReviews.delete(form);form.querySelector('[data-pacing-warning]')?.replaceChildren();}
   if([401,403,423].includes(error.status)&&action!=='claim')locked();
   message(error.message,true);
  }finally{if(at===epoch){working=false;for(const button of root.querySelectorAll('button'))button.disabled=false}}

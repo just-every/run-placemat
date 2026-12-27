@@ -1,3 +1,4 @@
+import {observedTimes} from './timeline'
 import {activeHolds} from './staffing-capacity'
 import {assertInventory} from './direct-inventory'
 import {allocation,active,occupiedStartAt,occupiedEndAt} from './capacity'
@@ -49,7 +50,8 @@ export function floorStage(s:State,b:Booking,now:string) {
  const transition=events.findLast(e=>e.before.floorStatus!==e.after.floorStatus)
  const consistent=events.at(-1)?.after.bookingStatus===b.status
  const since=consistent?(transition?.at??(events[0]?.before.floorStatus==='reserved'?b.createdAt:events[0]?.at)??null):b.status==='booked'||b.source==='walk-in'||b.source==='waitlist'?b.createdAt:null
- return {status:snapshot.floorStatus,serviceStatus:snapshot.status,since,nextStages:transitions[snapshot.status],nextFloorStages:floorTransitions[snapshot.floorStatus],
+ const {actualSeatAt}=observedTimes(b,events)
+ return {status:snapshot.floorStatus,serviceStatus:snapshot.status,since,actualSeatAt,nextStages:transitions[snapshot.status],nextFloorStages:floorTransitions[snapshot.floorStatus],
   elapsedMinutes:since?Math.max(0,Math.floor((Date.parse(now)-Date.parse(since))/60000)):null,
   source:consistent?(transition??events.at(-1))!.source:'booking-record' as const,
   actor:consistent?(transition??events.at(-1))!.actor:null,needsBussing:snapshot.needsBussing}

@@ -1,3 +1,4 @@
+import {checkFloorVersion,floorRequest} from './floor-requests'
 import {saveMessageTemplate,approveReminders} from './message-templates'
 import {proposedPlan} from './proposal-preparation'
 import {normalizeExperienceCart} from './experience-cart'
@@ -71,6 +72,10 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  const hostCommands=['booking.late','waitlist.quote','waitlist.pace-quote','waitlist.pace-decline','waitlist.priority','waitlist.status','waitlist.followup','booking.needs','booking.phone','booking.phone.change','booking.handover','booking.handover.assign','booking.handover.complete','booking.move','booking.swap','booking.lock','booking.stage','booking.status','booking.extend','waitlist.add','waitlist.party','waitlist.offer','inquiry.reply']
  if(!actor.agent&&!['owner','admin'].includes(actor.role)&&!(actor.role==='lead'&&s.leadIds?.includes(actor.id)&&leadCommands.includes(command))&&!(actor.role==='host'&&s.hostIds?.includes(actor.id)&&(hostCommands.includes(command)||['booking.walkin','waitlist.seat'].includes(command)&&mayPace(s,actor))))fail(403,'A venue manager is required.')
  if(['experienceId','ticketClassId','experienceVersion'].some(key=>p[key]!==undefined))fail(400,'Experience reservations use the guest experience availability and booking doors. No reservation was made.')
+ const request=await floorRequest(db,actor.id,command,p,pacingSecret)
+ const replay=await request?.replay()
+ if(replay)return replay
+ checkFloorVersion(command,p,version)
  let result:any,guestChange:import('./audit').AuditChange|undefined,mergeChanges:import('./audit').AuditChange[]=[]
  let checkCommit:(()=>void)|undefined
  switch(command){
@@ -315,9 +320,16 @@ export async function execute(db:D1Database,actor:Actor,command:string,p:any,pac
  if(guestChange)s.audit.at(-1)!.changes=[guestChange]
  if(mergeChanges.length)s.audit.at(-1)!.changes=mergeChanges
  if(['message-template.save','guest.segment.save','proposal.approve','proposal.decline','experience.seating.cancel','experience.seating.followup','pacing.trial.stop'].includes(command))before.push(db.prepare("INSERT INTO pm_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')) THEN 1 ELSE 0 END").bind(actor.id))
+ if(request)before.push(request.record(result.id,now))
  if(commitStatements)before.push(...commitStatements(result))
  if(actor.preparation)for(const entry of s.audit)if(!priorAuditIds.has(entry.id))entry.preparation=actor.preparation
- try{await save(db,s,version,before,checkCommit)}catch(error){if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.');throw error}
+ try{await save(db,s,version,before,checkCommit)}catch(error){
+  // A concurrent copy may have won the floor fence. Never run the write twice.
+  const saved=await request?.replay()
+  if(saved)return saved
+  if(actor.deviceId&&String(error).includes('CHECK constraint failed'))fail(409,'Host stand authorization changed. Unlock again.')
+  throw error
+ }
  return result
 }
 export async function onlineBook(db:D1Database,input:any,profile?:BookingProfile):Promise<{partySize:number;[key:string]:any}>{

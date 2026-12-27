@@ -2,7 +2,7 @@ Before guests can book, Placemat needs your room and a service: the tables you h
 
 ## Add your tables
 
-Expand **Add table** and fill in:
+In an empty venue, use **Add room** first. Save a room such as Main, then choose it under **Area** for each physical table. Expand **Add table** and fill in:
 
 - **Table label**, the name staff use, such as `T1`.
 - **Seats**, how many people the table holds.
@@ -10,16 +10,18 @@ Expand **Add table** and fill in:
 
 Press **Save table**. The **Tables** list shows each table's seats and position, and the floor plan on **Floor & bookings** draws it at that spot.
 
-Placemat combines tables by itself when one table cannot fit a party, so add each physical table on its own. A table that already has bookings shows **History retained** and can no longer be edited, so the history stays true; when your layout changes, add a new table.
+For tables you can join, use **Approve a table combination**. Only exact, enabled sets of adjacent tables can be joined. Enter their usable capacity and setup time. Two free tables on opposite sides of the room will never make a single larger table. Review any later table change against existing assignments before approving it.
 
 ## Create a service
 
 Expand **Create service** and fill in:
 
 - **Service name**, for example `Friday dinner`.
-- **Turn duration (minutes)**, how long a party keeps its table, for example 90.
+- **Turn duration (minutes)**, how long a party keeps its table. For 75 minutes of dining followed by 15 minutes of bussing, enter 75 here and 15 under **Turn and cleanup rules → Cleanup / reset (minutes)**. A 6:15 PM start then protects the table until 7:45 PM.
 - **Starts** and **Ends**, in the venue's timezone.
-- **Cover limit**, the most guests you will take across the whole service.
+- **Cover limit**, the planned total guests across the whole service. Completed parties still count. With six seats and two full turns, plan for 12 covers if you intend to sell both turns. Allow enough time for any setup and reset.
+
+Before saving, check **online booking rules**. A new venue starts with 30 minutes’ notice and a 4 PM same-day cutoff. A search at 5:45 PM for 6 PM can be empty even with a free table. **Lead time (minutes)** and **Same-day cutoff (venue time)** also affect staff reservations. Walk-in and waitlist seating have their own rules.
 
 Press **Save service**. The service is a **draft**: it is private, and guests cannot book it yet. You can still change it with **Edit service**.
 
@@ -29,7 +31,7 @@ Press **Prepare publication** on the draft. Placemat records the exact service, 
 
 Expand **Exact plan** to read what will be published, then press **Approve plan**. The service is now **published**: it appears on the guest booking page, and staff can seat walk-ins and keep a waitlist for it.
 
-Publication fixes the service's hours, turn duration and cover limit. Editing a draft after preparing it makes the old plan stale; prepare a new one. To offer another sitting, create another service.
+Publication fixes the service's hours, turn duration and cover limit. Editing a draft after preparing it makes the old plan stale; prepare a new one. Use a separate service for a shift with its own hours and cover count. All services share the same physical tables. See [Run a two-person handover](floor-and-bookings.md#run-a-two-person-handover) for a practice dinner.
 
 ## Repeat a shift
 

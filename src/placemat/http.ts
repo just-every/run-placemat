@@ -74,6 +74,7 @@ import {outageOwner,outageReview} from './outage'
 import { actorFor,person,originCheck,jsonBody } from './access'
 import { load,guests,hash,save,repeatVisitSnapshot } from './store'
 import { slots } from './availability'
+import {checkFloorVersion} from './floor-requests'
 import { execute,onlineBook } from './commands'
 import { outagePage, productPage, venueDirectoryPage, venueProfilePage } from './views'
 import {embedOrigins,isWidgetRequest} from './embed'
@@ -540,6 +541,7 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/pacing/preview'&&request.method==='POST'){
    const {state,version}=await load(env.DB),p=await jsonBody(request),now=new Date().toISOString()
    const preview=seatingPreview(state,actor!,p.command,p.payload,now)
+   checkFloorVersion(p.command,p.payload,version)
    return json({violations:preview.violations,version,review:await issuePacingReview(env.SESSION_SECRET,actor!,p.command,p.payload,version,now)})
   }
   if(path==='/api/commands'&&request.method==='POST'){

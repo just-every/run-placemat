@@ -20,7 +20,7 @@ export function phonePreview(s:State,actor:Actor,command:string,p:any,now:string
  if(previous?.assignmentLocked&&p.tableIds!==undefined&&JSON.stringify(p.tableIds)!==JSON.stringify(previous.tableIds))fail(409,'Unlock this assignment before changing its tables.')
  const rules=ruleFor(service,'online'),staffService={...service,bookingRules:{...service.bookingRules,online:rules,'walk-in':rules,waitlist:ruleFor(service,'waitlist')}}
  const ruleOverride=checkBookingRules(s,staffService,partySize,startAt,'walk-in',actor,p.overrideReason,true)
- const fit=bookingFit(filtered,staffService,partySize,startAt,'walk-in',previous?.assignmentLocked?previous.tableIds:p.tableIds,true)
+ const fit=bookingFit(filtered,staffService,partySize,startAt,'walk-in',previous?.assignmentLocked?previous.tableIds:p.tableIds,true,'reserve')
  const candidate={...fit,partySize,tableIds:fit.tables.map(t=>t.id),status:'booked' as const}
  const violations=pacingViolations(without,service,candidate,now)
  if(rules.blockedStarts.includes(startAt))violations.push({kind:'blocked-start',label:'Blocked arrival timeslot',limit:0,current:0,projected:1,excess:1})
@@ -48,7 +48,7 @@ export function seatingPreview(s:State,actor:Actor,command:string,p:any,now:stri
  const partySize=waiting?.partySize??Number(p.partySize),startAt=instant(p.startAt,'Start')
  if(!Number.isInteger(partySize)||partySize<1||partySize>500)fail(400,'Party size must be 1–500.')
  const channel=waiting?'waitlist':'walk-in',ruleOverride=checkBookingRules(s,service,partySize,startAt,channel,actor,p.overrideReason,true)
- const fit=bookingFit(filtered,service,partySize,startAt,channel,p.tableIds,true)
+ const fit=bookingFit(filtered,service,partySize,startAt,channel,p.tableIds,true,'seat')
  const candidate={...fit,partySize,tableIds:fit.tables.map(t=>t.id),status:'seated' as const}
  const violations=pacingViolations(s,service,candidate,now)
  if(ruleFor(service,channel).blockedStarts.includes(startAt))violations.push({kind:'blocked-start',label:'Blocked arrival timeslot',limit:0,current:0,projected:1,excess:1})

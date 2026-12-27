@@ -1,3 +1,4 @@
+import {prepareFloorAction,saveFloorAction,unconfirmedFloorAction} from './placemat-floor-requests.js';
 import {openTableForm,openTablePreview,openTableMappings} from './placemat-opentable.js'
 import {templateSettings,reminderPreview} from './placemat-message-templates.js'
 import {renderExperiences} from './placemat-experiences.js'
@@ -38,7 +39,7 @@ import {socialBookingSettings} from './placemat-social-booking-links.js';
 import {createAnalyticsConsent} from './placemat-analytics.js';
 import {analyticsSettings,analyticsPayload} from './placemat-analytics-settings.js';
 import {renderCombinations,combinationEditor,validateCombination} from './placemat-combinations.js';
-import {activeTables,roomNames,renderRooms,roomEditor,tableEditor as physicalTableEditor,floorChangePayload,floorPlanPreview,createFloorSync} from './placemat-floor-plan.js';
+import {activeTables,onFloorAt,roomNames,renderRooms,roomEditor,tableEditor as physicalTableEditor,floorChangePayload,floorPlanPreview,createFloorSync} from './placemat-floor-plan.js';
 import {createStaffing,servingLabel} from './placemat-staffing.js';
 /* Live restaurant screens: transport, venue time, rendering, and form actions. */
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -205,7 +206,8 @@ function renderRoom() {
   $('#floor-count').textContent = '';
   let at;
   try { at = Date.parse(toUtc(floorTime)); } catch (error) { $('#floor-room').innerHTML = empty(error.message); return; }
-  const bookings = state.bookings.filter(b => b.needsBussing || (['booked','seated'].includes(b.status)||b.status==='completed'&&b.cleanupEndAt>b.endAt) && Date.parse(b.setupStartAt || b.startAt) <= at && Date.parse(b.cleanupEndAt||b.endAt) > at);
+  const now = Date.now();
+  const bookings = state.bookings.filter(b => onFloorAt(b, at, now, data.serviceStages?.[b.id]?.actualSeatAt));
   const offers = state.waitlist.filter(row => ['offered','accepted'].includes(row.status) && row.offer
     && Date.parse(row.offer.expiresAt) > Date.now() && Date.parse(row.offer.setupStartAt || row.offer.startAt) <= at
     && Date.parse(row.offer.cleanupEndAt || row.offer.endAt) > at).map(row => row.offer);
@@ -219,20 +221,21 @@ function renderRoom() {
   const rows = tables.map(t => {
     const booking = bookings.find(b => b.tableIds.includes(t.id));
     const held = heldFor(t.id);
-    const ready = state.bookings.findLast(b => b.tableIds.includes(t.id) && data.serviceStages?.[b.id]?.status === 'ready');
+    const ready = state.bookings.findLast(b => b.status === 'completed' && b.tableIds.includes(t.id) && Date.parse(b.endAt) <= at && data.serviceStages?.[b.id]?.status === 'ready');
     const stage = held && !booking ? undefined : data.serviceStages?.[(booking || ready)?.id];
-    const setup = booking && Date.parse(booking.startAt) > at;
+    const setup = booking?.status === 'booked' && Date.parse(booking.startAt) > at;
     const name = booking && (guest(booking.guestId)?.name || 'Erased guest');
     const area = t.area || 'Dining room';
-    const status = booking ? stage?.status || 'reserved' : held ? 'Held for waitlist' : ready ? 'ready' : 'available';
+    const protectedTurn = booking && stage?.status === 'ready';
+    const status = protectedTurn ? 'reserved' : booking ? stage?.status || 'reserved' : held ? 'Held for waitlist' : ready ? 'ready' : 'available';
     const detail = booking ? `${name} · ${booking.partySize} guests · ${time(booking.startAt)} to ${time(booking.endAt)}`
       : held ? `Waitlist offer held until ${time(held.expiresAt)}` : ready ? 'Ready. Reserved turns and resets still apply.' : 'Available at selected time';
-    const timer = booking || (!held && ready) ? stageLabel(stage,{esc})
+    const timer = protectedTurn ? 'Reserved · table ready, turn or reset still protected' : booking || (!held && ready) ? stageLabel(stage,{esc})
       : held ? `Held for waitlist until ${esc(time(held.expiresAt))}` : 'Available · no transition recorded';
-    const caption = stage ? stageLabel(stage,{esc},true) : esc(status);
+    const caption = protectedTurn ? 'Reserved' : stage ? stageLabel(stage,{esc},true) : esc(status);
     const marker = `<div class="floor-table" data-stage="${esc(status)}" data-seats="${t.seats > 2 ? 4 : 2}" data-shape="${esc(t.shape || 'square')}"
       data-area="${esc(area)}" data-section="${esc(sectionFor(t)?.id || '')}" data-server="${esc(sectionFor(t)?.serverId || '')}"
-      data-occupancy="${booking?.status || (held?'booked':'available')}" data-x="${t.x}" data-y="${t.y}"
+      data-occupancy="${protectedTurn ? 'booked' : booking?.status || (held?'booked':'available')}" data-x="${t.x}" data-y="${t.y}"
       title="${esc(`${area} · ${sectionLabel(t)}. ${detail}`)}">
       <span class="top"><strong>${esc(t.label)}</strong><small>${t.seats} seats</small></span>
       <span class="floor-stage-caption">${caption}</span>
@@ -310,7 +313,7 @@ function tableEditor(t) { return physicalTableEditor(t,state,{esc,field,select,f
 
 function renderWaitlist() {
   const rows = state.waitlist.filter(w => w.serviceId === serviceId),s=service();
-  $('#waitlist-content').innerHTML = `<p class="help">${esc(s?.name || 'Choose or create a service first.')} · arrival times use ${esc(zone())}</p>${canIntake()?queueOfferForm(s,{esc,form,tableFields:tableField([],true)}):''}${renderQueue(rows,{order:data.queueOrder,esc,who,time,guest,canReviewWait:canIntake()&&s?.status==='published'&&!s.closedAt&&Date.parse(s.endAt)>Date.now(),canEdit:canEdit(),canSeat:canSeat(),canIntake:canIntake(),form,field,select,tableNames,seatFields:()=>startField()+tableField()+field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"')})}${canIntake() && s?.status === 'published' && !s.closedAt ? `<details><summary>Add a waiting party</summary>${form('waitlist.add',serviceField()+personFields()+queueIntakeFields({field,timezone:zone()}),'Add to waitlist')}</details>` : ''}<div id="queue-management-link"></div>${canEdit()?intakeSettings(s,{esc,form}):''}${canEdit()&&s?.status==='published'?queueCloseForm(s,{esc,form,field,time}):''}`;
+  $('#waitlist-content').innerHTML = `<p class="help">${esc(s?.name || 'Choose or create a service first.')} · arrival times use ${esc(zone())}</p>${canIntake()?queueOfferForm(s,{esc,form,tableFields:tableField([],true)}):''}${renderQueue(rows,{bookings:state.bookings,order:data.queueOrder,esc,who,time,guest,canReviewWait:canIntake()&&s?.status==='published'&&!s.closedAt&&Date.parse(s.endAt)>Date.now(),canEdit:canEdit(),canSeat:canSeat(),canIntake:canIntake(),form,field,select,tableNames,seatFields:()=>startField()+tableField()+field('Manager rule override reason (only if needed)','overrideReason','text','','maxlength="1000"')})}${canIntake() && s?.status === 'published' && !s.closedAt ? `<details><summary>Add a waiting party</summary>${form('waitlist.add',serviceField()+personFields()+queueIntakeFields({field,timezone:zone()}),'Add to waitlist')}</details>` : ''}<div id="queue-management-link"></div>${canEdit()?intakeSettings(s,{esc,form}):''}${canEdit()&&s?.status==='published'?queueCloseForm(s,{esc,form,field,time}):''}`;
 }
 
 function expandedGuests() {return [...document.querySelectorAll('#guest-results > details[open]')].map(card=>card.querySelector('[data-action=guest-review]')?.dataset.id);}
@@ -600,7 +603,8 @@ async function submitForm(el) {
     await prepare(command,{bookingId:payload.bookingId,tableIds:payload.tableIds},payload.reason); return;
   }
   for (const name of ['startAt','endAt','expectedEndAt','preferredAt','dueAt']) if (command!=='service.save'&&payload[name]) payload[name] = toUtc(payload[name],payload[name==='endAt'?'endOffset':'startOffset']);
-  if(['booking.walkin','waitlist.seat','booking.phone'].includes(command)&&(command!=='booking.phone'||canSeat())){
+  const retry = prepareFloorAction(el, command, payload, data.version);
+  if(!retry&&['booking.walkin','waitlist.seat','booking.phone'].includes(command)&&(command!=='booking.phone'||canSeat())){
     const reviewPayload={...payload};delete reviewPayload.pacingReason;delete reviewPayload.pacingConfirm;
     const stamp=JSON.stringify(reviewPayload),previous=pacingReviews.get(el);
     if(previous?.stamp===stamp&&payload.pacingConfirm==='yes'){payload.pacingReview=previous.review;}
@@ -618,9 +622,20 @@ async function submitForm(el) {
     notice(command==='waitlist.pace-decline'?'Suggestion declined.':'Revised wait quote recorded.','success');return;
   }
   let saved;
-  try{saved=await execute(command,payload);}
-  catch(error){pacingReviews.delete(el);el.querySelector('[data-pacing-warning]')?.remove();throw error;}
-  await loadStaff(); if(command==='waitlist.add'&&saved.token)$('#queue-management-link').innerHTML=queueManagementLink(saved.token,{esc,origin:location.origin}); notice('Saved successfully.', 'success');
+  try{saved=await saveFloorAction(el,payload,()=>execute(command,payload));}
+  catch(error){
+    // A default seat needs no input. Protect its retry from a polling refresh too.
+    if(unconfirmedFloorAction(el))floorSync.unsaved(el);
+    else{pacingReviews.delete(el);el.querySelector('[data-pacing-warning]')?.remove();}
+    throw error;
+  }
+  try { await loadStaff(); }
+  catch (error) {
+    if (el.dataset.requestId) throw new Error('Saved, but the latest floor could not load. Refresh to check the result.');
+    throw error;
+  }
+  if(command==='waitlist.add'&&saved.token)$('#queue-management-link').innerHTML=queueManagementLink(saved.token,{esc,origin:location.origin});
+  notice(saved?.replayed ? 'Already saved. The floor has been refreshed. Check the current party and table before proceeding.' : 'Saved successfully.', 'success');
 }
 document.addEventListener('submit', event => {
   const el = event.target.closest('form[data-command]'); if (!el) return;
@@ -643,7 +658,14 @@ document.addEventListener('change', event => {
   if (el.name === 'floor-section') { floorSection=el.value; renderRoom(); }
   if (el.name === 'floor-server') { floorServer=el.value; renderRoom(); }
   if (el.name === 'floor-area') { floorArea=el.value; renderRoom(); }
-  if (el.name === 'floor-time') { floorTime = el.value; renderRoom(); }
+  if (el.name === 'floor-time') {
+    floorTime = el.value;
+    // Follow View at until staff have chosen a different arrival on a form.
+    for (const input of document.querySelectorAll('form:is([data-command="waitlist.seat"],[data-command="booking.walkin"]) [name=startAt]')) {
+      if (input.value === input.defaultValue && !unconfirmedFloorAction(input.form)) input.value = input.defaultValue = floorTime;
+    }
+    renderRoom();
+  }
 });
 document.addEventListener('input', event => {
   const setup=event.target.closest('form[data-command="venue.onboard"]');if(setup&&event.target.name!=='acknowledge')updatePolicySummary(setup);
