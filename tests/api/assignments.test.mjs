@@ -324,6 +324,25 @@ test('Counter seats and anonymous pools share overlapping-turn capacity, pacing,
   assert.equal(new Set(rows.flatMap(b=>b.tableIds)).size,10);assert.equal(rows.length,5);
   for(const b of rows){assert.equal(b.tableIds.length,2);const selected=b.tableIds.map(id=>counter.find(t=>t.id===id).ordinal).sort((a,b)=>a-b);assert.equal(selected[1]-selected[0],1);assert.equal(Date.parse(b.endAt)-Date.parse(b.startAt),90*60000)}
   const later=await f.book('Chef counter',{startAt:new Date(Date.parse(f.service.startAt)+90*60000).toISOString()});assert.ok(later);
+  // Each area sells separately, so the list of openings follows the same choice as search and booking.
+  const starts=async(area='')=>{
+   const query='?partySize=2'+(area?'&area='+encodeURIComponent(area):'')
+   const {services}=await h.api('/api/public/services'+query,undefined,{as:''})
+   const {results}=await h.api('/api/public/search'+query+'&date='+f.date,undefined,{as:''})
+   const listed=services.find(s=>s.id===f.service.id).slots.map(s=>s.startAt)
+   assert.deepEqual(listed,results.filter(s=>s.serviceId===f.service.id).map(s=>s.startAt))
+   return listed
+  }
+  assert.ok((await starts()).includes(f.service.startAt),'the dining table is free')
+  const dining=await f.book('',{tableIds:[f.table.id]});
+  assert.ok(!(await starts()).includes(f.service.startAt),'only Lounge is free')
+  await f.book('',{},409);
+  assert.ok((await starts('Lounge')).includes(f.service.startAt))
+  await h.command('booking.status',{bookingId:dining.id,status:'cancelled'});
+  assert.ok((await starts()).includes(f.service.startAt),'the cancelled table is free again')
+  const again=await f.book('');
+  assert.ok(!(await starts()).includes(f.service.startAt))
+  await h.command('booking.status',{bookingId:again.id,status:'cancelled'});
   const lounge=await f.book('Lounge'),before=(await f.state()).bookings.find(b=>b.id===lounge.id);assert.equal(before.tableIds.length,2);assert.ok(before.tableIds.every(id=>pool.some(t=>t.id===id)));
   await h.command('booking.stage',{bookingId:lounge.id,stage:'seated'},{as:hostCookie,status:409});
   for(let i=0;i<9;i++)await f.book('Lounge');await f.book('Lounge',{},409);

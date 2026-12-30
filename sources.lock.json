@@ -5602,7 +5602,7 @@
       "executable": false
     },
     "tests/api/assignments.test.mjs": {
-      "sha256": "73530eb078b908ce65cc87a89d29656fa97b5af087591add4bbf1336fe7beab8",
+      "sha256": "41a939802b4910fdbb43c9f10e3ad1f7fed96058118f83a1a7641c1c91f432f1",
       "executable": false
     },
     "tests/api/audit.test.mjs": {
