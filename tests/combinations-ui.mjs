@@ -55,6 +55,6 @@ try{
    assert.equal((await h.api('/api/state')).state.combinations[0].enabled,false);assert.equal((await h.api('/api/state')).state.bookings[0].combination.id,join.id)
    await screenshot('disabled-retained',page.locator('[aria-label="Approved table combinations"]'));assert.deepEqual(errors,[])
    console.log(`FLOOR-003 manager approval, setup floor, prohibited host move and disabled commitment passed at ${width}`)
-  }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+  }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await h.close()}
  }
 }finally{await browser.close()}

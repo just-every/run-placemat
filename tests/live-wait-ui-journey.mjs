@@ -131,7 +131,7 @@ export async function liveWaitBrowserJourney(browser,transport){
   assert.deepEqual(errors,[])
   console.log('AGENT-003 host review, stale decline refusal, revised quote, kitchen capacity, observation correction and isolated backup restore passed')
  }finally{
-  for(const context of [ownerContext,hostContext]){await context.unrouteAll({behavior:'wait'});await context.close()}
+  for(const context of [ownerContext,hostContext]){await context.unrouteAll({behavior:'ignoreErrors'});await context.close()}
   await h.close()
  }
 }

@@ -87,6 +87,6 @@ try{
    assert.ok((await history.innerText()).includes(completed.id));assert.match(await history.innerText(),/Corrects/);await shot('correction-history',history)
    assert.deepEqual(errors,[])
    console.log(`REPORT-002 performance and REPORT-003 monthly cohorts passed at ${width}`)
-  }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+  }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await h.close()}
  }
 }finally{await browser.close()}

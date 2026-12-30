@@ -236,7 +236,7 @@ for(const width of (process.env.PLACEMAT_WIDTH?[Number(process.env.PLACEMAT_WIDT
    // fresh request while removing its interceptor.
    for(const c of contexts){
     for(const p of c.pages())await p.goto('about:blank')
-    for(const p of c.pages())await p.unrouteAll({behavior:'wait'})
+    for(const p of c.pages())await p.unrouteAll({behavior:'ignoreErrors'})
     await c.close()
    }
    await browser.close()

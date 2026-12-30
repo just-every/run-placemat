@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict'
-import {mkdir} from 'node:fs/promises'
-import {resolve} from 'node:path'
+import {readFile,mkdir} from 'node:fs/promises'
+import {resolve,extname} from 'node:path'
 import {installation,service,publicGuest} from './api/harness.mjs'
-import {transport} from './browser-transport.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
+async function transport(context,h,cookie=''){
+ if(cookie)await context.addCookies(cookie.split('; ').map(v=>{const i=v.indexOf('=');return {name:v.slice(0,i),value:v.slice(i+1),url:h.origin,secure:true,sameSite:'Lax'}}))
+ await context.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());if(url.origin!==h.origin){await route.abort();return}
+  const file=resolve('public','.'+url.pathname)
+  if(file.startsWith(resolve('public')+'/')&&extname(file))try{await route.fulfill({status:200,contentType:{'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream',body:await readFile(file)});return}catch{}
+  const response=await h.mf.dispatchFetch(request.url(),{method:request.method(),headers:{...request.headers(),host:url.host},...(request.postDataBuffer()?{body:request.postDataBuffer()}:{})})
+  await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
+ })
+}
 export async function operationsBrowserJourney(browser){
  if(shots)await mkdir(shots,{recursive:true})
  for(const width of [1440,390]){
@@ -52,6 +61,6 @@ export async function operationsBrowserJourney(browser){
    const stand=await deviceContext.newPage();await stand.goto(h.origin+'/hoststand');await stand.getByRole('heading',{name:'Operations stand',exact:true}).waitFor();assert.ok(!(await stand.locator('body').innerText()).includes('Peanuts only'));assert.match(await stand.locator('body').innerText(),/Held until/);await stand.getByText('Grace and contact attempts',{exact:true}).click();const standContact=stand.locator('form[data-host-action="booking.late"]').filter({has:stand.locator('[name=action][value=contact]')});await standContact.locator('[name=outcome]').fill('Guest reached the host by phone');await standContact.locator('[name=reason]').fill('Confirmed running-late arrival');await standContact.getByRole('button',{name:'Log contact attempt'}).click();await stand.getByRole('status').filter({hasText:'Operation recorded.'}).waitFor();await stand.getByText('Late-arrival history',{exact:true}).click();await stand.getByText('Guest reached the host by phone',{exact:false}).waitFor();await shot('hoststand',stand)
    for(const p of [guest,page,stand])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No page overflow')
    assert.deepEqual(errors,[]);console.log(`Declared needs, late-arrival operations and quoted waits passed at ${width}`)
-  }catch(error){console.error('Operations journey failed',error);throw error}finally{for(const current of [context,guestContext,deviceContext])await current.unrouteAll({behavior:'wait'});await context.close();await guestContext.close();await deviceContext.close();await h.close()}
+  }catch(error){console.error('Operations journey failed',error);throw error}finally{for(const current of [context,guestContext,deviceContext])await current.unrouteAll({behavior:'ignoreErrors'});await context.close();await guestContext.close();await deviceContext.close();await h.close()}
  }
 }

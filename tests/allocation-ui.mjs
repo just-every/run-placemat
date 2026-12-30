@@ -70,7 +70,7 @@ try{
    response=await decision(second.id,'Decline allocation','proposal.decline');assert.ok(response.ok(),await response.text())
    await card(second.id).getByRole('heading',{name:'Allocation declined',exact:true}).waitFor();await shot('declined',card(second.id))
    assert.deepEqual(errors,[]);console.log(`AGENT-004 alternatives, exact approval, stale host conflict, declined plan and observed utilization passed at ${width}`)
-  }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+  }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await h.close()}
  }
  for(const width of [1440,390])await servicePolicyJourney(browser,width)
 }finally{await browser.close()}
@@ -123,5 +123,5 @@ async function servicePolicyJourney(browser,width){
   assert.equal(state.services.find(s=>s.id===service.id).endAt,shift.plan.endAt);assert.deepEqual(state.bookings.find(b=>b.id===reservation.id),before)
   await shot('shift-applied',card(shift.id));assert.deepEqual(errors,[])
   console.log(`AGENT-004 protected direct inventory/release and person-approved shift extension preserve commitments at ${width}`)
- }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+ }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await h.close()}
 }

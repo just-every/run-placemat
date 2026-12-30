@@ -5566,7 +5566,7 @@
       "executable": false
     },
     "tests/allocation-ui.mjs": {
-      "sha256": "2ab07b3fe68e7d4f403756baee6f13c6e9e88e46d3a1877b74486e88d0c89a72",
+      "sha256": "08e0e7ecfb0d8b5ac583236cc1922ddfe9b9e8b5fa56592fa51aab556e4c1c09",
       "executable": false
     },
     "tests/api/adaptation.test.mjs": {
@@ -6010,7 +6010,7 @@
       "executable": false
     },
     "tests/boundary-ui.mjs": {
-      "sha256": "6b9068caff7eaaf39e0c702b791cc438e0a7c8678e341dfe4185cd4ffa911a2e",
+      "sha256": "d1a463b1643560476a17d2c91c64027cfe348f2c2aca749871103a435ecdf7ae",
       "executable": false
     },
     "tests/browser-journeys.mjs": {
@@ -6019,10 +6019,6 @@
     },
     "tests/browser-server.mjs": {
       "sha256": "6c81a955fd2260eedb1b849696605e8d6abf4b36e7b990c3e2a64bcb94bc1b97",
-      "executable": false
-    },
-    "tests/browser-transport.mjs": {
-      "sha256": "fb893ec288627f370e1fdedd3365ea56f6cf545a1a4b1f62dfbfc405a90661ea",
       "executable": false
     },
     "tests/business-export-ui.mjs": {
@@ -6034,11 +6030,11 @@
       "executable": false
     },
     "tests/checkout-ui.mjs": {
-      "sha256": "c26a4c1d8336a2e698892580553c58e8fb8b6253bdc8619f38f042a43121f89c",
+      "sha256": "e1547871439fb6708ccc78bc6dc0a3d92d2bbe1339192911d56643df89521a8b",
       "executable": false
     },
     "tests/combinations-ui.mjs": {
-      "sha256": "e4b891a5af9d13b843a079e7507031a8bc6b0fb9b2f5bd30ddae2249dce2951e",
+      "sha256": "3ba6f3408e5ae1b2ce6753c733ee1d572e0e3423e563628596b5faf8b4e67a8d",
       "executable": false
     },
     "tests/costs-ui.mjs": {
@@ -6070,7 +6066,7 @@
       "executable": false
     },
     "tests/floor-plan-ui.mjs": {
-      "sha256": "83fb4daec43e0be34847f48b2b1200d4b3472244add59b645d2dc795859d9d4e",
+      "sha256": "0a3312c6aac0f87be675265a98417e0a6032d77eef3988950b0249ee0f7e076c",
       "executable": false
     },
     "tests/floor-ui.mjs": {
@@ -6106,7 +6102,7 @@
       "executable": false
     },
     "tests/live-wait-ui-journey.mjs": {
-      "sha256": "f5a66ca18193c9115d163c557ce297224275fb92b43244ba0f790cef00d59aed",
+      "sha256": "89d310f6ecc0f722012ade92b425b9d8b0eb5871c5a61668b325ae4fb8da949b",
       "executable": false
     },
     "tests/message-templates-ui.mjs": {
@@ -6130,7 +6126,7 @@
       "executable": false
     },
     "tests/operations-ui-journey.mjs": {
-      "sha256": "b33afa14d45b11ec575ba501d4f56526343d2cf06ee16214c5df8595ceacdbc5",
+      "sha256": "c2a453909f7ebf2ac7f08b183b94f1bc6ea3f643035486ed86b08a517235bfb5",
       "executable": false
     },
     "tests/owner-recovery.mjs": {
@@ -6142,7 +6138,7 @@
       "executable": false
     },
     "tests/pacing-ui.mjs": {
-      "sha256": "11499080b1479ad4d57754c9856c5bf2f08edbb74e53c9d1a6aba245b7bd3168",
+      "sha256": "6270c6e063e0744965dc38936cb33aeeeb7ecdfe2e5e6162d5dc579108b8e8cd",
       "executable": false
     },
     "tests/payment-operations-ui.mjs": {
@@ -6150,7 +6146,7 @@
       "executable": false
     },
     "tests/performance-ui.mjs": {
-      "sha256": "9716bb199bc823a43464d99c2dd47b386d2d32c535cd9f779a14fca41e58b806",
+      "sha256": "b918239cda0b19319cc6dfa1d4c97f8aae1033a9b192566e3fd900fb139f2b98",
       "executable": false
     },
     "tests/phone-bookings-ui.mjs": {
@@ -6166,7 +6162,7 @@
       "executable": false
     },
     "tests/queue-ui.mjs": {
-      "sha256": "56f5eb9da5825c300b14ee7769519d0b3d933bd9cb6e60efadad597ff3a89849",
+      "sha256": "bd87b7ec9a212d8b10feb2f412fe67997be827afdbdd5bbfa10c65ea10db6aff",
       "executable": false
     },
     "tests/recovery-worker.mjs": {
@@ -6190,7 +6186,7 @@
       "executable": false
     },
     "tests/risk-ui.mjs": {
-      "sha256": "a577cc4e5cf15fd782eb01853ab9def9dabc2e8cc43f5ff4d45b5eaf050cff9a",
+      "sha256": "fafeeb440319168834f4348161b32ecc7a97598f817718498da40b43387d2b92",
       "executable": false
     },
     "tests/runtime.mjs": {
@@ -6238,7 +6234,7 @@
       "executable": false
     },
     "tests/staffing-ui.mjs": {
-      "sha256": "f2b5ffb90621d793afe3386e21c5f110a89aa83e283dad4cd5625e5111aae763",
+      "sha256": "0e1dbc25b56cafc28294a800585b20040af12f78a45d5d435acc285d3239a5d3",
       "executable": false
     },
     "tests/timeline-search-ui.mjs": {

@@ -57,6 +57,6 @@ try{
    await page.getByRole('button',{name:'Open no-show review',exact:true}).click()
    await page.locator('#risk-result').getByText(/Reviewed with flags: 1 · Attended: 1 · No-show: 0 · Pending: 0/).waitFor();await shot('attended-review')
    assert.deepEqual(errors,[]);console.log(`AGENT-005 manager review, declined policy, completed task, preserved commitment and attended outcome passed at ${width}`)
-  }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+  }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await h.close()}
  }
 }finally{await browser.close()}

@@ -53,6 +53,6 @@ try{
    assert.doesNotMatch(await page.locator('button,a,input,select').allTextContents().then(v=>v.join(' ')),forbidden);await shot('public-booking')
    assert.deepEqual(errors,[])
    console.log(`BOUND-001 public boundary and reservation-only doors passed at ${width}`)
-  }finally{await context.unrouteAll({behavior:'wait'});await context.close();await h.close()}
+  }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await h.close()}
  }
 }finally{await browser.close()}

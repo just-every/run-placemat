@@ -42,5 +42,5 @@ for(const width of [1440,390]){
   await payment.getByRole('button',{name:'Close unpaid Checkout',exact:true}).click();await page.getByRole('status').filter({hasText:'Saved successfully'}).waitFor();assert.equal((await h.api('/api/state')).paymentRequests.find(r=>r.requestId===request.requestId).state,'expired');await shot('confirmed-checkout-closed',payment)
   await h.command('booking.status',{bookingId:recovered.id,status:'cancelled'});await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('status').filter({hasText:'Venue refreshed'}).waitFor();await shot('released-after-closure',page.locator('#bookings-list'))
   assert.deepEqual(errors,[]);console.log(`BOOK-006 held expiry, release, interrupted-response recovery, one booking and explicit collection closure passed at ${width}`)
- }finally{await context.unrouteAll({behavior:'wait'});await context.close();await browser.close();await transport.close();await h.close()}
+ }finally{await context.unrouteAll({behavior:'ignoreErrors'});await context.close();await browser.close();await transport.close();await h.close()}
 }
