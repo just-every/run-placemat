@@ -6021,6 +6021,10 @@
       "sha256": "6c81a955fd2260eedb1b849696605e8d6abf4b36e7b990c3e2a64bcb94bc1b97",
       "executable": false
     },
+    "tests/browser-transport.mjs": {
+      "sha256": "fb893ec288627f370e1fdedd3365ea56f6cf545a1a4b1f62dfbfc405a90661ea",
+      "executable": false
+    },
     "tests/business-export-ui.mjs": {
       "sha256": "044d4fa189d804633128baa4227ba09c923804d68a512835a93904c2f8c6348e",
       "executable": false
@@ -6126,7 +6130,7 @@
       "executable": false
     },
     "tests/operations-ui-journey.mjs": {
-      "sha256": "60f5d40d962e177dee8233f611e146731e39453f327609f8305e4662fd9501c2",
+      "sha256": "b33afa14d45b11ec575ba501d4f56526343d2cf06ee16214c5df8595ceacdbc5",
       "executable": false
     },
     "tests/owner-recovery.mjs": {
@@ -6162,7 +6166,7 @@
       "executable": false
     },
     "tests/queue-ui.mjs": {
-      "sha256": "2cbfae4d2abed8a5bcf2f7b91741c4a39e64e34387a5ac726d4b4231caeeba50",
+      "sha256": "56f5eb9da5825c300b14ee7769519d0b3d933bd9cb6e60efadad597ff3a89849",
       "executable": false
     },
     "tests/recovery-worker.mjs": {

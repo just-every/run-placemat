@@ -1,18 +1,9 @@
 import assert from 'node:assert/strict'
-import {readFile,mkdir} from 'node:fs/promises'
-import {resolve,extname} from 'node:path'
+import {mkdir} from 'node:fs/promises'
+import {resolve} from 'node:path'
 import {installation,service,publicGuest} from './api/harness.mjs'
+import {transport} from './browser-transport.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
-async function transport(context,h,cookie=''){
- if(cookie)await context.addCookies(cookie.split('; ').map(v=>{const i=v.indexOf('=');return {name:v.slice(0,i),value:v.slice(i+1),url:h.origin,secure:true,sameSite:'Lax'}}))
- await context.route('**/*',async route=>{
-  const request=route.request(),url=new URL(request.url());if(url.origin!==h.origin){await route.abort();return}
-  const file=resolve('public','.'+url.pathname)
-  if(file.startsWith(resolve('public')+'/')&&extname(file))try{await route.fulfill({status:200,contentType:{'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream',body:await readFile(file)});return}catch{}
-  const response=await h.mf.dispatchFetch(request.url(),{method:request.method(),headers:{...request.headers(),host:url.host},...(request.postDataBuffer()?{body:request.postDataBuffer()}:{})})
-  await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
- })
-}
 export async function operationsBrowserJourney(browser){
  if(shots)await mkdir(shots,{recursive:true})
  for(const width of [1440,390]){

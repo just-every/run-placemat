@@ -2,27 +2,18 @@ import {operationsBrowserJourney} from './operations-ui-journey.mjs'
 import {liveWaitBrowserJourney} from './live-wait-ui-journey.mjs'
 // WAIT-002: scan the real QR into the public queue, then manage and host intake.
 import assert from 'node:assert/strict'
-import {readFile,mkdir} from 'node:fs/promises'
-import {resolve,extname} from 'node:path'
+import {mkdir} from 'node:fs/promises'
+import {resolve} from 'node:path'
 import {chromium} from '@playwright/test'
 import jsQR from 'jsqr'
 import {installation} from './api/harness.mjs'
+import {transport} from './browser-transport.mjs'
 const shots=process.env.PLACEMAT_SCREENSHOTS
 if(shots)await mkdir(shots,{recursive:true})
 // Pin both sides of the public door across New York's 1 November DST change.
 // 5 PM is 22:00Z on this fixture day; the assertion below retains that contract.
 const initialTime=Date.parse('2026-10-31T12:00:00Z'),day='2026-11-01'
 const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
-async function transport(context,h,cookie=''){
- if(cookie)await context.addCookies(cookie.split('; ').map(v=>{const i=v.indexOf('=');return {name:v.slice(0,i),value:v.slice(i+1),url:h.origin,secure:true,sameSite:'Lax'}}))
- await context.route('**/*',async route=>{
-  const request=route.request(),url=new URL(request.url());if(url.origin!==h.origin){await route.abort();return}
-  const file=resolve('public','.'+url.pathname)
-  if(file.startsWith(resolve('public')+'/')&&extname(file))try{await route.fulfill({status:200,contentType:{'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream',body:await readFile(file)});return}catch{}
-  const response=await h.mf.dispatchFetch(request.url(),{method:request.method(),headers:{...request.headers(),host:url.host},...(request.postDataBuffer()?{body:request.postDataBuffer()}:{})})
-  await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
- })
-}
 try{
  for(const width of [1440,390]){
   let now=initialTime
