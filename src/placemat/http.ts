@@ -232,10 +232,8 @@ export async function placematResponse(request:Request,env:Bindings,defer:(work:
   if(path==='/api/public/services'){
    if(request.method!=='GET')return json({error:'Method not allowed'},405)
    const {state}=await load(env.DB)
-   const selection=env.PLACEMAT_BOOKING_PROFILE?.requiresArea
-    ?searchTables(state,url.searchParams.get('area')??'',[])
-    :undefined
-   const available=selection&&!selection.requiredArea?null:selection?.state??state
+   const selection=searchTables(state,url.searchParams.get('area')??'',[])
+   const available=env.PLACEMAT_BOOKING_PROFILE?.requiresArea&&!selection.requiredArea?null:selection.state
    return json({experiences:publicExperiences(state),venue:publicVenue(state.venue),analytics:activeProviders(state,await savedKeys(env.DB)),services:state.services.filter(s=>s.status==='published'&&!s.closedAt).map(({staffing,managerPreorders,...service})=>({...service,slots:available?slots(available,{...service,staffing},url.searchParams.get('partySize')??2):[]}))})
   }
   if(path==='/api/public/analytics'){

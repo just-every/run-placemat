@@ -326,7 +326,7 @@
       "executable": false
     },
     "docs/HTTP-CONTRACT.md": {
-      "sha256": "9dfd39db0d4f915d08c8f6dc8832f77fbe1bfb2957cb7e04a726088fb141a30b",
+      "sha256": "65e166332251ba0610f32f1190a69a03b3d2f255427da598df812c5072526c42",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -4934,7 +4934,7 @@
       "executable": false
     },
     "src/placemat/http.ts": {
-      "sha256": "46c93adb7e1a3675a1c9f8d180ff2e58e42d0b5d492c6b5ad3ecce9de3b50fe2",
+      "sha256": "e4124fb8dbbf599f4dff04cf4d2254ecf988286b29b825ffc311fae2fd4236ab",
       "executable": false
     },
     "src/placemat/import/adapter.ts": {
