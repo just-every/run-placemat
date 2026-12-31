@@ -57,7 +57,10 @@ for(const width of [1440,390]){
   await card.locator('[name=ownerId]').selectOption(hostId)
   await card.getByRole('button',{name:'Assign inquiry',exact:true}).click()
   await card.getByText(/Owner: Private dining host/).waitFor()
-  await host.goto(origin+'/app');await openSection(host,'Group inquiries')
+  await host.goto(origin+'/app')
+  // The reply field appears while the first staff load still keeps the form inert.
+  await host.locator('.app-main[aria-busy="false"]').waitFor()
+  await openSection(host,'Group inquiries')
   const hostCard=host.locator('#inquiries-content [data-inquiry-id]')
   const hostMessage='I will check options for your anniversary dinner.'
   await hostCard.getByLabel('Reply on guest page',{exact:true}).fill(hostMessage)
