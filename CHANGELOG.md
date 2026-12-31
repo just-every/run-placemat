@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 — 2026-12-31
+
+The list of openings now uses the same seating area as search and booking. If only the lounge has space and its seats require a choice, guests see those times when they select the lounge. Cancelling a dining room reservation makes the freed table available again.
+
 ## 0.1.7 — 2026-12-18
 
 - The staff menu is grouped under Service (Floor & bookings, Waitlist, Pre-shift sheet), Guest relations (Group inquiries, Guests, Approvals & reminders) and Management (Reservation reports, Services & tables, Move in, Settings). On phones it folds into a Menu button that names the current section; choosing a section or pressing Escape closes it.
